@@ -1144,11 +1144,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -1188,8 +1184,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -1377,11 +1402,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -1421,8 +1442,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -1610,11 +1660,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -1654,8 +1700,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -1843,11 +1918,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -1887,8 +1958,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -2076,11 +2176,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -2120,8 +2216,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -2309,11 +2434,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -2353,8 +2474,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -2542,11 +2692,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -2586,8 +2732,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -2766,11 +2941,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -2810,8 +2981,37 @@
         "type": "multiple_choice",
         "options": [
           "ferro",
-          "vitamina A"
+          "vitamina A",
+          "vitamina D"
         ],
+        "descriptionTable": {
+          "columns": [
+            "suplemento",
+            "frequência",
+            "período",
+            "dose"
+          ],
+          "rows": [
+            [
+              "vitamina A",
+              "semestral",
+              "6 meses - 5 anos",
+              "100.000 UI até 11 meses e 200.000 UI após"
+            ],
+            [
+              "ferro",
+              "diário (ciclos de 3 meses)",
+              "6 - 15 meses",
+              "10 mg"
+            ],
+            [
+              "vitamina D",
+              "diário",
+              "0 - 18 anos",
+              "400 UI até 1 ano e 600 UI após"
+            ]
+          ]
+        },
         "value": []
       },
       {
@@ -2968,11 +3168,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -3134,11 +3330,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -3300,11 +3492,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -3466,11 +3654,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -3632,11 +3816,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {
@@ -3798,11 +3978,7 @@
         "id": "industrializados",
         "label": "industrializados oferecidos",
         "labelMd": "Industrializados",
-        "type": "single_choice",
-        "options": [
-          "não",
-          "sim"
-        ],
+        "type": "text_required",
         "value": ""
       },
       {

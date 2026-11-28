@@ -270,9 +270,39 @@ const styles = {
     maxHeight: "300px",
     overflowY: "auto" as const,
   },
+  descriptionTableWrap: {
+    gridColumn: "1 / -1",
+    overflowX: "auto" as const,
+    width: "100%",
+    marginTop: "10px",
+  },
+  descriptionTable: {
+    borderCollapse: "collapse" as const,
+    width: "100%",
+    fontSize: "12px",
+    color: "var(--puericultura-text)",
+  },
+  descriptionTableHeader: {
+    textAlign: "left" as const,
+    fontWeight: 500,
+    color: "var(--puericultura-text-muted)",
+    padding: "6px 12px 6px 0",
+    borderBottom: "1px solid var(--puericultura-border)",
+    whiteSpace: "nowrap" as const,
+  },
+  descriptionTableCell: {
+    padding: "6px 12px 6px 0",
+    borderBottom: "1px solid var(--puericultura-border)",
+    verticalAlign: "top" as const,
+  },
 }
 
 type FieldType = "single_choice" | "multiple_choice" | "text_required" | "text_optional" | "divider";
+
+interface DescriptionTable {
+  columns: string[]
+  rows: string[][]
+}
 
 interface FormField {
   id: string
@@ -284,6 +314,7 @@ interface FormField {
   value?: string | string[]
   section?: string
   invertido?: boolean
+  descriptionTable?: DescriptionTable
   seguimento?: { pergunta: string; aux?: string }
 }
 
@@ -1161,6 +1192,28 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                 )
               })}
             </div>
+            {field.descriptionTable && (
+              <div style={styles.descriptionTableWrap}>
+                <table style={styles.descriptionTable}>
+                  <thead>
+                    <tr>
+                      {field.descriptionTable.columns.map(column => (
+                        <th key={column} style={styles.descriptionTableHeader}>{column}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {field.descriptionTable.rows.map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {row.map((cell, cellIndex) => (
+                          <td key={cellIndex} style={styles.descriptionTableCell}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )
 

@@ -11,6 +11,16 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script>
     window.process = window.process || { env: {} };
+
+    // No preview isolado (oc-preview://), caminhos absolutos como /contents/...
+    // nao resolvem para arquivos do workspace. Reescreve para caminhos relativos.
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = function(input, init) {
+      if (typeof input === "string" && input.indexOf("/contents/") === 0) {
+        input = "." + input;
+      }
+      return fetchOriginal(input, init);
+    };
   </script>
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; background: #f5f5f0; }
@@ -57,7 +67,7 @@
 <body>
   <div id="controls" class="expanded">
     <div id="controls-expanded">
-      <input type="text" id="filename" placeholder="arquivo.tsx" value="public/fastmedic-agenda.js" />
+      <input type="text" id="filename" placeholder="arquivo.tsx" value="components/ui/puericultura_ui.tsx" />
       <button onclick="loadComponent()">Carregar</button>
     </div>
     <div id="controls-minimized" style="display:none;">
