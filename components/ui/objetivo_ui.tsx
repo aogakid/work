@@ -13,18 +13,19 @@ import {
 import { broadcastFieldSync, listenFieldSync } from "../companions/field-sync"
 import { CaixaParagrafos } from "./caixa_paragrafos"
 import { INSERCOES_NEGA_OBJETIVO } from "../../lib/negas"
+import { DADO, NIVEL } from "../../lib/paletas"
 
 const estiloRotuloCampo: React.CSSProperties = {
     fontSize: "10px",
     fontWeight: 600,
     letterSpacing: "0.01em",
     color: "var(--editor-text)",
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
 }
 
 const estiloCampo = {
     fontSize: "12px",
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
     color: "var(--editor-text)",
     background: "var(--editor-bg)",
     border: "1px solid var(--editor-border)",
@@ -34,19 +35,19 @@ const estiloCampo = {
     boxSizing: "border-box",
 } as React.CSSProperties
 
-const COR_SSVV = "#22c55e"
-const COR_EXAME_FISICO = "#10b981"
-const COR_COMPLEMENTAR = "#14b8a6"
+const COR_SSVV = DADO.verde.cor
+const COR_EXAME_FISICO = DADO.turquesa.cor
+const COR_COMPLEMENTAR = DADO.azul.cor
 
 function categoriaIMC(valor: string): { label: string; color: string; background: string } | null {
     const imc = Number.parseFloat((valor || "").replace(",", "."))
     if (!Number.isFinite(imc) || imc <= 0) return null
-    if (imc < 18.5) return { label: "Baixo peso", color: "#ef4444", background: "rgba(239,68,68,0.10)" }
-    if (imc < 25) return { label: "Adequado", color: "#22c55e", background: "rgba(34,197,94,0.10)" }
-    if (imc < 30) return { label: "Sobrepeso", color: "#eab308", background: "rgba(234,179,8,0.12)" }
-    if (imc < 35) return { label: "Obesidade I", color: "#f97316", background: "rgba(249,115,22,0.10)" }
-    if (imc < 40) return { label: "Obesidade II", color: "#ef4444", background: "rgba(239,68,68,0.10)" }
-    return { label: "Obesidade III", color: "#a855f7", background: "rgba(168,85,247,0.10)" }
+    if (imc < 18.5) return { label: "Baixo peso", color: NIVEL.leve.cor, background: NIVEL.leve.suave }
+    if (imc < 25) return { label: "Adequado", color: NIVEL.ok.cor, background: NIVEL.ok.suave }
+    if (imc < 30) return { label: "Sobrepeso", color: NIVEL.moderado.cor, background: NIVEL.moderado.suave }
+    if (imc < 35) return { label: "Obesidade I", color: NIVEL.grave.cor, background: NIVEL.grave.suave }
+    if (imc < 40) return { label: "Obesidade II", color: NIVEL.critico.cor, background: NIVEL.critico.suave }
+    return { label: "Obesidade III", color: NIVEL.extremo.cor, background: NIVEL.extremo.suave }
 }
 
 interface BlocoProps {
@@ -94,12 +95,12 @@ function Bloco({ rotulo, cor, children, colapsavel = false, abertoInicial = true
                     type="button"
                     onClick={alternar}
                     aria-expanded={aberto}
-                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: '"Google Sans Flex", sans-serif' }}
+                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}
                 >
                     {cabecalho}
                 </button>
             ) : (
-                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: '"Google Sans Flex", sans-serif' }}>
+                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}>
                     {cabecalho}
                 </span>
             )}

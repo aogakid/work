@@ -92,6 +92,7 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
 
     return (
         <div
+            className="framer-encaminha-root"
             style={{
                 position: "relative",
                 width: "100%",
@@ -100,30 +101,16 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
             }}
         >
             <style>{`
-                :root {
-                    --encaminha-bg: #ffffff;
-                    --encaminha-border: #e2ddd6;
-                    --encaminha-shadow: 0 1px 4px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.03);
-                    --encaminha-text: #1e1c19;
-                    --encaminha-focus: #c96a2a;
-                    --encaminha-placeholder: #a89e90;
-                    --encaminha-counter-bg: rgba(255, 255, 255, 0.9);
-                    --encaminha-counter-text: #a89e90;
-                    --encaminha-counter-warn: #b04040;
-                }
-
-                @media (prefers-color-scheme: dark) {
-                    :root {
-                        --encaminha-bg: #1c1917;
-                        --encaminha-border: #2e2a24;
-                        --encaminha-shadow: 0 1px 4px rgba(0,0,0,.2), 0 4px 16px rgba(0,0,0,.3);
-                        --encaminha-text: #f5f5f4;
-                        --encaminha-focus: #e07a3b;
-                        --encaminha-placeholder: #57534e;
-                        --encaminha-counter-bg: rgba(28, 25, 23, 0.9);
-                        --encaminha-counter-text: #78716c;
-                        --encaminha-counter-warn: #ef4444;
-                    }
+                .framer-encaminha-root {
+                    --encaminha-bg: var(--surface);
+                    --encaminha-border: var(--border);
+                    --encaminha-shadow: var(--shadow-md);
+                    --encaminha-text: var(--text);
+                    --encaminha-focus: var(--accent);
+                    --encaminha-placeholder: var(--text-placeholder);
+                    --encaminha-counter-bg: var(--overlay-strong);
+                    --encaminha-counter-text: var(--text-muted);
+                    --encaminha-counter-warn: var(--danger);
                 }
 
                 .framer-encaminha-textarea {
@@ -131,37 +118,37 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
                     height: 100% !important;
                     background: var(--encaminha-bg) !important;
                     border: 1px solid var(--encaminha-border) !important;
-                    border-radius: 10px !important;
+                    border-radius: var(--radius-lg) !important;
                     padding: 16px !important;
-                    font-size: 14px !important;
-                    line-height: 1.75 !important;
+                    font-size: var(--text-md) !important;
+                    line-height: var(--leading-relaxed) !important;
                     color: var(--encaminha-text) !important;
                     outline: none !important;
                     box-sizing: border-box !important;
-                    font-family: "Google Sans", sans-serif !important;
+                    font-family: var(--font-sans) !important;
                     resize: none !important;
                     overflow-y: auto !important;
-                    transition: border-color .2s, background-color .2s, color .2s;
+                    transition: var(--transition-colors);
                     box-shadow: var(--encaminha-shadow) !important;
                 }
-                .framer-encaminha-textarea:focus { border-color: var(--encaminha-focus) !important; }
+                .framer-encaminha-textarea:focus { border-color: var(--text-strong) !important; }
                 .framer-encaminha-textarea::placeholder { color: var(--encaminha-placeholder) !important; font-style: italic !important; }
                 
-                .framer-encaminha-counter {
+                .framer-encaminha-root .framer-encaminha-counter {
                     position: absolute !important;
                     bottom: 12px !important;
                     right: 14px !important;
-                    font-size: 10px !important;
+                    font-size: var(--text-2xs) !important;
                     color: var(--encaminha-counter-text) !important;
                     background: var(--encaminha-counter-bg) !important;
                     padding: 2px 6px !important;
-                    border-radius: 4px !important;
+                    border-radius: var(--radius-sm) !important;
                     pointer-events: none !important;
-                    z-index: 5 !important;
-                    font-family: "Google Sans", sans-serif !important;
-                    transition: background-color .2s, color .2s;
+                    z-index: var(--z-sticky) !important;
+                    font-family: var(--font-sans) !important;
+                    transition: var(--transition-colors);
                 }
-                .framer-encaminha-counter.warn { color: var(--encaminha-counter-warn) !important; font-weight: 600 !important; }
+                .framer-encaminha-root .framer-encaminha-counter.warn { color: var(--encaminha-counter-warn) !important; font-weight: var(--fw-semibold) !important; }
             `}</style>
             <textarea
                 className="framer-encaminha-textarea"

@@ -1,25 +1,15 @@
 import * as React from "react"
 import { useState, useEffect } from "react"
+import { NIVEL } from "../../lib/paletas"
 
 const injectStyles = `
-  :root {
-    --visita-bg: #ffffff;
-    --visita-text: #1a1916;
-    --visita-text-muted: #6b6760;
-    --visita-input-bg: rgba(120,120,120,0.08);
-    --visita-border: rgba(120,120,120,0.15);
-    --visita-card-bg: rgba(120,120,120,0.06);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --visita-bg: #1c1917;
-      --visita-text: #f5f5f4;
-      --visita-text-muted: #78716c;
-      --visita-input-bg: rgba(255,255,255,0.08);
-      --visita-border: rgba(255,255,255,0.15);
-      --visita-card-bg: rgba(255,255,255,0.06);
-    }
+  .visita-container {
+    --visita-bg: var(--surface);
+    --visita-text: var(--text);
+    --visita-text-muted: var(--text-muted);
+    --visita-input-bg: var(--field-bg);
+    --visita-border: var(--border-subtle);
+    --visita-card-bg: var(--fill-subtle);
   }
 
   .visita-root {
@@ -47,8 +37,13 @@ const injectStyles = `
     padding: 20px;
     box-sizing: border-box;
     transition: background 0.3s ease, border 0.3s ease;
-    position: sticky;
-    top: 48px;
+  }
+
+  @media (min-width: 900px) {
+    .visita-result-card {
+      position: sticky;
+      top: 48px;
+    }
   }
 
   .visita-badge-risco {
@@ -91,7 +86,7 @@ const styles = {
     container: {
         background: "var(--visita-bg)",
         color: "var(--visita-text)",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        fontFamily: "var(--font-sans)",
         padding: "24px",
         borderRadius: "16px",
         width: "100%",
@@ -146,7 +141,7 @@ const styles = {
         height: "42px",
         boxSizing: "border-box" as const,
         width: "100%",
-        transition: "all 0.2s ease",
+        transition: "var(--transition-feedback)",
     }),
     input: (severityBg?: string, severityBorder?: string) => ({
         background: severityBg || "var(--visita-input-bg)",
@@ -159,9 +154,9 @@ const styles = {
         height: "42px",
         boxSizing: "border-box" as const,
         width: "100%",
-        transition: "all 0.2s ease",
+        transition: "var(--transition-feedback)",
     }),
-    chip: (active: boolean, activeColor = "#e02424", activeBg = "rgba(224, 36, 36, 0.15)") => ({
+    chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
         padding: "8px 16px",
         borderRadius: "20px",
         fontSize: "13px",
@@ -171,7 +166,7 @@ const styles = {
         border: `1px solid ${active ? activeColor : "var(--visita-border)"}`,
         color: active ? activeColor : "var(--visita-text-muted)",
         fontWeight: active ? 600 : 400,
-        transition: "all 0.15s ease",
+        transition: "var(--transition-feedback)",
     }),
     recommendationTitle: {
         fontSize: "12px",
@@ -213,10 +208,10 @@ const styles = {
         let color = "var(--visita-text-muted)"
         
         if (pps !== null) {
-            if (pps >= 80) { bg = "rgba(0, 184, 73, 0.12)"; border = "#00cc52"; color = "#00cc52" }
-            else if (pps >= 50) { bg = "rgba(242, 143, 0, 0.12)"; border = "#ff9900"; color = "#ff9900" }
-            else if (pps >= 30) { bg = "rgba(242, 100, 0, 0.12)"; border = "#ff5d00"; color = "#ff5d00" }
-            else { bg = "rgba(245, 49, 39, 0.12)"; border = "#e62219"; color = "#e62219" }
+            if (pps >= 80) { bg = NIVEL.ok.suave; border = NIVEL.ok.cor; color = NIVEL.ok.cor }
+            else if (pps >= 50) { bg = NIVEL.moderado.suave; border = NIVEL.moderado.cor; color = NIVEL.moderado.cor }
+            else if (pps >= 30) { bg = NIVEL.grave.suave; border = NIVEL.grave.cor; color = NIVEL.grave.cor }
+            else { bg = NIVEL.critico.suave; border = NIVEL.critico.cor; color = NIVEL.critico.cor }
         }
         return {
             padding: "10px 16px",
@@ -228,39 +223,23 @@ const styles = {
             color: color,
             textAlign: "center" as const,
             marginTop: "6px",
-            transition: "all 0.2s ease"
+            transition: "var(--transition-feedback)"
         }
     }
 }
 
 const CONFIG_RISCOS: Record<string, { bg: string; t: string; border: string }> = {
-    "Muito Alto": {
-        bg: "rgba(245, 49, 39, 0.12)",
-        t: "#e62219",
-        border: "rgba(245, 49, 39, 0.45)",
-    },
-    Alto: {
-        bg: "rgba(242, 100, 0, 0.1)",
-        t: "#ff5d00",
-        border: "rgba(242, 100, 0, 0.45)",
-    },
-    Médio: {
-        bg: "rgba(242, 143, 0, 0.09)",
-        t: "#ff9900",
-        border: "rgba(242, 143, 0, 0.45)",
-    },
-    Baixo: {
-        bg: "rgba(0, 184, 73, 0.09)",
-        t: "#00cc52",
-        border: "rgba(0, 184, 73, 0.45)",
-    },
+    "Muito Alto": { bg: NIVEL.critico.suave, t: NIVEL.critico.cor, border: NIVEL.critico.linha },
+    Alto: { bg: NIVEL.grave.suave, t: NIVEL.grave.cor, border: NIVEL.grave.linha },
+    Médio: { bg: NIVEL.moderado.suave, t: NIVEL.moderado.cor, border: NIVEL.moderado.linha },
+    Baixo: { bg: NIVEL.ok.suave, t: NIVEL.ok.cor, border: NIVEL.ok.linha },
 }
 
 const TONALIZACAO = {
-    verde:  { bg: "rgba(0, 184, 73, 0.08)", border: "rgba(0, 184, 73, 0.35)" },
-    amarelo:{ bg: "rgba(242, 143, 0, 0.08)", border: "rgba(242, 143, 0, 0.35)" },
-    laranja:{ bg: "rgba(242, 100, 0, 0.09)", border: "rgba(242, 100, 0, 0.35)" },
-    vermelho:{ bg: "rgba(245, 49, 39, 0.09)", border: "rgba(245, 49, 39, 0.35)" },
+    verde:  { bg: NIVEL.ok.suave, border: NIVEL.ok.linha },
+    amarelo:{ bg: NIVEL.moderado.suave, border: NIVEL.moderado.linha },
+    laranja:{ bg: NIVEL.grave.suave, border: NIVEL.grave.linha },
+    vermelho:{ bg: NIVEL.critico.suave, border: NIVEL.critico.linha },
     default: { bg: "var(--visita-input-bg)", border: "var(--visita-border)" }
 }
 
@@ -459,7 +438,7 @@ export default function CalculadoraVisita({ style }: Props) {
     const mostrarResultado = idade && funcionalidade && mobilidade && ppsCalculado !== null
 
     return (
-        <div style={{ ...styles.container, ...style }}>
+        <div className="visita-container" style={{ ...styles.container, ...style }}>
             <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
             <div style={styles.title}>
@@ -488,13 +467,13 @@ export default function CalculadoraVisita({ style }: Props) {
                     <div style={styles.sectionLabel}>Multimorbidade</div>
                     <div className="visita-chips-grid">
                         <div 
-                            style={styles.chip(multimorbidade5, "#ff5d00", "rgba(242, 100, 0, 0.12)")}
+                            style={styles.chip(multimorbidade5, NIVEL.grave.cor, NIVEL.grave.suave)}
                             onClick={() => setMultimorbidade5(!multimorbidade5)}
                         >
                             ≥ 5 comorbidades
                         </div>
                         <div 
-                            style={styles.chip(descompensacao, "#e62219", "rgba(245, 49, 39, 0.15)")}
+                            style={styles.chip(descompensacao, NIVEL.critico.cor, NIVEL.critico.suave)}
                             onClick={() => setDescompensacao(!descompensacao)}
                         >
                             Descompensação clínica
@@ -504,7 +483,7 @@ export default function CalculadoraVisita({ style }: Props) {
                     <div style={styles.sectionLabel}>Polifarmácia</div>
                     <div className="visita-chips-grid">
                         <div 
-                            style={styles.chip(polifarmacia, "#ff5d00", "rgba(242, 100, 0, 0.12)")}
+                            style={styles.chip(polifarmacia, NIVEL.grave.cor, NIVEL.grave.suave)}
                             onClick={() => setPolifarmacia(!polifarmacia)}
                         >
                             ≥ 5 medicamentos em uso
@@ -545,13 +524,13 @@ export default function CalculadoraVisita({ style }: Props) {
                     <div style={styles.sectionLabel}>Suporte Familiar</div>
                     <div className="visita-chips-grid">
                         <div 
-                            style={styles.chip(disfuncaoFamiliar, "#ff9900", "rgba(242, 143, 0, 0.12)")}
+                            style={styles.chip(disfuncaoFamiliar, NIVEL.moderado.cor, NIVEL.moderado.suave)}
                             onClick={() => setDisfuncaoFamiliar(!disfuncaoFamiliar)}
                         >
                             Disfunção familiar
                         </div>
                         <div 
-                            style={styles.chip(sobrecargaCuidador, "#ff9900", "rgba(242, 143, 0, 0.12)")}
+                            style={styles.chip(sobrecargaCuidador, NIVEL.moderado.cor, NIVEL.moderado.suave)}
                             onClick={() => setSobrecargaCuidador(!sobrecargaCuidador)}
                         >
                             Sobrecarga do cuidador
@@ -564,7 +543,7 @@ export default function CalculadoraVisita({ style }: Props) {
                             {fragilidadeOptions.map((option) => (
                                 <div
                                     key={option}
-                                    style={styles.chip(fragilidade.includes(option), "#e62219", "rgba(245, 49, 39, 0.12)")}
+                                    style={styles.chip(fragilidade.includes(option), NIVEL.critico.cor, NIVEL.critico.suave)}
                                     onClick={() => toggleFragilidade(option)}
                                 >
                                     {option}
@@ -585,7 +564,7 @@ export default function CalculadoraVisita({ style }: Props) {
         gap: "10px",
         padding: "14px",
         borderRadius: "12px",
-        transition: "all 0.3s ease"
+        transition: "var(--transition-feedback)"
     }}
 >
     <div style={styles.inputGroup}>

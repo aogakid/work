@@ -2,6 +2,7 @@ import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useCallback, useMemo, useRef } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
+import { NIVEL, alfa, type CorNivel } from "../../lib/paletas"
 
 import {
   Indicator,
@@ -17,29 +18,19 @@ import {
 } from "../../lib/who-growth"
 
 const injectStyles = `
-  :root {
-    --puericultura-bg: #ffffff;
-    --puericultura-text: #1a1916;
-    --puericultura-text-muted: #6b6760;
-    --puericultura-input-bg: rgba(120,120,120,0.08);
-    --puericultura-border: rgba(120,120,120,0.15);
-    --puericultura-card-bg: rgba(120,120,120,0.06);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --puericultura-bg: #1c1917;
-      --puericultura-text: #f5f5f4;
-      --puericultura-text-muted: #78716c;
-      --puericultura-input-bg: #2e2b29;
-      --puericultura-border: rgba(255,255,255,0.15);
-      --puericultura-card-bg: rgba(255,255,255,0.06);
-      --growth-fg: #f5f5f4;
-      --growth-fg-muted: #a8a29e;
-      --growth-bg: #1c1917;
-      --growth-axis: #57534e;
-      --growth-grid: #44403c;
-    }
+  .puericultura-container {
+    --puericultura-bg: var(--surface);
+    --puericultura-text: var(--text);
+    --puericultura-text-muted: var(--text-muted);
+    --puericultura-input-bg: var(--field-bg);
+    --puericultura-border: var(--border-subtle);
+    --puericultura-card-bg: var(--fill-subtle);
+    --growth-fg: var(--text);
+    --growth-fg-muted: var(--text-muted);
+    --growth-bg: var(--surface);
+    --growth-axis: var(--border-strong);
+    --growth-grid: var(--border);
+    --growth-grid-subtle: var(--border-subtle);
   }
 
   .puericultura-root {
@@ -125,12 +116,11 @@ const injectStyles = `
   }
 `
 
-
 const styles = {
   container: {
     background: "var(--puericultura-bg)",
     color: "var(--puericultura-text)",
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: "var(--font-sans)",
     padding: "24px",
     borderRadius: "16px",
     width: "100%",
@@ -190,7 +180,7 @@ const styles = {
     height: "42px",
     boxSizing: "border-box" as const,
     width: "100%",
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
   }),
   input: (severityBg?: string, severityBorder?: string) => ({
     background: severityBg || "var(--puericultura-input-bg)",
@@ -204,7 +194,7 @@ const styles = {
     boxSizing: "border-box" as const,
     width: "100%",
     appearance: "none" as const,
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
   }),
   textarea: (severityBg?: string, severityBorder?: string) => ({
     background: severityBg || "var(--puericultura-input-bg)",
@@ -217,10 +207,10 @@ const styles = {
     minHeight: "80px",
     boxSizing: "border-box" as const,
     width: "100%",
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
     resize: "vertical" as const,
   }),
-  chip: (active: boolean, activeColor = "#e02424", activeBg = "rgba(224, 36, 36, 0.15)") => ({
+  chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
     padding: "8px 16px",
     borderRadius: "20px",
     fontSize: "13px",
@@ -230,7 +220,7 @@ const styles = {
     border: `1px solid ${active ? activeColor : "var(--puericultura-border)"}`,
     color: active ? activeColor : "var(--puericultura-text-muted)",
     fontWeight: active ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   }),
   ageDisplay: {
     fontSize: "24px",
@@ -238,8 +228,8 @@ const styles = {
     color: "var(--puericultura-text)",
     padding: "12px",
     borderRadius: "12px",
-    background: "rgba(0, 184, 73, 0.08)",
-    border: "1px solid rgba(0, 184, 73, 0.35)",
+    background: "var(--ok-soft)",
+    border: "1px solid var(--ok-line)",
     textAlign: "center" as const,
     marginTop: "8px",
   },
@@ -253,7 +243,7 @@ const styles = {
     fontWeight: 600,
     cursor: "pointer",
     width: "100%",
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
     marginTop: "12px",
   },
   markdownOutput: {
@@ -263,7 +253,7 @@ const styles = {
     padding: "16px",
     color: "var(--puericultura-text)",
     fontSize: "13px",
-    fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
+    fontFamily: "var(--font-mono)",
     whiteSpace: "pre-wrap" as const,
     overflowX: "auto" as const,
     marginTop: "12px",
@@ -328,14 +318,12 @@ interface AgeBracket {
   maxMonths: number
 }
 
-
-
 interface Props {
   style?: React.CSSProperties
 }
 
 interface InterpretacaoMchat {
-  cor: string
+  nivel: CorNivel
   titulo: string
   texto: string
 }
@@ -343,20 +331,20 @@ interface InterpretacaoMchat {
 function interpretarMchat(total: number): InterpretacaoMchat {
   if (total <= 2) {
     return {
-      cor: "#00b849",
+      nivel: NIVEL.ok,
       titulo: "Baixo risco",
       texto: "Não é necessária nenhuma outra medida, a não ser que a vigilância indique risco de TEA. Se a criança tiver menos de 24 meses, repetir o M-CHAT-R aos 24 meses.",
     }
   }
   if (total <= 7) {
     return {
-      cor: "#ca8a04",
+      nivel: NIVEL.moderado,
       titulo: "Risco moderado",
       texto: "Administrar a Entrevista de Seguimento (M-CHAT-R/F). Se a pontuação do seguimento for igual ou superior a 2, encaminhar para avaliação diagnóstica e avaliação da necessidade de intervenção; se for 0–1, repetir o rastreio nas próximas consultas de rotina.",
     }
   }
   return {
-    cor: "#e02424",
+    nivel: NIVEL.critico,
     titulo: "Alto risco",
     texto: "Pode-se prescindir da Entrevista de Seguimento: encaminhar a criança para avaliação diagnóstica e para avaliação da necessidade de intervenção.",
   }
@@ -384,16 +372,16 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
   className,
   style,
   maxMonths = 60,
-  dotColor = "var(--growth-point, #2454ff)",
+  dotColor = "var(--accent)",
 }) => {
   const Z_COLORS: Record<number, string> = {
-    "-3": "#c1121f",
-    "-2": "#e07a3e",
-    "-1": "#d4a72c",
-    "0": "#2e7d5b",
-    "1": "#d4a72c",
-    "2": "#e07a3e",
-    "3": "#c1121f",
+    "-3": NIVEL.critico.cor,
+    "-2": NIVEL.grave.cor,
+    "-1": NIVEL.moderado.cor,
+    "0": NIVEL.ok.cor,
+    "1": NIVEL.moderado.cor,
+    "2": NIVEL.grave.cor,
+    "3": NIVEL.critico.cor,
   }
 
   const W = 720
@@ -473,8 +461,8 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
       className={className}
       style={{
         fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        color: "var(--growth-fg, #1f2430)",
+          "var(--font-sans)",
+        color: "var(--growth-fg)",
         background: "var(--growth-bg, transparent)",
         ...style,
       }}
@@ -503,7 +491,7 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
           </div>
         )}
         {!result && ageMonths > 0 && (
-          <div style={{ fontSize: 12, color: "var(--growth-fg-muted, #6b7280)" }}>
+          <div style={{ fontSize: 12, color: "var(--growth-fg-muted)" }}>
             Referência OMS indisponível para este indicador nesta idade.
           </div>
         )}
@@ -521,14 +509,14 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
           y1={H - PAD_B}
           x2={W - PAD_R}
           y2={H - PAD_B}
-          stroke="var(--growth-axis, #b8bec9)"
+          stroke="var(--growth-axis)"
         />
         <line
           x1={PAD_L}
           y1={PAD_T}
           x2={PAD_L}
           y2={H - PAD_B}
-          stroke="var(--growth-axis, #b8bec9)"
+          stroke="var(--growth-axis)"
         />
 
         {Array.from({ length: 5 }, (_, i) => {
@@ -541,9 +529,9 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
                 y1={y}
                 x2={W - PAD_R}
                 y2={y}
-                stroke="var(--growth-grid, #e7e9ee)"
+                stroke="var(--growth-grid)"
               />
-              <text x={PAD_L - 8} y={y + 4} fontSize={10} textAnchor="end" fill="var(--growth-fg-muted, #6b7280)">
+              <text x={PAD_L - 8} y={y + 4} fontSize={10} textAnchor="end" fill="var(--growth-fg-muted)">
                 {v.toFixed(indicator === "bmi" ? 1 : indicator === "weight" ? 1 : 0)}
               </text>
             </g>
@@ -554,14 +542,14 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
           const x = xScale(monthsToDays(m));
           return (
             <g key={m}>
-              <line x1={x} y1={PAD_T} x2={x} y2={H - PAD_B} stroke="var(--growth-grid, #f0f1f4)" />
-              <text x={x} y={H - PAD_B + 16} fontSize={10} textAnchor="middle" fill="var(--growth-fg-muted, #6b7280)">
+              <line x1={x} y1={PAD_T} x2={x} y2={H - PAD_B} stroke="var(--growth-grid-subtle)" />
+              <text x={x} y={H - PAD_B + 16} fontSize={10} textAnchor="middle" fill="var(--growth-fg-muted)">
                 {m}
               </text>
             </g>
           );
         })}
-        <text x={(W + PAD_L - PAD_R) / 2} y={H - 4} fontSize={11} textAnchor="middle" fill="var(--growth-fg-muted, #6b7280)">
+        <text x={(W + PAD_L - PAD_R) / 2} y={H - 4} fontSize={11} textAnchor="middle" fill="var(--growth-fg-muted)">
           Idade (meses)
         </text>
 
@@ -1130,21 +1118,21 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
         const val = field.value as string | undefined
         const severityBg =
           !isDevPaNv ? undefined
-          : val === "P" ? "rgba(0, 184, 73, 0.10)"
-          : val === "A" ? "rgba(224, 36, 36, 0.10)"
-          : val === "NV" ? "rgba(234, 179, 8, 0.10)"
+          : val === "P" ? NIVEL.ok.suave
+          : val === "A" ? NIVEL.critico.suave
+          : val === "NV" ? NIVEL.moderado.suave
           : undefined
         const severityBorder =
           !isDevPaNv ? undefined
-          : val === "P" ? "rgba(0, 184, 73, 0.40)"
-          : val === "A" ? "rgba(224, 36, 36, 0.40)"
-          : val === "NV" ? "rgba(234, 179, 8, 0.40)"
+          : val === "P" ? NIVEL.ok.linha
+          : val === "A" ? NIVEL.critico.linha
+          : val === "NV" ? NIVEL.moderado.linha
           : undefined
         const severityColor =
           !isDevPaNv ? undefined
-          : val === "P" ? "#00cc52"
-          : val === "A" ? "#e02424"
-          : val === "NV" ? "#ca8a04"
+          : val === "P" ? "var(--ok)"
+          : val === "A" ? "var(--danger)"
+          : val === "NV" ? "var(--warn)"
           : undefined
         return (
           <div
@@ -1184,7 +1172,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                 return (
                   <div
                     key={opt}
-                    style={styles.chip(isSelected, "#00cc52", "rgba(0, 184, 73, 0.12)")}
+                    style={styles.chip(isSelected, "var(--ok)", "var(--ok-soft)")}
                     onClick={() => toggleMultipleChoice(field.id, opt)}
                   >
                     {opt}
@@ -1245,7 +1233,6 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
     }
   }
 
-
   const groupFieldsBySection = (fields: FormField[]) => {
     const groups: Record<string, FormField[]> = {}
     fields.forEach(field => {
@@ -1259,32 +1246,23 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
   }
 
   return (
-    <div style={{ ...styles.container, ...style }}>
+    <div className="puericultura-container" style={{ ...styles.container, ...style }}>
       <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
       <div style={styles.title}>checklist da puericultura</div>
       <div style={styles.subtitle}>baseado na caderneta da criança</div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "16px" }}>
+      <div className="ui-tabs" role="group" aria-label="Seções da puericultura">
         {([["puericultura", "Puericultura"], ["mchat", "M-CHAT-R"]] as const).map(([key, label]) => (
-          <div
+          <button
             key={key}
+            type="button"
+            className="ui-tab"
+            aria-pressed={activeTab === key}
             onClick={() => setActiveTab(key)}
-            style={{
-              padding: "6px 16px",
-              borderRadius: "20px",
-              fontSize: "13px",
-              fontWeight: activeTab === key ? 600 : 400,
-              cursor: "pointer",
-              userSelect: "none",
-              background: activeTab === key ? "rgba(0, 184, 73, 0.12)" : "var(--puericultura-input-bg)",
-              border: `1px solid ${activeTab === key ? "#00cc52" : "var(--puericultura-border)"}`,
-              color: activeTab === key ? "#00b849" : "var(--puericultura-text-muted)",
-              transition: "all 0.15s ease",
-            }}
           >
             {label}
-          </div>
+          </button>
         ))}
       </div>
 
@@ -1436,8 +1414,8 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                   <div
                     className="puericultura-badge"
                     style={{
-                      background: "rgba(0, 184, 73, 0.12)",
-                      color: "#00cc52",
+                      background: NIVEL.ok.suave,
+                      color: NIVEL.ok.cor,
                     }}
                   >
                     Resultado
@@ -1453,12 +1431,12 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                       height: "34px",
                       borderRadius: "8px",
                       border: "1px solid var(--puericultura-border)",
-                      background: copiado ? "rgba(0, 184, 73, 0.08)" : "var(--puericultura-input-bg)",
-                      color: copiado ? "#007a30" : "var(--puericultura-text-muted)",
+                      background: copiado ? "var(--ok-soft)" : "var(--puericultura-input-bg)",
+                      color: copiado ? "var(--ok)" : "var(--puericultura-text-muted)",
                       cursor: "pointer",
-                      transition: "all 0.15s ease",
+                      transition: "var(--transition-feedback)",
                       padding: "0",
-                      borderColor: copiado ? "rgba(0, 184, 73, 0.35)" : undefined
+                      borderColor: copiado ? "var(--ok-line)" : undefined
                     }}
                     title={copiado ? "Copiado!" : "Copiar markdown"}
                   >
@@ -1507,15 +1485,15 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                 >
                   <div style={styles.sectionLabel}>Desenvolvimento</div>
                   <div style={{
-                    background: allP ? "rgba(0, 184, 73, 0.10)" : anyA ? "rgba(234, 179, 8, 0.06)" : "var(--puericultura-card-bg)",
-                    border: allP ? "1px solid rgba(0, 184, 73, 0.40)" : anyA ? "1px solid rgba(234, 179, 8, 0.35)" : "1px solid var(--puericultura-border)",
+                    background: allP ? NIVEL.ok.suave : anyA ? NIVEL.moderado.suave : "var(--puericultura-card-bg)",
+                    border: allP ? `1px solid ${NIVEL.ok.linha}` : anyA ? `1px solid ${NIVEL.moderado.linha}` : "1px solid var(--puericultura-border)",
                     borderRadius: "12px",
                     padding: allP || anyA ? "12px 16px" : "12px",
                     marginTop: "12px",
                   }}>
                     {allP ? (
                       <div>
-                        <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, letterSpacing: "0.5px", marginBottom: 2, color: "#00cc52" }}>
+                        <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, letterSpacing: "0.5px", marginBottom: 2, color: NIVEL.ok.cor }}>
                           Marcos
                         </div>
                         <div style={{ fontSize: 13, color: "var(--puericultura-text-muted)" }}>
@@ -1529,7 +1507,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                           <div style={{
                             fontSize: "12px",
                             fontWeight: 700,
-                            color: "#ca8a04",
+                            color: "var(--warn)",
                             marginBottom: "2px",
                             textTransform: "uppercase",
                             letterSpacing: "0.04em",
@@ -1597,16 +1575,16 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
               const { abs } = Math
               const zColor = (z: number): string => {
                 const a = abs(z)
-                if (a <= 1) return "#00b849"
-                if (a <= 2) return "#d4a72c"
-                if (a <= 3) return "#c1121f"
-                return "#7c3aed"
+                if (a <= 1) return NIVEL.ok.cor
+                if (a <= 2) return NIVEL.moderado.cor
+                if (a <= 3) return NIVEL.grave.cor
+                return NIVEL.critico.cor
               }
               const resultMap: Record<string, typeof results[0]> = {}
               results.forEach(r => { resultMap[r.indicator] = r })
               const rc = (ind: Indicator) => {
                 const r = resultMap[ind]
-                return r ? zColor(r.z) : "var(--growth-point, #2454ff)"
+                return r ? zColor(r.z) : "var(--accent)"
               }
               const cardContainer: React.CSSProperties = {
                 background: "var(--puericultura-card-bg)",
@@ -1632,8 +1610,8 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                           const accent = zColor(r.z)
                           return (
                             <div key={r.indicator} style={{
-                              background: accent + "12",
-                              border: `1px solid ${accent}44`,
+                              background: alfa(accent, 8),
+                              border: `1px solid ${alfa(accent, 30)}`,
                               borderRadius: "12px",
                               padding: "12px 16px",
                             }}>
@@ -1732,7 +1710,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                   return (
                     <div
                       key={opt}
-                      style={styles.chip(isSelected, risco ? "#e02424" : "#00cc52", risco ? "rgba(224, 36, 36, 0.15)" : "rgba(0, 184, 73, 0.12)")}
+                      style={styles.chip(isSelected, risco ? NIVEL.critico.cor : NIVEL.ok.cor, risco ? NIVEL.critico.suave : NIVEL.ok.suave)}
                       onClick={() => updateMchatField(f.id, isSelected ? "" : opt)}
                     >
                       {opt}
@@ -1762,8 +1740,8 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                               key={opt}
                               style={styles.chip(
                                 isSelected,
-                                opt === "Falha" ? "#e02424" : "#00cc52",
-                                isSelected ? (opt === "Falha" ? "rgba(224, 36, 36, 0.15)" : "rgba(0, 184, 73, 0.12)") : undefined
+                                opt === "Falha" ? NIVEL.critico.cor : NIVEL.ok.cor,
+                                isSelected ? (opt === "Falha" ? NIVEL.critico.suave : NIVEL.ok.suave) : undefined
                               )}
                               onClick={() => updateSegField(f.id, opt)}
                             >
@@ -1799,8 +1777,8 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
               <div
                 className="puericultura-badge"
                 style={{
-                  background: mchatInterp.cor + "22",
-                  color: mchatInterp.cor,
+                  background: mchatInterp.nivel.suave,
+                  color: mchatInterp.nivel.cor,
                 }}
               >
                 M-CHAT-R
@@ -1816,12 +1794,12 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                   height: "34px",
                   borderRadius: "8px",
                   border: "1px solid var(--puericultura-border)",
-                  background: copiado ? "rgba(0, 184, 73, 0.08)" : "var(--puericultura-input-bg)",
-                  color: copiado ? "#007a30" : "var(--puericultura-text-muted)",
+                  background: copiado ? "var(--ok-soft)" : "var(--puericultura-input-bg)",
+                  color: copiado ? "var(--ok)" : "var(--puericultura-text-muted)",
                   cursor: "pointer",
-                  transition: "all 0.15s ease",
+                  transition: "var(--transition-feedback)",
                   padding: "0",
-                  borderColor: copiado ? "rgba(0, 184, 73, 0.35)" : undefined,
+                  borderColor: copiado ? "var(--ok-line)" : undefined,
                 }}
                 title={copiado ? "Copiado!" : "Copiar markdown"}
               >
@@ -1830,7 +1808,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
             </div>
             {mchatAnswered.length > 0 ? (
               <div style={{ marginTop: "12px" }}>
-                <div style={{ fontWeight: 700, fontSize: "24px", color: mchatInterp.cor, marginBottom: "4px" }}>
+                <div style={{ fontWeight: 700, fontSize: "24px", color: mchatInterp.nivel.cor, marginBottom: "4px" }}>
                   {mchatTotal} / 20
                 </div>
                 <div style={{ fontSize: "13px", color: "var(--puericultura-text)" }}>
@@ -1848,11 +1826,11 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                         {fuFails} falha(s) em {fuTotais} item(ns) do seguimento
                       </div>
                       {fuPositivo ? (
-                        <div style={{ fontSize: "12.5px", color: "#e02424", lineHeight: 1.5, marginTop: "4px" }}>
+                        <div style={{ fontSize: "12.5px", color: "var(--danger)", lineHeight: 1.5, marginTop: "4px" }}>
                           Triagem positiva — encaminhar para avaliação diagnóstica e avaliação da necessidade de intervenção.
                         </div>
                       ) : fuFails <= 1 && fuTotais > 0 && mchatFails.every(f => fuRespostas[f.id]) ? (
-                        <div style={{ fontSize: "12.5px", color: "#00730f", lineHeight: 1.5, marginTop: "4px" }}>
+                        <div style={{ fontSize: "12.5px", color: "var(--ok)", lineHeight: 1.5, marginTop: "4px" }}>
                           Triagem negativa — repetir o rastreio nas consultas de rotina.
                         </div>
                       ) : (

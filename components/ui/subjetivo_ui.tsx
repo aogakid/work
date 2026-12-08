@@ -7,12 +7,12 @@ const estiloRotuloCampo: React.CSSProperties = {
     fontWeight: 600,
     letterSpacing: "0.01em",
     color: "var(--editor-text)",
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
 }
 
 const estiloCampo = {
     fontSize: "15px",
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
     color: "var(--editor-text)",
     background: "var(--editor-bg)",
     border: "1px solid var(--editor-border)",
@@ -34,7 +34,7 @@ const estiloBotao: React.CSSProperties = {
     color: "var(--meta-text)",
     fontSize: "11px",
     fontWeight: 600,
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
     cursor: "pointer",
 }
 
@@ -122,15 +122,15 @@ export function SubjetivoForm({ value, onChange, onMotivoBlur }: SubjetivoFormPr
                                     style={{
                                         position: "absolute", left: "9px", top: "50%", transform: "translateY(-50%)",
                                         fontSize: "11px", fontWeight: 700,
-                                        color: hovering ? "#ef4444" : "var(--meta-text)",
-                                        fontFamily: '"Google Sans Flex", sans-serif',
+                                        color: hovering ? "var(--danger)" : "var(--meta-text)",
+                                        fontFamily: 'var(--font-sans)',
                                         cursor: hovering ? "pointer" : "default", userSelect: "none",
                                         transition: "color 120ms ease", zIndex: 1,
                                     }}
                                 >
                                     {hovering ? "−" : `${i + 1}.`}
                                 </span>
-                                <span aria-hidden="true" style={{ position: "absolute", left: "27px", top: "50%", transform: "translateY(-50%)", color: "#3b82f6", fontSize: "17px", lineHeight: 1, pointerEvents: "none" }}>❝</span>
+                                <span aria-hidden="true" style={{ position: "absolute", left: "27px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", fontSize: "17px", lineHeight: 1, pointerEvents: "none" }}>❝</span>
                                 <input
                                     data-motivo={i}
                                     value={motivo.motivo}
@@ -139,7 +139,7 @@ export function SubjetivoForm({ value, onChange, onMotivoBlur }: SubjetivoFormPr
                                     placeholder="motivo da consulta"
                                     style={{ ...estiloCampo, paddingLeft: "46px", paddingRight: "27px", outline: "none" }}
                                 />
-                                <span aria-hidden="true" style={{ position: "absolute", right: "9px", top: "50%", transform: "translateY(-50%)", color: "#3b82f6", fontSize: "17px", lineHeight: 1, pointerEvents: "none" }}>❞</span>
+                                <span aria-hidden="true" style={{ position: "absolute", right: "9px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", fontSize: "17px", lineHeight: 1, pointerEvents: "none" }}>❞</span>
                             </div>
                         </div>
                         <div>

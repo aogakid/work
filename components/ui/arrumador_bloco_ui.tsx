@@ -114,7 +114,7 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
     if (!aberto) return null
 
     const caixa: React.CSSProperties = {
-        fontFamily: '"Google Sans Flex", sans-serif',
+        fontFamily: 'var(--font-sans)',
         background: "var(--editor-bg)",
         color: "var(--editor-text)",
         border: "1px solid var(--editor-border)",
@@ -142,7 +142,7 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
         color: "var(--meta-text)",
         fontSize: "12px",
         fontWeight: 600,
-        fontFamily: '"Google Sans Flex", sans-serif',
+        fontFamily: 'var(--font-sans)',
         cursor: "pointer",
     }
 
@@ -166,13 +166,13 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
                     background: "var(--meta-bg)",
                     border: "1px solid var(--meta-border)",
                     boxShadow: "0 25px 60px rgba(0,0,0,0.35)",
-                    fontFamily: '"Google Sans Flex", sans-serif',
+                    fontFamily: 'var(--font-sans)',
                     boxSizing: "border-box",
                     overflow: "hidden",
                 }}
             >
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "#c96a2a" }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--accent)" }}>
                         <path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z" />
                         <path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7" />
                         <path d="M14.5 17.5 4.5 15" />
@@ -189,19 +189,19 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
                         <textarea value={saida} readOnly style={{ ...caixa, background: "transparent" }} spellCheck={false} />
                         {rodando ? (
                             <div style={{ position: "absolute", top: "8px", right: "12px", display: "flex", alignItems: "center", gap: "6px", padding: "4px 9px", borderRadius: "999px", background: "var(--meta-bg)", border: "1px solid var(--meta-border)", pointerEvents: "none" }}>
-                                <span className="bloco-spinner" style={{ width: "11px", height: "11px", borderRadius: "50%", border: "2px solid var(--meta-border)", borderTopColor: "#c96a2a", flex: "0 0 auto" }} />
-                                <span style={{ fontSize: "11px", fontWeight: 600, color: "#c96a2a" }}>arrumando</span>
+                                <span className="bloco-spinner" style={{ width: "11px", height: "11px", borderRadius: "50%", border: "2px solid var(--meta-border)", borderTopColor: "var(--accent)", flex: "0 0 auto" }} />
+                                <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--accent)" }}>arrumando</span>
                             </div>
                         ) : null}
                     </div>
                 </div>
 
                 {erro ? (
-                    <div style={{ fontSize: "11px", fontWeight: 600, color: "#ef4444", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "6px", padding: "6px 10px" }}>{erro}</div>
+                    <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "6px", padding: "6px 10px" }}>{erro}</div>
                 ) : null}
 
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <button type="button" onClick={rodando ? parar : handleRodar} style={{ ...botao, color: "#c96a2a" }}>
+                    <button type="button" onClick={rodando ? parar : handleRodar} style={{ ...botao, color: "var(--accent)" }}>
                         {rodando ? "Parar" : "Arrumar"}
                     </button>
                     <button
@@ -220,9 +220,9 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
                         disabled={rodando || !saida.trim()}
                         style={{
                             ...botao,
-                            background: "#c96a2a",
-                            borderColor: "#c96a2a",
-                            color: "#ffffff",
+                            background: "var(--accent)",
+                            borderColor: "var(--accent)",
+                            color: "var(--text-on-accent)",
                             opacity: rodando || !saida.trim() ? 0.5 : 1,
                             cursor: rodando || !saida.trim() ? "default" : "pointer",
                         }}

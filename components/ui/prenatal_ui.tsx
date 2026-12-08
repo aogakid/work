@@ -3,69 +3,50 @@ import { forwardRef, useImperativeHandle, useRef, useState, useMemo } from "reac
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 
-
 const injectStyles = `
-  :root {
-    --gest-bg: #ffffff;
-    --gest-text: #1a1916;
-    --gest-text-muted: #6b6760;
-    --gest-input-bg: rgba(120,120,120,0.08);
-    --gest-border: rgba(120,120,120,0.15);
-    --gest-card-bg: rgba(120,120,120,0.06);
-    --gest-copy-bg: rgba(255,255,255,0.5);
-    --gest-copy-hover: rgba(120,120,120,0.1);
-    --gest-progress-track: rgba(120,120,120,0.12);
-    --gest-progress-fill: rgba(26, 25, 22, 0.25);
-    --gest-progress-marker: rgba(26, 25, 22, 0.35);
-    --gest-milestone-now-bg: rgba(224, 36, 36, 0.1);
-    --gest-milestone-now-border: rgba(224, 36, 36, 0.35);
-    --gest-milestone-soon-bg: rgba(242, 143, 0, 0.08);
-    --gest-milestone-soon-border: rgba(242, 143, 0, 0.3);
+  .gest-root {
+    --gest-bg: var(--surface);
+    --gest-text: var(--text);
+    --gest-text-muted: var(--text-muted);
+    --gest-input-bg: var(--field-bg);
+    --gest-border: var(--border-subtle);
+    --gest-card-bg: var(--fill-subtle);
+    --gest-copy-bg: var(--overlay-soft);
+    --gest-copy-hover: var(--overlay-hover);
+    --gest-progress-track: var(--track);
+    --gest-progress-fill: var(--track-fill);
+    --gest-progress-marker: var(--track-marker);
+    --gest-milestone-now-bg: var(--danger-soft);
+    --gest-milestone-now-border: var(--danger-line);
+    --gest-milestone-soon-bg: var(--warn-soft);
+    --gest-milestone-soon-border: var(--warn-line);
   }
 
   @media (prefers-color-scheme: dark) {
-    :root {
-      --gest-bg: #1c1917;
-      --gest-text: #f5f5f4;
-      --gest-text-muted: #78716c;
-      --gest-input-bg: #2e2b29;
-      --gest-border: rgba(255,255,255,0.15);
-      --gest-card-bg: rgba(255,255,255,0.06);
-      --gest-copy-bg: rgba(28, 25, 23, 0.5);
-      --gest-copy-hover: rgba(255,255,255,0.1);
-      --gest-progress-track: rgba(255,255,255,0.12);
-      --gest-progress-fill: rgba(245, 245, 244, 0.25);
-      --gest-progress-marker: rgba(245, 245, 244, 0.35);
-      --gest-milestone-now-bg: rgba(239, 68, 68, 0.15);
-      --gest-milestone-now-border: rgba(239, 68, 68, 0.4);
-      --gest-milestone-soon-bg: rgba(251, 146, 60, 0.12);
-      --gest-milestone-soon-border: rgba(251, 146, 60, 0.35);
-    }
-
     /* Dark mode date input styling */
-    input[type="date"] {
+    .gest-root input[type="date"] {
       color-scheme: dark;
     }
     
-    input[type="date"]::-webkit-calendar-picker-indicator {
+    .gest-root input[type="date"]::-webkit-calendar-picker-indicator {
       filter: invert(1);
       opacity: 0.7;
       cursor: pointer;
     }
     
-    input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    .gest-root input[type="date"]::-webkit-calendar-picker-indicator:hover {
       opacity: 1;
     }
   }
 
   /* Light mode date input styling */
-  input[type="date"]::-webkit-calendar-picker-indicator {
+  .gest-root input[type="date"]::-webkit-calendar-picker-indicator {
     filter: none;
     opacity: 0.6;
     cursor: pointer;
   }
   
-  input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  .gest-root input[type="date"]::-webkit-calendar-picker-indicator:hover {
     opacity: 1;
   }
 
@@ -116,7 +97,7 @@ const injectStyles = `
     background: var(--gest-copy-bg);
     color: var(--gest-text-muted);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     padding: 0;
   }
 
@@ -126,9 +107,9 @@ const injectStyles = `
   }
 
   .gest-copy-btn--ok {
-    color: #007a30;
-    border-color: rgba(0, 184, 73, 0.35);
-    background: rgba(0, 184, 73, 0.08);
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+    background: color-mix(in srgb, var(--ok) 8%, transparent);
   }
 
   .gest-progress-wrap {
@@ -148,9 +129,9 @@ const injectStyles = `
     height: 100%;
   }
 
-  .gest-progress-seg--t1 { background: rgba(0, 184, 73, 0.45); border-radius: 999px 0 0 999px; }
-  .gest-progress-seg--t2 { background: rgba(59, 130, 246, 0.45); }
-  .gest-progress-seg--t3 { background: rgba(147, 51, 234, 0.45); border-radius: 0 999px 999px 0; }
+  .gest-progress-seg--t1 { background: color-mix(in srgb, var(--ok) 45%, transparent); border-radius: 999px 0 0 999px; }
+  .gest-progress-seg--t2 { background: color-mix(in srgb, var(--dado-azul) 45%, transparent); }
+  .gest-progress-seg--t3 { background: color-mix(in srgb, var(--dado-roxo) 45%, transparent); border-radius: 0 999px 999px 0; }
 
   .gest-progress-fill {
     position: absolute;
@@ -158,7 +139,7 @@ const injectStyles = `
     left: 0;
     height: 100%;
     border-radius: 999px;
-    background: rgba(26, 25, 22, 0.5);
+    background: var(--track-fill);
     pointer-events: none;
     transition: left 0.4s ease, width 0.4s ease;
   }
@@ -362,20 +343,20 @@ const injectStyles = `
      contém a próxima consulta (--next). */
   .gest-routine-item--t1.gest-routine-item--cur,
   .gest-routine-item--t1.gest-routine-item--next {
-    background: rgba(0, 184, 73, 0.16);
-    border-color: rgba(0, 184, 73, 0.5);
+    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    border-color: color-mix(in srgb, var(--ok) 50%, transparent);
   }
 
   .gest-routine-item--t2.gest-routine-item--cur,
   .gest-routine-item--t2.gest-routine-item--next {
-    background: rgba(59, 130, 246, 0.16);
-    border-color: rgba(59, 130, 246, 0.5);
+    background: color-mix(in srgb, var(--dado-azul) 16%, transparent);
+    border-color: color-mix(in srgb, var(--dado-azul) 50%, transparent);
   }
 
   .gest-routine-item--t3.gest-routine-item--cur,
   .gest-routine-item--t3.gest-routine-item--next {
-    background: rgba(147, 51, 234, 0.16);
-    border-color: rgba(147, 51, 234, 0.5);
+    background: color-mix(in srgb, var(--dado-roxo) 16%, transparent);
+    border-color: color-mix(in srgb, var(--dado-roxo) 50%, transparent);
   }
 
   .gest-routine-item-title {
@@ -493,23 +474,23 @@ const injectStyles = `
   }
 
   .gest-routine-chip--done {
-    background: rgba(120, 120, 120, 0.15);
+    background: var(--track);
     color: var(--gest-text-muted);
   }
 
   .gest-routine-chip--t1 {
-    background: rgba(0, 184, 73, 0.14);
-    color: #007a30;
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    color: var(--ok);
   }
 
   .gest-routine-chip--t2 {
-    background: rgba(59, 130, 246, 0.14);
-    color: #2563eb;
+    background: color-mix(in srgb, var(--dado-azul) 14%, transparent);
+    color: var(--dado-azul);
   }
 
   .gest-routine-chip--t3 {
-    background: rgba(147, 51, 234, 0.14);
-    color: #9333ea;
+    background: color-mix(in srgb, var(--dado-roxo) 14%, transparent);
+    color: var(--dado-roxo);
   }
 
   .gest-routine-janela {
@@ -525,11 +506,11 @@ const injectStyles = `
   }
 
   .gest-routine-flag--ok {
-    color: #007a30;
+    color: var(--ok);
   }
 
   .gest-routine-flag--late {
-    color: #b45309;
+    color: var(--warn);
   }
 
   .gest-dating-card-title {
@@ -585,43 +566,15 @@ const injectStyles = `
   }
 
   .gest-dating-source--dum {
-    background: rgba(0, 184, 73, 0.1);
-    color: #007a30;
-    border: 1px solid rgba(0, 184, 73, 0.3);
+    background: color-mix(in srgb, var(--ok) 10%, transparent);
+    color: var(--ok);
+    border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
   }
 
   .gest-dating-source--us {
-    background: rgba(59, 130, 246, 0.1);
-    color: #2563eb;
-    border: 1px solid rgba(59, 130, 246, 0.3);
-  }
-
-  /* Tabs */
-  .gest-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 18px;
-  }
-
-  .gest-tab {
-    padding: 8px 18px;
-    border-radius: 999px;
-    font-size: 13px;
-    cursor: pointer;
-    user-select: none;
-    background: var(--gest-input-bg);
-    border: 1px solid var(--gest-border);
-    color: var(--gest-text-muted);
-    font-weight: 400;
-    transition: all 0.15s ease;
-  }
-
-  .gest-tab--ativo {
-    font-weight: 700;
-    color: var(--gest-text);
-    background: var(--gest-card-bg);
-    border-color: var(--gest-progress-marker);
+    background: color-mix(in srgb, var(--dado-azul) 10%, transparent);
+    color: var(--dado-azul);
+    border: 1px solid color-mix(in srgb, var(--dado-azul) 30%, transparent);
   }
 
   /* Checklist de risco gestacional */
@@ -693,20 +646,20 @@ const injectStyles = `
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .gest-risk-check:checked {
-    background: rgba(0, 184, 73, 0.16);
-    border-color: rgba(0, 184, 73, 0.55);
+    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    border-color: color-mix(in srgb, var(--ok) 55%, transparent);
   }
 
   .gest-risk-check:checked::after {
     content: "";
     width: 9px;
     height: 5px;
-    border-left: 2px solid #007a30;
-    border-bottom: 2px solid #007a30;
+    border-left: 2px solid var(--ok);
+    border-bottom: 2px solid var(--ok);
     transform: rotate(-45deg) translateY(-1px);
   }
 
@@ -715,9 +668,9 @@ const injectStyles = `
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #2563eb;
+    color: var(--dado-azul);
     padding: 8px 0 3px 0;
-    border-bottom: 1px solid rgba(59, 130, 246, 0.2);
+    border-bottom: 1px solid color-mix(in srgb, var(--dado-azul) 20%, transparent);
     margin-bottom: 2px;
   }
 
@@ -726,8 +679,8 @@ const injectStyles = `
   }
 
   .gest-risk-sublabel--alto {
-    color: #e02424;
-    border-bottom-color: rgba(224, 36, 36, 0.2);
+    color: var(--danger);
+    border-bottom-color: color-mix(in srgb, var(--danger) 20%, transparent);
     margin-top: 8px;
   }
 
@@ -752,18 +705,18 @@ const injectStyles = `
   }
 
   .gest-risk-resultado--baixo {
-    background: rgba(0, 184, 73, 0.08);
-    border-color: rgba(0, 184, 73, 0.35);
+    background: color-mix(in srgb, var(--ok) 8%, transparent);
+    border-color: color-mix(in srgb, var(--ok) 35%, transparent);
   }
 
   .gest-risk-resultado--medio {
-    background: rgba(242, 143, 0, 0.08);
-    border-color: rgba(242, 143, 0, 0.35);
+    background: color-mix(in srgb, var(--warn) 8%, transparent);
+    border-color: color-mix(in srgb, var(--warn) 35%, transparent);
   }
 
   .gest-risk-resultado--alto {
-    background: rgba(224, 36, 36, 0.08);
-    border-color: rgba(224, 36, 36, 0.35);
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 35%, transparent);
   }
 
   .gest-risk-score {
@@ -773,9 +726,9 @@ const injectStyles = `
     line-height: 1.15;
   }
 
-  .gest-risk-score--baixo { color: #007a30; }
-  .gest-risk-score--medio { color: #b45309; }
-  .gest-risk-score--alto { color: #e02424; }
+  .gest-risk-score--baixo { color: var(--ok); }
+  .gest-risk-score--medio { color: var(--warn); }
+  .gest-risk-score--alto { color: var(--danger); }
 
   .gest-risk-conduta {
     font-size: 13px;
@@ -810,7 +763,7 @@ const injectStyles = `
   }
 
   .gest-risk-callout strong {
-    color: #e02424;
+    color: var(--danger);
   }
 
 `
@@ -820,7 +773,7 @@ const styles = {
         background: "var(--gest-bg)",
         color: "var(--gest-text)",
         fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+            "var(--font-sans)",
         padding: "24px",
         borderRadius: "16px",
         width: "100%",
@@ -862,7 +815,7 @@ const styles = {
         width: "100%",
         minWidth: 0,
         appearance: "none" as const,
-        transition: "all 0.2s ease",
+        transition: "var(--transition-feedback)",
     },
     badge: {
         display: "inline-block",
@@ -873,9 +826,9 @@ const styles = {
         borderRadius: "6px",
         letterSpacing: "0.04em",
         marginBottom: "12px",
-        background: "rgba(255,255,255,0.6)",
-        color: "#e02424",
-        border: "1px solid rgba(224, 36, 36, 0.35)",
+        background: "var(--overlay-soft)",
+        color: "var(--danger)",
+        border: "1px solid color-mix(in srgb, var(--danger) 35%, transparent)",
     },
     scoreValue: {
         fontSize: "28px",
@@ -903,7 +856,7 @@ const styles = {
         alignItems: "baseline",
         gap: "12px",
         padding: "8px 0",
-        borderBottom: "1px solid rgba(120,120,120,0.12)",
+        borderBottom: "1px solid var(--border-subtle)",
         fontSize: "13.5px",
     },
     detailLabel: {
@@ -933,12 +886,12 @@ const styles = {
     alertBox: {
         marginTop: "12px",
         fontSize: "12.5px",
-        color: "#b56100",
+        color: "var(--warn)",
         lineHeight: 1.4,
         padding: "10px 12px",
         borderRadius: "8px",
-        background: "rgba(242, 143, 0, 0.08)",
-        border: "1px solid rgba(242, 143, 0, 0.25)",
+        background: "color-mix(in srgb, var(--warn) 8%, transparent)",
+        border: "1px solid color-mix(in srgb, var(--warn) 25%, transparent)",
     },
 }
 
@@ -947,24 +900,24 @@ const TRIMESTRE_CORES: Record<
     { bg: string; border: string; t: string }
 > = {
     "1º Trimestre": {
-        bg: "rgba(0, 184, 73, 0.09)",
-        t: "#007a30",
-        border: "rgba(0, 184, 73, 0.35)",
+        bg: "color-mix(in srgb, var(--ok) 9%, transparent)",
+        t: "var(--ok)",
+        border: "color-mix(in srgb, var(--ok) 35%, transparent)",
     },
     "2º Trimestre": {
-        bg: "rgba(59, 130, 246, 0.09)",
-        t: "#2563eb",
-        border: "rgba(59, 130, 246, 0.35)",
+        bg: "color-mix(in srgb, var(--dado-azul) 9%, transparent)",
+        t: "var(--dado-azul)",
+        border: "color-mix(in srgb, var(--dado-azul) 35%, transparent)",
     },
     "3º Trimestre": {
-        bg: "rgba(147, 51, 234, 0.1)",
-        t: "#9333ea",
-        border: "rgba(147, 51, 234, 0.35)",
+        bg: "color-mix(in srgb, var(--dado-roxo) 10%, transparent)",
+        t: "var(--dado-roxo)",
+        border: "color-mix(in srgb, var(--dado-roxo) 35%, transparent)",
     },
     "Pós-termo": {
-        bg: "rgba(147, 51, 234, 0.1)",
-        t: "#9333ea",
-        border: "rgba(147, 51, 234, 0.35)",
+        bg: "color-mix(in srgb, var(--dado-roxo) 10%, transparent)",
+        t: "var(--dado-roxo)",
+        border: "color-mix(in srgb, var(--dado-roxo) 35%, transparent)",
     },
 }
 
@@ -2298,22 +2251,26 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
     const temEntrada = !!dum || (!!usDate && (parseInt(usSemanas) > 0 || parseInt(usDias) > 0))
 
     return (
-        <div style={{ ...styles.container, ...style }}>
+        <div className="gest-root" style={{ ...styles.container, ...style }}>
             <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
-            <div className="gest-tabs">
-                <div
-                    className={`gest-tab${activeTab === "calc" ? " gest-tab--ativo" : ""}`}
+            <div className="ui-tabs" role="group" aria-label="Seções do pré-natal">
+                <button
+                    type="button"
+                    className="ui-tab"
+                    aria-pressed={activeTab === "calc"}
                     onClick={() => setActiveTab("calc")}
                 >
                     Calculadora
-                </div>
-                <div
-                    className={`gest-tab${activeTab === "risco" ? " gest-tab--ativo" : ""}`}
+                </button>
+                <button
+                    type="button"
+                    className="ui-tab"
+                    aria-pressed={activeTab === "risco"}
                     onClick={() => setActiveTab("risco")}
                 >
                     Risco
-                </div>
+                </button>
             </div>
 
             {activeTab === "calc" ? (
@@ -2383,8 +2340,8 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
                     style={{
                         ...styles.empty,
                         marginTop: "20px",
-                        borderColor: "rgba(220, 38, 38, 0.35)",
-                        color: "#ba120a",
+                        borderColor: "var(--danger-line)",
+                        color: "var(--danger)",
                     }}
                 >
                     {resultado?.mensagemErro}

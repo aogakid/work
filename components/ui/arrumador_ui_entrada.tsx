@@ -90,6 +90,7 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
 
     return (
         <div
+            className="framer-arrumador-entrada"
             style={{
                 position: "relative",
                 width: "100%",
@@ -98,28 +99,15 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
             }}
         >
             <style>{`
-                :root {
-                    --textarea-bg: #ffffff;
-                    --textarea-border: #e2ddd6;
-                    --textarea-text: #1e1c19;
-                    --textarea-focus: #c96a2a;
-                    --textarea-placeholder: #a89e90;
-                    --counter-bg: rgba(255, 255, 255, 0.9);
-                    --counter-text: #a89e90;
-                    --counter-warn: #b04040;
-                }
-
-                @media (prefers-color-scheme: dark) {
-                    :root {
-                        --textarea-bg: #1c1917;
-                        --textarea-border: #2e2a24;
-                        --textarea-text: #f5f5f4;
-                        --textarea-focus: #e07a3b;
-                        --textarea-placeholder: #57534e;
-                        --counter-bg: rgba(28, 25, 23, 0.9);
-                        --counter-text: #78716c;
-                        --counter-warn: #ef4444;
-                    }
+                .framer-arrumador-entrada {
+                    --textarea-bg: var(--surface);
+                    --textarea-border: var(--border);
+                    --textarea-text: var(--text);
+                    --textarea-focus: var(--accent);
+                    --textarea-placeholder: var(--text-placeholder);
+                    --counter-bg: var(--overlay-strong);
+                    --counter-text: var(--text-muted);
+                    --counter-warn: var(--danger);
                 }
 
                 .framer-custom-textarea {
@@ -127,36 +115,36 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
                     height: 100% !important;
                     background: var(--textarea-bg) !important;
                     border: 1px solid var(--textarea-border) !important;
-                    border-radius: 10px !important;
+                    border-radius: var(--radius-lg) !important;
                     padding: 16px !important;
-                    font-size: 14px !important;
-                    line-height: 1.75 !important;
+                    font-size: var(--text-md) !important;
+                    line-height: var(--leading-relaxed) !important;
                     color: var(--textarea-text) !important;
                     outline: none !important;
                     box-sizing: border-box !important;
-                    font-family: "Google Sans", sans-serif !important;
+                    font-family: var(--font-sans) !important;
                     resize: none !important;
                     overflow-y: auto !important;
-                    transition: border-color .2s, background-color .2s, color .2s;
+                    transition: var(--transition-colors);
                 }
-                .framer-custom-textarea:focus { border-color: var(--textarea-focus) !important; }
+                .framer-custom-textarea:focus { border-color: var(--text-strong) !important; }
                 .framer-custom-textarea::placeholder { color: var(--textarea-placeholder) !important; font-style: italic !important; }
                 
-                .framer-counter-tag {
+                .framer-arrumador-entrada .framer-counter-tag {
                     position: absolute !important;
                     bottom: 12px !important;
                     right: 14px !important;
-                    font-size: 10px !important;
+                    font-size: var(--text-2xs) !important;
                     color: var(--counter-text) !important;
                     background: var(--counter-bg) !important;
                     padding: 2px 6px !important;
-                    border-radius: 4px !important;
+                    border-radius: var(--radius-sm) !important;
                     pointer-events: none !important;
-                    z-index: 5 !important;
-                    font-family: "Google Sans", sans-serif !important;
-                    transition: background-color .2s, color .2s;
+                    z-index: var(--z-sticky) !important;
+                    font-family: var(--font-sans) !important;
+                    transition: var(--transition-colors);
                 }
-                .framer-counter-tag.warn { color: var(--counter-warn) !important; font-weight: 600 !important; }
+                .framer-arrumador-entrada .framer-counter-tag.warn { color: var(--counter-warn) !important; font-weight: var(--fw-semibold) !important; }
             `}</style>
             <textarea
                 className="framer-custom-textarea"

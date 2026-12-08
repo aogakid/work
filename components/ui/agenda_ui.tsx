@@ -290,7 +290,6 @@ const GoogleSheetsInput = forwardRef<GoogleSheetsInputActions>(function GoogleSh
         el.style.height = `${el.scrollHeight}px`
     }, [escalaHoje])
 
-
     React.useEffect(() => {
         sheets.textoInput = input
     }, [input, sheets])
@@ -422,6 +421,7 @@ const GoogleSheetsInput = forwardRef<GoogleSheetsInputActions>(function GoogleSh
 
     return (
         <div
+            className="framer-gas-root"
             style={{
                 position: "relative",
                 width: "100%",
@@ -434,25 +434,27 @@ const GoogleSheetsInput = forwardRef<GoogleSheetsInputActions>(function GoogleSh
             }}
         >
             <style>{`
-                :root {
-                    --gas-bg: #ffffff; --gas-border: #e2ddd6; --gas-text: #1e1c19; --gas-focus: #c96a2a; --gas-placeholder: #a89e90; --gas-danger: #c0392b;
+                .framer-gas-root {
+                    --gas-bg: var(--surface);
+                    --gas-border: var(--border);
+                    --gas-text: var(--text);
+                    --gas-focus: var(--accent);
+                    --gas-placeholder: var(--text-placeholder);
+                    --gas-danger: var(--danger);
                 }
                 @media (prefers-color-scheme: dark) {
-                    :root {
-                        --gas-bg: #1c1917; --gas-border: #2e2a24; --gas-text: #f5f5f4; --gas-focus: #e07a3b; --gas-placeholder: #57534e; --gas-danger: #e06c5a;
-                    }
-                    .framer-gas-overlay { background: rgba(28, 25, 23, 0.85); }
+                    .framer-gas-overlay { background: var(--surface-scrim); }
                 }
                 .framer-gas-textarea {
                     width: 100% !important; height: auto !important; flex: 1 1 auto; min-height: 180px !important; background: var(--gas-bg) !important; border: 1px solid var(--gas-border) !important;
-                    border-radius: 10px !important; padding: 16px !important; font-size: 14px !important; line-height: 1.75 !important;
-                    color: var(--gas-text) !important; outline: none !important; box-sizing: border-box !important; font-family: sans-serif !important;
+                    border-radius: var(--radius-lg) !important; padding: 16px !important; font-size: var(--text-md) !important; line-height: 1.75 !important;
+                    color: var(--gas-text) !important; outline: none !important; box-sizing: border-box !important; font-family: var(--font-sans) !important;
                     resize: none !important; overflow-y: auto !important;
                 }
-                .framer-gas-textarea:focus { border-color: var(--gas-focus) !important; }
+                .framer-gas-textarea:focus { border-color: var(--text-strong) !important; }
                 .framer-gas-colunas { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; }
                 .framer-gas-bloco { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-                @media (min-width: 601px) {
+                @media (min-width: 640px) {
                     .framer-gas-colunas { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
                     .framer-gas-bloco { height: 100%; }
                     .framer-gas-textarea { height: 100% !important; flex: 1 1 auto !important; min-height: 0 !important; }
@@ -464,25 +466,25 @@ const GoogleSheetsInput = forwardRef<GoogleSheetsInputActions>(function GoogleSh
                 .framer-gas-campo-hoje {
                     flex: 1 1 auto; min-width: 0; min-height: 200px; max-height: 200px; padding: 10px 12px; box-sizing: border-box;
                     background: var(--gas-bg) !important; border: 1px dashed var(--gas-border) !important;
-                    border-radius: 10px !important; font-size: 13px !important; line-height: 1.5 !important;
+                    border-radius: var(--radius-lg) !important; font-size: var(--text-base) !important; line-height: 1.5 !important;
                     color: var(--gas-text) !important; outline: none !important; resize: vertical !important;
-                    overflow-y: auto !important; font-family: sans-serif !important;
+                    overflow-y: auto !important; font-family: var(--font-sans) !important;
                     height: auto !important;
                 }
                 .framer-gas-lista-f {
                     display: flex; flex-direction: column; width: 100%; overflow: hidden;
                     background: var(--gas-bg) !important;
-                    border: 1px solid var(--gas-border) !important; border-radius: 10px !important;
+                    border: 1px solid var(--gas-border) !important; border-radius: var(--radius-lg) !important;
                 }
                 .framer-gas-linha-f { display: flex; width: 100%; border-bottom: 1px solid var(--gas-border); }
                 .framer-gas-linha-f:last-child { border-bottom: none; }
                 .framer-gas-input-f {
                     flex: 1; min-width: 0; height: 44px; padding: 0 12px;
                     background: transparent !important; border: none !important; border-radius: 0 !important;
-                    font-size: 14px !important; color: var(--gas-text) !important;
-                    outline: none !important; box-sizing: border-box !important; font-family: sans-serif !important;
+                    font-size: var(--text-md) !important; color: var(--gas-text) !important;
+                    outline: none !important; box-sizing: border-box !important; font-family: var(--font-sans) !important;
                 }
-                .framer-gas-input-f:focus { box-shadow: inset 0 0 0 2px var(--gas-focus) !important; }
+                .framer-gas-input-f:focus { box-shadow: inset 0 0 0 2px var(--text-strong) !important; }
                 .framer-gas-linha-f.framer-gas-drop-f { box-shadow: inset 0 2px 0 var(--gas-focus); }
                 .framer-gas-drag-f {
                     display: flex; align-items: center; justify-content: center;
@@ -510,20 +512,20 @@ const GoogleSheetsInput = forwardRef<GoogleSheetsInputActions>(function GoogleSh
                     background: transparent !important; color: var(--gas-focus) !important;
                     border: none !important; border-left: 1px solid var(--gas-border) !important;
                     border-radius: 0 !important;
-                    font-size: 22px !important; line-height: 1 !important; font-family: sans-serif !important;
+                    font-size: 22px !important; line-height: 1 !important; font-family: var(--font-sans) !important;
                     cursor: pointer; user-select: none;
                 }
                 @keyframes framerGasUiRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
                 .framer-gas-spinner {
                     width: 36px; height: 36px; border-radius: 50%;
-                    border: 3px solid rgba(201, 106, 42, 0.25);
+                    border: 3px solid var(--accent-border);
                     border-top-color: var(--gas-focus);
                     animation: framerGasUiRotate 0.8s linear infinite;
                 }
                 .framer-gas-overlay {
                     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
                     z-index: 9999;
-                    background: rgba(255, 255, 255, 0.85);
+                    background: var(--overlay-strong);
                     backdrop-filter: blur(4px);
                     display: flex; align-items: center; justify-content: center;
                     flex-direction: column; gap: 14px;
@@ -649,7 +651,7 @@ Hora	Usuário	Tipo Agendamento	Observação
                             color: "var(--gas-focus)",
                             fontSize: 14,
                             fontWeight: 600,
-                            fontFamily: "sans-serif",
+                            fontFamily: "var(--font-sans)",
                             letterSpacing: "0.3px",
                         }}
                     >

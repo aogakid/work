@@ -23,8 +23,9 @@ import { publicarTextoDoBloco } from "../companions/bloco-texto"
 import { clearFieldSync } from "../companions/field-sync"
 import { extrairLinhaId } from "../../lib/dados-base"
 import { compositarObjetivo, parseObjetivo } from "../../lib/objetivo"
+import { alfa } from "../../lib/paletas"
 
-const COR_SECAO_CONCLUIDA = "#ef4444"
+const COR_SECAO_CONCLUIDA = "var(--danger)"
 
 function SafeCompanion({ component, id, companionRefs }: { component: React.ElementType; id: string; companionRefs: React.MutableRefObject<Record<string, CompanionRef>> }) {
     const Comp = component
@@ -49,7 +50,7 @@ class CompanionErrorBoundary extends React.Component<
     render() {
         if (this.state.hasError) {
             return (
-                <div style={{ padding: "16px", borderRadius: "8px", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)", fontSize: "13px", color: "#b91c1c", lineHeight: 1.5 }}>
+                <div style={{ padding: "16px", borderRadius: "8px", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", fontSize: "13px", color: "var(--danger)", lineHeight: 1.5 }}>
                     <strong>Erro ao carregar {this.props.name}.</strong>
                     <div style={{ marginTop: "4px", fontSize: "12px", color: "var(--meta-text)" }}>Tente recarregar a página.</div>
                 </div>
@@ -58,8 +59,6 @@ class CompanionErrorBoundary extends React.Component<
         return this.props.children
     }
 }
-
-
 
 const supabase = createClient(
     "https://odqdzyqjpufitvahrhiq.supabase.co",
@@ -216,19 +215,24 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     }
     const companionEverOpened = React.useRef<Record<string, boolean>>({})
 
+    const toggleCompanion = (id: string, isSelected: boolean) => {
+        setActiveCompanionId(isSelected ? null : id)
+        if (!isSelected) companionEverOpened.current[id] = true
+    }
+
     const renderCompanionCard = (c: CompanionConfig) => {
         const isOpen = activeCompanionId === c.id
         if (isOpen) companionEverOpened.current[c.id] = true
         const shouldMount = isOpen || !!companionEverOpened.current[c.id]
         return (
-            <div key={c.id} role="tabpanel" aria-label={c.label} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", marginTop: "10px", marginBottom: "12px", borderRadius: "10px", background: "rgba(139,92,246,0.06)", border: "1px dashed rgba(139,92,246,0.25)", display: isOpen ? "block" : "none" }}>
+            <section key={c.id} id={`companion-panel-${c.id}`} aria-labelledby={`companion-tab-${c.id}`} hidden={!isOpen} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", marginTop: "var(--space-3)", marginBottom: "var(--space-3)", borderRadius: "var(--radius-md)", background: "var(--surface-sunken)", border: "1px solid var(--border-subtle)" }}>
                 <div ref={observeStickySentinel} className="bloco-sticky-sentinel" />
                 <div className="bloco-sticky-head" style={{ position: "sticky", top: 0, zIndex: 1, background: "var(--editor-bg)", borderRadius: "10px 10px 0 0" }}>
-                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: "2px", gap: "8px", padding: "10px 12px", userSelect: "none", background: "rgba(139,92,246,0.08)", borderRadius: "10px 10px 0 0" }}>
-                        <span style={{ fontWeight: 600, fontSize: "16px", color: "var(--editor-text)", fontFamily: '"Playfair Display", serif' }}>{c.label}</span>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: "var(--space-1)", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3)", userSelect: "none", background: "var(--surface-sunken)", borderRadius: "var(--radius-md) var(--radius-md) 0 0" }}>
+                        <span style={{ fontWeight: 600, fontSize: "16px", color: "var(--editor-text)", fontFamily: 'var(--font-display)' }}>{c.label}</span>
                         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: "6px" }}>
                             {isOpen && c.outputGroups.map(og => (
-                                <button key={og.id} onClick={e => { e.stopPropagation(); handleAppendOutput(c.id, og.id, og.targetSection) }} className="gas-scale-hover" style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid rgba(139,92,246,0.3)", background: "rgba(139,92,246,0.1)", color: "#8b5cf6", fontSize: "10px", fontWeight: 600, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif', whiteSpace: "nowrap" }}>
+                                <button key={og.id} onClick={e => { e.stopPropagation(); handleAppendOutput(c.id, og.id, og.targetSection) }} className="gas-scale-hover" style={{ minHeight: "36px", padding: "var(--space-1) var(--space-2)", borderRadius: "var(--radius-sm)", border: "1px solid var(--accent-border)", background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--text-sm)", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }}>
                                     ↑ {og.label}
                                 </button>
                             ))}
@@ -248,7 +252,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         </CompanionErrorBoundary>
                     )}
                 </div>
-            </div>
+            </section>
         )
     }
     const renderCompanionShelf = (placement: "after-objetivo" | "after-plano") => {
@@ -256,10 +260,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         if (!available.length) return null
         return (
             <div key="companion-shelf" style={{ width: "100%", minWidth: 0, marginBottom: "8px" }}>
-                <div role="tablist" aria-label="Acompanhamentos" style={{ display: "flex", flexWrap: "nowrap", gap: "7px", overflowX: "auto", padding: "4px 1px 7px", scrollbarWidth: "thin" }}>
+                <div role="group" aria-label="Acompanhamentos" style={{ display: "flex", flexWrap: "nowrap", gap: "var(--space-2)", overflowX: "auto", padding: "var(--space-1) 1px var(--space-2)", scrollbarWidth: "thin" }}>
                     {available.map(c => {
                         const selected = activeCompanionId === c.id
-                        return <button key={c.id} type="button" role="tab" aria-selected={selected} onClick={() => { setActiveCompanionId(selected ? null : c.id); if (!selected) companionEverOpened.current[c.id] = true }} style={{ flex: "0 0 auto", border: `1px solid ${selected ? "rgba(139,92,246,0.65)" : "var(--editor-border)"}`, borderRadius: "999px", padding: "6px 11px", background: selected ? "rgba(139,92,246,0.14)" : "var(--editor-bg)", color: selected ? "#8b5cf6" : "var(--editor-text)", fontSize: "12px", fontWeight: selected ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{c.label}</button>
+                        return <button key={c.id} id={`companion-tab-${c.id}`} type="button" aria-expanded={selected} aria-controls={`companion-panel-${c.id}`} onClick={() => toggleCompanion(c.id, selected)} style={{ flex: "0 0 auto", minHeight: "40px", border: `1px solid ${selected ? "var(--accent-border)" : "var(--editor-border)"}`, borderRadius: "var(--radius-pill)", padding: "var(--space-1) var(--space-3)", background: selected ? "var(--accent-soft)" : "var(--editor-bg)", color: selected ? "var(--accent)" : "var(--editor-text)", fontSize: "var(--text-sm)", fontWeight: selected ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{c.label}</button>
                     })}
                 </div>
                 {available.map(renderCompanionCard)}
@@ -364,24 +368,17 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     }, [])
 
     /* ── Section helpers ── */
-    const hexToRgb = (hex: string): string => {
-        const r = parseInt(hex.slice(1, 3), 16)
-        const g = parseInt(hex.slice(3, 5), 16)
-        const b = parseInt(hex.slice(5, 7), 16)
-        return `${r},${g},${b}`
-    }
-
     function renderProgressFill(cor: string, preenchimento: number, urgente: boolean, concluido: boolean) {
         const tamanho = Math.max(0, Math.min(100, preenchimento))
         const corFill = concluido ? COR_SECAO_CONCLUIDA : cor
         const classes = `gas-section-progress ${progressoVertical ? "gas-progress-vertical" : "gas-progress-horizontal"} ${urgente ? "gas-progress-urgente" : ""}`
-        const fundo = concluido ? `${corFill}80` : `${cor}40`
+        const fundo = concluido ? alfa(corFill, 50) : alfa(cor, 25)
         const borda: React.CSSProperties = progressoVertical
-            ? { borderBottom: `2px solid ${cor}`, boxShadow: `0 3px 12px ${cor}aa`, background: `linear-gradient(to top, ${cor}80, transparent)`, backgroundRepeat: "no-repeat" }
-            : { borderRight: `2px solid ${cor}`, boxShadow: `3px 0 12px ${cor}aa`, background: `linear-gradient(to left, ${cor}80, transparent)`, backgroundRepeat: "no-repeat" }
+            ? { borderBottom: `2px solid ${cor}`, boxShadow: `0 3px 12px ${alfa(cor, 67)}`, background: `linear-gradient(to top, ${alfa(cor, 50)}, transparent)`, backgroundRepeat: "no-repeat" }
+            : { borderRight: `2px solid ${cor}`, boxShadow: `3px 0 12px ${alfa(cor, 67)}`, background: `linear-gradient(to left, ${alfa(cor, 50)}, transparent)`, backgroundRepeat: "no-repeat" }
         const brilho: React.CSSProperties = progressoVertical
-            ? { background: `linear-gradient(180deg, transparent 35%, ${cor}e6 50%, transparent 65%)`, backgroundSize: "100% 220%", backgroundRepeat: "no-repeat" }
-            : { background: `linear-gradient(90deg, transparent 35%, ${cor}e6 50%, transparent 65%)`, backgroundSize: "220% 100%", backgroundRepeat: "no-repeat" }
+            ? { background: `linear-gradient(180deg, transparent 35%, ${alfa(cor, 90)} 50%, transparent 65%)`, backgroundSize: "100% 220%", backgroundRepeat: "no-repeat" }
+            : { background: `linear-gradient(90deg, transparent 35%, ${alfa(cor, 90)} 50%, transparent 65%)`, backgroundSize: "220% 100%", backgroundRepeat: "no-repeat" }
         return (
             <div className={classes} style={progressoVertical
                 ? { position: "absolute", top: 0, left: 0, width: "100%", height: `${tamanho}%`, background: fundo, transition: "height 0.25s linear, background 0.3s", pointerEvents: "none", zIndex: 0 }
@@ -840,8 +837,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         : secaoAtual === "P" ? "plano"
         : ""
 
-    const plaintextBarColor = secaoAtual === "S" ? "#3b82f6" : secaoAtual === "O" ? "#22c55e" : secaoAtual === "A" ? "#eab308" : "#f97316"
-
+    const plaintextBarColor = secaoAtual === "S" ? "var(--sec-subjetivo)" : secaoAtual === "O" ? "var(--sec-objetivo)" : secaoAtual === "A" ? "var(--sec-avaliacao)" : "var(--sec-plano)"
 
     React.useEffect(() => {
         if (!cronometroAtivo || isPaused || arquivadoManualmente || totalSegundosLimite <= 0) return
@@ -865,20 +861,20 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     }, [cronometroAtivo, isPaused, arquivadoManualmente])
 
     /* Timer colors */
-    let corDinamicaPopup = "#3b82f6", bgDinamicoPopup = "rgba(59,130,246,0.12)", borderDinamicaPopup = "rgba(59,130,246,0.25)"
-    if (tempoLimite > 15 && tempoLimite <= 30) { corDinamicaPopup = "#22c55e"; bgDinamicoPopup = "rgba(34,197,94,0.12)"; borderDinamicaPopup = "rgba(34,197,94,0.25)" }
-    else if (tempoLimite > 30 && tempoLimite <= 45) { corDinamicaPopup = "#eab308"; bgDinamicoPopup = "rgba(234,179,8,0.12)"; borderDinamicaPopup = "rgba(234,179,8,0.25)" }
-    else if (tempoLimite > 45) { corDinamicaPopup = "#ef4444"; bgDinamicoPopup = "rgba(239,68,68,0.12)"; borderDinamicaPopup = "rgba(239,68,68,0.25)" }
+    let corDinamicaPopup = "var(--sec-subjetivo)", bgDinamicoPopup = "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)", borderDinamicaPopup = "color-mix(in srgb, var(--sec-subjetivo) 25%, transparent)"
+    if (tempoLimite > 15 && tempoLimite <= 30) { corDinamicaPopup = "var(--sec-objetivo)"; bgDinamicoPopup = "color-mix(in srgb, var(--sec-objetivo) 12%, transparent)"; borderDinamicaPopup = "color-mix(in srgb, var(--sec-objetivo) 25%, transparent)" }
+    else if (tempoLimite > 30 && tempoLimite <= 45) { corDinamicaPopup = "var(--sec-avaliacao)"; bgDinamicoPopup = "color-mix(in srgb, var(--sec-avaliacao) 12%, transparent)"; borderDinamicaPopup = "color-mix(in srgb, var(--sec-avaliacao) 25%, transparent)" }
+    else if (tempoLimite > 45) { corDinamicaPopup = "var(--danger)"; bgDinamicoPopup = "var(--danger-soft)"; borderDinamicaPopup = "var(--danger-line)" }
 
-    let chipBg = "rgba(59,130,246,0.22)", chipBorder = "rgba(59,130,246,0.25)", chipTextColor = "#3b82f6"
+    let chipBg = "color-mix(in srgb, var(--sec-subjetivo) 22%, transparent)", chipBorder = "color-mix(in srgb, var(--sec-subjetivo) 35%, transparent)", chipTextColor = "var(--sec-subjetivo)"
     if (cronometroAtivo) {
-        if (arquivadoManualmente) { chipBg = "rgba(120,113,108,0.1)"; chipBorder = "rgba(120,113,108,0.2)"; chipTextColor = "var(--meta-text)" }
-        else if (secaoExtrapolada) { chipBg = "rgba(239,68,68,0.3)"; chipBorder = "rgba(239,68,68,0.5)"; chipTextColor = "#ffffff" }
-        else if (secaoAtual === "S") { chipBg = "rgba(59,130,246,0.22)"; chipBorder = "rgba(59,130,246,0.35)"; chipTextColor = "#3b82f6" }
-        else if (secaoAtual === "O") { chipBg = "rgba(34,197,94,0.22)"; chipBorder = "rgba(34,197,94,0.35)"; chipTextColor = "#22c55e" }
-        else if (secaoAtual === "A") { chipBg = "rgba(234,179,8,0.22)"; chipBorder = "rgba(234,197,94,0.35)"; chipTextColor = "#d9a707" }
-        else if (secaoAtual === "P") { chipBg = "rgba(249,115,22,0.22)"; chipBorder = "rgba(249,115,22,0.35)"; chipTextColor = "#f97316" }
-        else if (secaoAtual === "B") { chipBg = "rgba(139,92,246,0.22)"; chipBorder = "rgba(139,92,246,0.35)"; chipTextColor = "#8b5cf6" }
+        if (arquivadoManualmente) { chipBg = "var(--fill-subtle)"; chipBorder = "var(--border-subtle)"; chipTextColor = "var(--meta-text)" }
+        else if (secaoExtrapolada) { chipBg = "color-mix(in srgb, var(--danger) 22%, transparent)"; chipBorder = "color-mix(in srgb, var(--danger) 45%, transparent)"; chipTextColor = "var(--danger)" }
+        else if (secaoAtual === "S") { chipBg = "color-mix(in srgb, var(--sec-subjetivo) 22%, transparent)"; chipBorder = "color-mix(in srgb, var(--sec-subjetivo) 35%, transparent)"; chipTextColor = "var(--sec-subjetivo)" }
+        else if (secaoAtual === "O") { chipBg = "color-mix(in srgb, var(--sec-objetivo) 22%, transparent)"; chipBorder = "color-mix(in srgb, var(--sec-objetivo) 35%, transparent)"; chipTextColor = "var(--sec-objetivo)" }
+        else if (secaoAtual === "A") { chipBg = "color-mix(in srgb, var(--sec-avaliacao) 22%, transparent)"; chipBorder = "color-mix(in srgb, var(--sec-avaliacao) 35%, transparent)"; chipTextColor = "var(--sec-avaliacao)" }
+        else if (secaoAtual === "P") { chipBg = "color-mix(in srgb, var(--sec-plano) 22%, transparent)"; chipBorder = "color-mix(in srgb, var(--sec-plano) 35%, transparent)"; chipTextColor = "var(--sec-plano)" }
+        else if (secaoAtual === "B") { chipBg = "color-mix(in srgb, var(--sec-dados-base) 22%, transparent)"; chipBorder = "color-mix(in srgb, var(--sec-dados-base) 35%, transparent)"; chipTextColor = "var(--sec-dados-base)" }
     }
 
     const dispararCronometroAtivo = () => {
@@ -1061,22 +1057,24 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 {/* ── Section Header (sticky) ── */}
                 <div ref={observeStickySentinel} className="bloco-sticky-sentinel" />
                 <div className="bloco-sticky-head" style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--editor-bg)", borderRadius: "10px 10px 0 0" }}>
-                    <div onClick={() => toggleCollapse(s.id)} style={{ display: "flex", alignItems: "center", minWidth: 0, boxSizing: "border-box", gap: "6px", padding: "10px 12px", cursor: "pointer", transition: "all 0.2s ease", userSelect: "none", background: `rgba(${hexToRgb(meta.color)},0.08)`, borderRadius: "10px 10px 0 0" }}>
-                        <span style={{ fontWeight: 800, color: meta.color, fontSize: "13px", fontFamily: '"Google Sans Flex", sans-serif', width: "16px", flexShrink: 0, textAlign: "center" }}>{meta.letter}</span>
-                        <span className="bloco-section-title" style={{ flex: "1 1 0%", minWidth: 0, overflowWrap: "anywhere", fontWeight: 600, fontSize: "16px", color: "var(--editor-text)" }}>{meta.label || s.title}</span>
+                    <div style={{ display: "flex", alignItems: "center", minWidth: 0, boxSizing: "border-box", gap: "6px", padding: "6px 8px 6px 12px", transition: "background-color 0.2s ease", userSelect: "none", background: meta.bg, borderRadius: "10px 10px 0 0" }}>
+                        <button type="button" aria-expanded={s.enabled && !s.collapsed} aria-label={`${s.collapsed ? "Expandir" : "Recolher"} seção ${meta.label || s.title}`} onClick={() => toggleCollapse(s.id)} style={{ display: "flex", alignItems: "center", minWidth: 0, flex: "1 1 auto", gap: "6px", minHeight: "40px", padding: "0 4px", border: 0, background: "transparent", font: "inherit", textAlign: "left", cursor: "pointer" }}>
+                            <span style={{ fontWeight: 800, color: meta.color, fontSize: "13px", fontFamily: 'var(--font-sans)', width: "16px", flexShrink: 0, textAlign: "center" }}>{meta.letter}</span>
+                            <span className="bloco-section-title" style={{ flex: "1 1 0%", minWidth: 0, overflowWrap: "anywhere", fontWeight: 600, fontSize: "16px", color: "var(--editor-text)" }}>{meta.label || s.title}</span>
+                        </button>
 
                         {/* Right-side controls */}
                         <div style={{ display: "flex", alignItems: "center", flexShrink: 0, gap: "4px", marginLeft: "auto" }}>
                             {/* Objetivo toggle inside chip */}
                             {s.id === "objetivo" && (
-                                <div onClick={e => { e.stopPropagation(); toggleObjetivo() }} style={{ width: "28px", height: "16px", borderRadius: "8px", background: s.enabled ? meta.color : "rgba(120,113,108,0.25)", cursor: "pointer", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
-                                    <div style={{ width: "12px", height: "12px", borderRadius: "50%", background: "#fff", position: "absolute", top: "2px", left: s.enabled ? "14px" : "2px", transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.15)" }} />
-                                </div>
+                                <button type="button" role="switch" aria-checked={s.enabled} aria-label="Ativar seção Objetivo" onClick={toggleObjetivo} style={{ width: "44px", height: "28px", padding: 0, border: 0, borderRadius: "999px", background: s.enabled ? meta.color : "var(--fill-muted)", cursor: "pointer", position: "relative", transition: "background-color 0.2s ease", flexShrink: 0 }}>
+                                    <span aria-hidden="true" style={{ width: "18px", height: "18px", borderRadius: "50%", background: "var(--text-on-accent)", position: "absolute", top: "5px", left: s.enabled ? "21px" : "5px", transition: "left 0.2s ease", boxShadow: "0 1px 3px rgba(0,0,0,0.15)" }} />
+                                </button>
                             )}
 
                             {/* Copy section button */}
                             {s.enabled && (
-                                <button className="bloco-icon-btn" onClick={e => { e.stopPropagation(); copiarTexto(`## ${s.title}${s.content.trim() ? `\n${s.content.trim()}` : ""}`, s.id) }} title={copiado === s.id ? "copiado" : "copiar seção"} aria-label={`copiar seção ${s.title}`} style={{ width: "20px", height: "20px", flexShrink: 0, borderRadius: "4px", border: "none", background: "transparent", color: copiado === s.id ? "#22c55e" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, opacity: 0.75 }}>
+                                <button className="bloco-icon-btn" onClick={e => { e.stopPropagation(); copiarTexto(`## ${s.title}${s.content.trim() ? `\n${s.content.trim()}` : ""}`, s.id) }} title={copiado === s.id ? "copiado" : "copiar seção"} aria-label={`copiar seção ${s.title}`} style={{ width: "20px", height: "20px", flexShrink: 0, borderRadius: "4px", border: "none", background: "transparent", color: copiado === s.id ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, opacity: 0.75 }}>
                                     {copiado === s.id ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
                                 </button>
                             )}
@@ -1137,27 +1135,23 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         <div className="framer-editor-container" style={{ ...(isOverlay ? { position: "fixed", top: "16px", left: "16px", right: "16px", bottom: "16px", width: "auto", height: "auto", zIndex: 9999, borderRadius: "16px", boxShadow: "0 25px 60px rgba(0,0,0,0.4)" } : { width: "100%", height: "100%", borderRadius: "10px" }), boxSizing: "border-box", overflow: "hidden", position: isOverlay ? "fixed" : "relative", overflowX: "hidden" }}>
 
             <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
                 :root {
-                    --editor-bg: #ffffff; --editor-border: #e2ddd6;
-                    --editor-shadow: 0 1px 4px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.03);
-                    --editor-text: #000000; --editor-placeholder: #a8a29e;
-                    --meta-bg: rgba(245,245,244,0.9); --meta-border: #e7e5e4; --meta-text: #78716c;
-                    --limite-bg: rgba(254,226,226,0.9); --limite-border: #fca5a5; --limite-text: #dc2626;
-                }
-                @media (prefers-color-scheme: dark) {
-                    :root {
-                        --editor-bg: #1c1917; --editor-border: #2e2a24;
-                        --editor-shadow: 0 1px 4px rgba(0,0,0,.2), 0 4px 16px rgba(0,0,0,.3);
-                        --editor-text: #f5f5f4; --editor-placeholder: #57534e;
-                        --meta-bg: rgba(38,38,38,0.9); --meta-border: #262626; --meta-text: #a3a3a3;
-                        --limite-bg: rgba(69,10,10,0.9); --limite-border: #7f1d1d; --limite-text: #fca5a5;
-                    }
+                    --editor-bg: var(--surface);
+                    --editor-border: var(--border);
+                    --editor-shadow: var(--shadow-md);
+                    --editor-text: var(--text);
+                    --editor-placeholder: var(--text-placeholder);
+                    --meta-bg: var(--overlay-strong);
+                    --meta-border: var(--border-subtle);
+                    --meta-text: var(--text-muted);
+                    --limite-bg: var(--danger-tint);
+                    --limite-border: var(--danger);
+                    --limite-text: var(--danger);
                 }
                 .framer-editor-container { background: var(--editor-bg); border: 1px solid var(--editor-border); box-shadow: var(--editor-shadow); }
                 .framer-editor-container input:focus,
                 .framer-editor-container textarea:focus,
-                .framer-editor-container select:focus { border-color: var(--editor-text) !important; outline: 1px solid var(--editor-text) !important; outline-offset: 0; box-shadow: none !important; }
+                .framer-editor-container select:focus { border-color: var(--text-strong) !important; box-shadow: none !important; }
 
                 .gas-ui-blockout { user-select: none !important; -webkit-user-select: none !important; pointer-events: auto; }
                 @keyframes gasPopIn { 0% { transform: scale(0.7) translateY(8px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
@@ -1250,18 +1244,17 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     .bloco-coluna-esq { position: static; padding-right: 0; }
                 }
 
-                .bloco-plaintext-editor { font-family: "Google Sans Flex", "Google Sans", sans-serif; font-weight: 400; width: 100%; min-height: 200px; font-size: 15px; line-height: 1.5; color: var(--editor-text); outline: none; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; padding: 2px 0 16px 0; overflow-x: hidden; }
+                .bloco-plaintext-editor { font-family: var(--font-sans); font-weight: 400; width: 100%; min-height: 200px; font-size: 15px; line-height: 1.5; color: var(--editor-text); outline: none; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; padding: 2px 0 16px 0; overflow-x: hidden; }
                 .bloco-plaintext-editor:empty:before { content: attr(data-placeholder); color: var(--editor-placeholder); font-style: italic; pointer-events: none; }
                 .bloco-plaintext-editor div { margin-bottom: 4px; color: var(--editor-text) !important; }
                 .bloco-plaintext-editor div:empty { height: 1em; }
                 .gas-plaintext-concluido,
                 .gas-plaintext-concluido div { color: var(--editor-text) !important; }
 
-
                 .bloco-icon-btn { transition: background 0.15s, color 0.15s, opacity 0.15s, transform 0.1s; }
                 .bloco-icon-btn:hover { background: var(--meta-bg) !important; color: var(--editor-text) !important; opacity: 1 !important; }
                 .bloco-icon-btn:active { transform: scale(0.9); }
-                .bloco-section-title { font-family: "Playfair Display", serif; }
+                .bloco-section-title { font-family: var(--font-display); }
                 .bloco-save-chip:hover .bloco-save-time { opacity: 1 !important; max-width: 200px !important; }
                 @keyframes bloco-spin { to { transform: rotate(360deg) } }
                 .bloco-spinner { animation: bloco-spin 0.7s linear infinite; }
@@ -1271,27 +1264,25 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             {showUsernameInput && (
                 <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(8px)", zIndex: 30, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
                     <div style={{ background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "20px", padding: "24px", width: "280px", maxWidth: "90vw", boxShadow: "0 10px 40px rgba(0,0,0,0.2)", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
-                        <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--editor-text)", marginBottom: "16px", fontFamily: '"Google Sans Flex", sans-serif' }}>entre ou crie sua conta</div>
-                        <input ref={usernameInputRef} type="text" placeholder="usuário" value={inputUsername} onChange={e => setInputUsername(e.target.value)} autoFocus onKeyDown={e => { if (e.key === "Enter") focarSenha() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: '"Google Sans Flex", sans-serif', outline: "none", marginBottom: "10px", boxSizing: "border-box" }} />
+                        <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--editor-text)", marginBottom: "16px", fontFamily: 'var(--font-sans)' }}>entre ou crie sua conta</div>
+                        <input ref={usernameInputRef} type="text" placeholder="usuário" value={inputUsername} onChange={e => setInputUsername(e.target.value)} autoFocus onKeyDown={e => { if (e.key === "Enter") focarSenha() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: 'var(--font-sans)', outline: "none", marginBottom: "10px", boxSizing: "border-box" }} />
                         {usuarioTesteDigitado ? null : (
-                        <input data-auth-pw type="password" placeholder="senha" value={inputPassword} onChange={e => { setInputPassword(e.target.value); if (authError) setAuthError(null) }} onKeyDown={e => { if (e.key === "Enter") entrarComEnter() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: authError ? "1px solid #ef4444" : "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: '"Google Sans Flex", sans-serif', outline: "none", marginBottom: "12px", boxSizing: "border-box" }} />
+                        <input data-auth-pw type="password" placeholder="senha" value={inputPassword} onChange={e => { setInputPassword(e.target.value); if (authError) setAuthError(null) }} onKeyDown={e => { if (e.key === "Enter") entrarComEnter() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: authError ? "1px solid var(--danger)" : "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: 'var(--font-sans)', outline: "none", marginBottom: "12px", boxSizing: "border-box" }} />
                         )}
-                        {authError && <div style={{ fontSize: "11px", color: "#ef4444", marginBottom: "10px", fontFamily: '"Google Sans Flex", sans-serif' }}>{authError}</div>}
-                        <button data-auth-btn className="gas-scale-hover" disabled={!inputUsername.trim() || (!usuarioTesteDigitado && !inputPassword.trim()) || authLoading} onClick={entrar} style={{ width: "100%", padding: "10px", borderRadius: "12px", border: "none", background: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "#3b82f6" : "rgba(120,113,108,0.2)", color: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "#ffffff" : "var(--meta-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "pointer" : "not-allowed", fontFamily: '"Google Sans Flex", sans-serif', boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>{authLoading ? <svg className="bloco-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> : "acessar"}</button>
+                        {authError && <div style={{ fontSize: "11px", color: "var(--danger)", marginBottom: "10px", fontFamily: 'var(--font-sans)' }}>{authError}</div>}
+                        <button data-auth-btn className="gas-scale-hover" disabled={!inputUsername.trim() || (!usuarioTesteDigitado && !inputPassword.trim()) || authLoading} onClick={entrar} style={{ width: "100%", padding: "10px", borderRadius: "12px", border: "none", background: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--accent)" : "rgba(120,113,108,0.2)", color: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--text-on-accent)" : "var(--meta-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "pointer" : "not-allowed", fontFamily: 'var(--font-sans)', boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>{authLoading ? <svg className="bloco-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> : "acessar"}</button>
         </div>
     </div>
             )}
-
-
 
             {/* ── TIMER SETUP POPUP ── */}
             {mostrarSetupRelogio && (
                 <>
                     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 19, background: "transparent", pointerEvents: "auto" }} onClick={() => { setRelogioExiting(true); setPopupDispensado(true) }} />
-                    <div className={`framer-timer-entrance gas-ui-blockout ${relogioExiting ? "framer-timer-exit" : ""}`} onAnimationEnd={() => { if (relogioExiting) { setMostrarSetupRelogio(false); setRelogioExiting(false) } }} style={{ position: "absolute", bottom: "16px", left: "16px", background: bgDinamicoPopup, backdropFilter: "blur(12px)", border: `1px solid ${borderDinamicaPopup}`, borderRadius: "12px", padding: "14px", zIndex: 20, fontFamily: '"Google Sans Flex", sans-serif', display: "flex", flexDirection: "column", alignItems: "center", boxShadow: "0 10px 30px rgba(0,0,0,0.08)", width: "160px" }}>
+                    <div className={`framer-timer-entrance gas-ui-blockout ${relogioExiting ? "framer-timer-exit" : ""}`} onAnimationEnd={() => { if (relogioExiting) { setMostrarSetupRelogio(false); setRelogioExiting(false) } }} style={{ position: "absolute", bottom: "16px", left: "16px", background: bgDinamicoPopup, backdropFilter: "blur(12px)", border: `1px solid ${borderDinamicaPopup}`, borderRadius: "12px", padding: "14px", zIndex: 20, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", alignItems: "center", boxShadow: "0 10px 30px rgba(0,0,0,0.08)", width: "160px" }}>
                         <div style={{ display: "flex", width: "100%", justifyContent: "center", alignItems: "center", marginBottom: "10px", position: "relative" }}>
                             <span style={{ fontSize: "9px", fontWeight: 700, color: corDinamicaPopup, letterSpacing: "0.8px" }}>TEMPO</span>
-                            <button className="gas-scale-hover" onClick={() => setProgressoVertical(v => !v)} title={progressoVertical ? "Progresso vertical (cima → baixo)" : "Progresso horizontal (esquerda → direita)"} style={{ position: "absolute", top: "0px", right: "0px", background: progressoVertical ? corDinamicaPopup : "rgba(120,113,108,0.12)", border: "none", borderRadius: "5px", padding: "3px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: progressoVertical ? "#ffffff" : corDinamicaPopup }}>
+                            <button className="gas-scale-hover" onClick={() => setProgressoVertical(v => !v)} title={progressoVertical ? "Progresso vertical (cima → baixo)" : "Progresso horizontal (esquerda → direita)"} style={{ position: "absolute", top: "0px", right: "0px", background: progressoVertical ? corDinamicaPopup : "rgba(120,113,108,0.12)", border: "none", borderRadius: "5px", padding: "3px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: progressoVertical ? "var(--text-on-accent)" : corDinamicaPopup }}>
                                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                                     {progressoVertical ? (
                                         <>
@@ -1332,16 +1323,16 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px", marginTop: "8px" }}>
                             <span style={{ fontSize: "9px", fontWeight: 600, color: "var(--meta-text)", letterSpacing: "0.5px" }}>burocracia</span>
                             <button className="gas-scale-hover" onClick={() => setMostrarBurocracia(!mostrarBurocracia)} style={{ width: "36px", height: "20px", borderRadius: "10px", background: mostrarBurocracia ? corDinamicaPopup : "rgba(120,113,108,0.2)", border: "none", cursor: "pointer", position: "relative", transition: "background 0.2s, transform 0.2s ease-in-out" }}>
-                                <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "#ffffff", position: "absolute", top: "2px", left: mostrarBurocracia ? "18px" : "2px", transition: "left 0.2s" }} />
+                                <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "var(--text-on-accent)", position: "absolute", top: "2px", left: mostrarBurocracia ? "18px" : "2px", transition: "left 0.2s" }} />
                             </button>
                         </div>
                         {mostrarBurocracia && (
                             <div style={{ width: "100%", marginBottom: "8px", display: "flex", alignItems: "center", gap: "4px" }}>
-                                <input type="number" value={tempoBurocracia} onChange={e => setTempoBurocracia(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} onWheel={e => e.currentTarget.blur()} style={{ width: "50px", padding: "6px 8px", borderRadius: "5px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "11px", fontFamily: '"Google Sans Flex", sans-serif', outline: "none", textAlign: "center" }} />
+                                <input type="number" value={tempoBurocracia} onChange={e => setTempoBurocracia(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} onWheel={e => e.currentTarget.blur()} style={{ width: "50px", padding: "6px 8px", borderRadius: "5px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "11px", fontFamily: 'var(--font-sans)', outline: "none", textAlign: "center" }} />
                                 <span style={{ fontSize: "11px", fontWeight: 500, color: "var(--meta-text)" }}>min</span>
                             </div>
                         )}
-                        <button className="gas-scale-hover" onClick={dispararCronometroAtivo} style={{ width: "100%", background: corDinamicaPopup, color: tempoLimite > 30 && tempoLimite <= 45 ? "#000000" : tempoLimite > 45 ? "var(--editor-text)" : "#ffffff", border: "none", borderRadius: "6px", padding: "6px 0", fontSize: "11px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px", boxShadow: "0 2px 6px rgba(0,0,0,0.06)" }}>
+                        <button className="gas-scale-hover" onClick={dispararCronometroAtivo} style={{ width: "100%", background: corDinamicaPopup, color: "var(--text-on-accent)", border: "none", borderRadius: "6px", padding: "6px 0", fontSize: "11px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px", boxShadow: "0 2px 6px rgba(0,0,0,0.06)" }}>
                             <span>▶</span> Iniciar {tempoLimite + (mostrarBurocracia ? tempoBurocracia : 0)} min.
                         </button>
                     </div>
@@ -1352,11 +1343,11 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             {mostrarPopupSugestao && (
                 <>
                     <div className="gas-popup-scrim" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 19, background: "rgba(0,0,0,0.38)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", pointerEvents: "auto" }} onClick={() => { setMostrarPopupSugestao(false); setPopupDispensado(true) }} />
-                    <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", bottom: "16px", left: "16px", background: "var(--editor-bg)", backdropFilter: "blur(12px)", border: "1px solid rgba(239,68,68,0.42)", borderRadius: "12px", padding: "14px 12px", zIndex: 20, fontFamily: '"Google Sans Flex", sans-serif', display: "flex", flexDirection: "column", boxShadow: "0 12px 36px rgba(0,0,0,0.22)", boxSizing: "border-box" }}>
-                        <div style={{ fontSize: "11px", fontWeight: 600, color: "#ef4444", lineHeight: "1.4", marginBottom: "12px", textAlign: "center" }}>deseja iniciar o cronômetro para este atendimento?</div>
+                    <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", bottom: "16px", left: "16px", background: "var(--editor-bg)", backdropFilter: "blur(12px)", border: "1px solid rgba(239,68,68,0.42)", borderRadius: "12px", padding: "14px 12px", zIndex: 20, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", boxShadow: "0 12px 36px rgba(0,0,0,0.22)", boxSizing: "border-box" }}>
+                        <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger)", lineHeight: "1.4", marginBottom: "12px", textAlign: "center" }}>deseja iniciar o cronômetro para este atendimento?</div>
                         <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
-                            <button className="gas-scale-hover" onClick={() => { setMostrarPopupSugestao(false); timer.ativarCronometro() }} style={{ background: "#ef4444", color: "#ffffff", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif' }}>Sim</button>
-                            <button className="gas-scale-hover" onClick={() => { setMostrarPopupSugestao(false); setPopupDispensado(true) }} style={{ background: "rgba(120,113,108,0.12)", color: "#ef4444", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif' }}>Não</button>
+                            <button className="gas-scale-hover" onClick={() => { setMostrarPopupSugestao(false); timer.ativarCronometro() }} style={{ background: "var(--danger)", color: "var(--text-on-accent)", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Sim</button>
+                            <button className="gas-scale-hover" onClick={() => { setMostrarPopupSugestao(false); setPopupDispensado(true) }} style={{ background: "rgba(120,113,108,0.12)", color: "var(--danger)", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Não</button>
                         </div>
                     </div>
                 </>
@@ -1365,10 +1356,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             {popupMaiusculos && (
                 <>
                     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 24 }} onClick={fecharPopupMaiusculos} />
-                    <div className="framer-timer-entrance gas-ui-blockout gas-maiusculo-card" style={{ position: "absolute", bottom: "56px", right: "16px", background: "var(--meta-bg)", backdropFilter: "blur(12px)", border: "1px solid var(--meta-border)", borderRadius: "12px", padding: "10px 12px", zIndex: 25, fontFamily: '"Google Sans Flex", sans-serif', display: "flex", flexDirection: "column", gap: "8px", boxShadow: "0 10px 30px rgba(0,0,0,0.1)", boxSizing: "border-box", maxWidth: "260px" }}>
+                    <div className="framer-timer-entrance gas-ui-blockout gas-maiusculo-card" style={{ position: "absolute", bottom: "56px", right: "16px", background: "var(--meta-bg)", backdropFilter: "blur(12px)", border: "1px solid var(--meta-border)", borderRadius: "12px", padding: "10px 12px", zIndex: 25, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", gap: "8px", boxShadow: "0 10px 30px rgba(0,0,0,0.1)", boxSizing: "border-box", maxWidth: "260px" }}>
                         <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--meta-text)", lineHeight: 1.4 }}>Copiar tudo em maiúsculas?</div>
                         <div style={{ display: "flex", alignItems: "center" }}>
-                            <button className="gas-scale-hover" onClick={copiarTudoMaiusculo} title="copiar tudo em maiúsculas" style={{ background: "#8b5cf6", color: "#ffffff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif', whiteSpace: "nowrap" }}>
+                            <button className="gas-scale-hover" onClick={copiarTudoMaiusculo} title="copiar tudo em maiúsculas" style={{ background: "var(--accent)", color: "var(--text-on-accent)", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }}>
                                 copiar em maiúsculas
                             </button>
                         </div>
@@ -1386,11 +1377,11 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             {confirmAction && (
                 <>
                     <div className="gas-popup-scrim" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 101, background: "rgba(0,0,0,0.38)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }} onClick={() => setConfirmAction(null)} />
-                    <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: "16px", right: "16px", background: "var(--editor-bg)", backdropFilter: "blur(12px)", border: "1px solid rgba(239,68,68,0.42)", borderRadius: "12px", padding: "14px 12px", zIndex: 102, fontFamily: '"Google Sans Flex", sans-serif', display: "flex", flexDirection: "column", boxShadow: "0 12px 36px rgba(0,0,0,0.22)", boxSizing: "border-box" }}>
-                        <div style={{ fontSize: "11px", fontWeight: 600, color: "#ef4444", lineHeight: "1.4", marginBottom: "12px", textAlign: "center", padding: "0 12px" }}>{confirmAction.message}</div>
+                    <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: "16px", right: "16px", background: "var(--editor-bg)", backdropFilter: "blur(12px)", border: "1px solid rgba(239,68,68,0.42)", borderRadius: "12px", padding: "14px 12px", zIndex: 102, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", boxShadow: "0 12px 36px rgba(0,0,0,0.22)", boxSizing: "border-box" }}>
+                        <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger)", lineHeight: "1.4", marginBottom: "12px", textAlign: "center", padding: "0 12px" }}>{confirmAction.message}</div>
                         <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
-                            <button className="gas-scale-hover" onClick={() => { confirmAction.onConfirm(); setConfirmAction(null) }} style={{ background: "#ef4444", color: "#ffffff", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif' }}>Sim</button>
-                            <button className="gas-scale-hover" onClick={() => setConfirmAction(null)} style={{ background: "rgba(239,68,68,0.1)", color: "#ef4444", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif' }}>Não</button>
+                            <button className="gas-scale-hover" onClick={() => { confirmAction.onConfirm(); setConfirmAction(null) }} style={{ background: "var(--danger)", color: "var(--text-on-accent)", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Sim</button>
+                            <button className="gas-scale-hover" onClick={() => setConfirmAction(null)} style={{ background: "var(--danger-soft)", color: "var(--danger)", border: "none", borderRadius: "6px", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Não</button>
                         </div>
                     </div>
                 </>
@@ -1403,13 +1394,13 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 {/* Title bar */}
                 <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: "2px", gap: "8px", marginBottom: "20px" }}>
                     {plaintext ? (
-                        <div style={{ fontFamily: '"Playfair Display", serif', fontSize: "24px", fontWeight: 900, color: "var(--editor-text)", padding: 0, minWidth: "160px", flex: 1 }}>bloco de notas</div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 900, color: "var(--editor-text)", padding: 0, minWidth: "160px", flex: 1 }}>bloco de notas</div>
                     ) : (
                         <div aria-label="Tipo de consulta" style={{ display: "flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "999px", border: "1px solid var(--editor-border)", background: "var(--meta-bg)", flexShrink: 0 }}>
-                            <button type="button" onClick={() => setTitle("Consulta Agendada")} title="Consulta Agendada" aria-label="Consulta Agendada" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Consulta Agendada" ? "rgba(59,130,246,0.14)" : "transparent", color: title === "Consulta Agendada" ? "#3b82f6" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
+                            <button type="button" onClick={() => setTitle("Consulta Agendada")} title="Consulta Agendada" aria-label="Consulta Agendada" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Consulta Agendada" ? "var(--accent-soft)" : "transparent", color: title === "Consulta Agendada" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
                             </button>
-                            <button type="button" onClick={selecionarDemandaEspontanea} title="Demanda Espontânea" aria-label="Demanda Espontânea" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Demanda Espontânea" ? "rgba(59,130,246,0.14)" : "transparent", color: title === "Demanda Espontânea" ? "#3b82f6" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
+                            <button type="button" onClick={selecionarDemandaEspontanea} title="Demanda Espontânea" aria-label="Demanda Espontânea" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Demanda Espontânea" ? "var(--accent-soft)" : "transparent", color: title === "Demanda Espontânea" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                             </button>
                         </div>
@@ -1420,7 +1411,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                             value={title}
                             onChange={e => setTitle(e.target.value)}
                             placeholder="título"
-                            style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: '"Playfair Display", serif', fontSize: "24px", fontWeight: 900, color: "var(--editor-text)", padding: 0, minWidth: "160px" }}
+                            style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 900, color: "var(--editor-text)", padding: 0, minWidth: "160px" }}
                         />
                     )}
                     <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px" }}>
@@ -1454,11 +1445,11 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                             externalUpdateRef.current = true
                             plainTextVersionRef.current++
                         }
-                    }} style={{ flexShrink: 0, height: "28px", borderRadius: "6px", border: `1px solid ${plaintext ? "#3b82f6" : "var(--meta-border)"}`, background: plaintext ? "rgba(59,130,246,0.1)" : "var(--meta-bg)", backdropFilter: "blur(4px)", color: plaintext ? "#3b82f6" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 10px", fontSize: "11px", fontWeight: 600, fontFamily: '"Google Sans Flex", sans-serif', gap: "4px" }} title={plaintext ? "modo seções" : "modo texto"}>
+                    }} style={{ flexShrink: 0, height: "28px", borderRadius: "6px", border: `1px solid ${plaintext ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: plaintext ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(4px)", color: plaintext ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 10px", fontSize: "11px", fontWeight: 600, fontFamily: 'var(--font-sans)', gap: "4px" }} title={plaintext ? "modo seções" : "modo texto"}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
                         Texto corrido
                     </button>
-                    <button className="bloco-icon-btn" onClick={copiarTudo} style={{ flexShrink: 0, width: "28px", height: "28px", borderRadius: "6px", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: copiado === "all" ? "#22c55e" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={copiado === "all" ? "copiado" : "copiar tudo"}>
+                    <button className="bloco-icon-btn" onClick={copiarTudo} style={{ flexShrink: 0, width: "28px", height: "28px", borderRadius: "6px", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: copiado === "all" ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={copiado === "all" ? "copiado" : "copiar tudo"}>
                         {copiado === "all" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
                     </button>
                     <button className="bloco-icon-btn" onClick={() => setArrumadorAberto(true)} style={{ flexShrink: 0, width: "28px", height: "28px", borderRadius: "6px", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="arrumar com IA">
@@ -1470,7 +1461,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     <button className="bloco-icon-btn" onClick={() => requestConfirm("tem certeza que deseja limpar todo o conteúdo?", limparTudo)} style={{ flexShrink: 0, width: "28px", height: "28px", borderRadius: "6px", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="limpar">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
                     </button>
-                    <button className="bloco-icon-btn" onClick={() => setIsOverlay(prev => !prev)} style={{ flexShrink: 0, width: "28px", height: "28px", borderRadius: "6px", border: `1px solid ${isOverlay ? "#3b82f6" : "var(--meta-border)"}`, background: isOverlay ? "rgba(59,130,246,0.1)" : "var(--meta-bg)", backdropFilter: "blur(4px)", color: isOverlay ? "#3b82f6" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={isOverlay ? "sair da tela cheia" : "tela cheia"}>
+                    <button className="bloco-icon-btn" onClick={() => setIsOverlay(prev => !prev)} style={{ flexShrink: 0, width: "28px", height: "28px", borderRadius: "6px", border: `1px solid ${isOverlay ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: isOverlay ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(4px)", color: isOverlay ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={isOverlay ? "sair da tela cheia" : "tela cheia"}>
                         {isOverlay ? (
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                         ) : (
@@ -1536,7 +1527,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             <div className="gas-responsive-footer-bar">
                 {/* Time chip */}
                 {cronometroAtivo ? (
-                    <div key={`time-shake-${shakeTimeCount}`} onMouseEnter={() => setHoverTimer(true)} onMouseLeave={() => setHoverTimer(false)} className={`framer-timer-entrance gas-ui-blockout gas-order-time ${shakeTimeCount > 0 ? "gas-soap-heavy-trigger" : ""}`} style={{ background: chipBg, backdropFilter: "blur(6px)", padding: exibirControlesPainel ? "5px 8px 5px 10px" : "6px 10px", borderRadius: "6px", fontSize: "13px", fontFamily: '"Google Sans Flex", sans-serif', color: chipTextColor, border: `1px solid ${chipBorder}`, transition: "transform 0.25s", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px", pointerEvents: "auto", transform: hoverTimer ? "scale(1.1)" : "scale(1)" }}>
+                    <div key={`time-shake-${shakeTimeCount}`} onMouseEnter={() => setHoverTimer(true)} onMouseLeave={() => setHoverTimer(false)} className={`framer-timer-entrance gas-ui-blockout gas-order-time ${shakeTimeCount > 0 ? "gas-soap-heavy-trigger" : ""}`} style={{ background: chipBg, backdropFilter: "blur(6px)", padding: exibirControlesPainel ? "5px 8px 5px 10px" : "6px 10px", borderRadius: "6px", fontSize: "13px", fontFamily: 'var(--font-sans)', color: chipTextColor, border: `1px solid ${chipBorder}`, transition: "transform 0.25s", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px", pointerEvents: "auto", transform: hoverTimer ? "scale(1.1)" : "scale(1)" }}>
                         <span><span style={{ fontWeight: 700 }}>{textoCronometro}</span> <span style={{ fontWeight: 400, opacity: 0.85 }}>{textoLimiteCronometro}</span></span>
                         {exibirControlesPainel && (
                             <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
@@ -1547,7 +1538,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                                         {isPaused ? "▶" : <span className="gas-btn-pause-bars">||</span>}
                                     </button>
                                 ) : null}
-                                <button className="gas-hover-btn" onClick={e => { e.stopPropagation(); fecharCronometroCompleto() }} style={{ background: "rgba(239,68,68,0.14)", color: secaoExtrapolada && !arquivadoManualmente ? "#ffffff" : "#ef4444" }}>✕</button>
+                                <button className="gas-hover-btn" onClick={e => { e.stopPropagation(); fecharCronometroCompleto() }} style={{ background: "var(--danger-soft)", color: "var(--danger)" }}>✕</button>
                             </div>
                         )}
                     </div>
@@ -1555,47 +1546,47 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
                 {/* SOAP progress chip */}
                 {cronometroAtivo && !arquivadoManualmente ? (
-                    <div key={`progress-shake-${shakeProgressCount}`} className={`framer-timer-entrance gas-ui-blockout gas-order-progress ${shakeProgressCount > 0 ? "gas-soap-heavy-trigger" : ""}`} style={{ background: chipBg, backdropFilter: "blur(6px)", padding: "6px 12px", borderRadius: "6px", fontSize: "11px", fontFamily: '"Google Sans Flex", sans-serif', color: secaoExtrapolada && !arquivadoManualmente ? "#ffffff" : "var(--meta-text)", border: `1px solid ${chipBorder}`, display: "flex", alignItems: "center", gap: "5px", pointerEvents: "auto" }}>
+                    <div key={`progress-shake-${shakeProgressCount}`} className={`framer-timer-entrance gas-ui-blockout gas-order-progress ${shakeProgressCount > 0 ? "gas-soap-heavy-trigger" : ""}`} style={{ background: chipBg, backdropFilter: "blur(6px)", padding: "6px 12px", borderRadius: "6px", fontSize: "11px", fontFamily: 'var(--font-sans)', color: secaoExtrapolada && !arquivadoManualmente ? "var(--danger)" : "var(--meta-text)", border: `1px solid ${chipBorder}`, display: "flex", alignItems: "center", gap: "5px", pointerEvents: "auto" }}>
                         {/* S */}
-                        <div onClick={() => document.querySelector('[data-section-id="subjetivo"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", cursor: "pointer" }}>
-                            <span style={{ fontWeight: 700, color: "#3b82f6" }}>S</span>
-                            {segundosDecorridos >= limiteSegundosS && <span style={{ color: "#3b82f6", fontWeight: 700, fontSize: "10px" }}>✓</span>}
-                        </div>
+                        <button type="button" aria-label="Ir para Subjetivo" onClick={() => document.querySelector('[data-section-id="subjetivo"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", border: 0, padding: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                            <span style={{ fontWeight: 700, color: "var(--sec-subjetivo)" }}>S</span>
+                            {segundosDecorridos >= limiteSegundosS && <span style={{ color: "var(--sec-subjetivo)", fontWeight: 700, fontSize: "10px" }}>✓</span>}
+                        </button>
                         <div className="gas-soap-track" style={{ width: secaoAtual === "S" ? "14px" : "0px", opacity: secaoAtual === "S" ? 1 : 0 }}>
-                            <div style={{ width: `${progressoVaoS}%`, background: "#3b82f6", height: "100%" }} />
+                            <div style={{ width: `${progressoVaoS}%`, background: "var(--sec-subjetivo)", height: "100%" }} />
                         </div>
                         {/* O */}
-                        <div onClick={() => document.querySelector('[data-section-id="objetivo"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosS ? 1 : 0.25, cursor: "pointer" }}>
-                            <span style={{ fontWeight: 700, color: "#22c55e" }}>O</span>
-                            {segundosDecorridos >= limiteSegundosO && <span style={{ color: "#22c55e", fontWeight: 700, fontSize: "10px" }}>✓</span>}
-                        </div>
+                        <button type="button" aria-label="Ir para Objetivo" onClick={() => document.querySelector('[data-section-id="objetivo"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosS ? 1 : 0.25, border: 0, padding: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                            <span style={{ fontWeight: 700, color: "var(--sec-objetivo)" }}>O</span>
+                            {segundosDecorridos >= limiteSegundosO && <span style={{ color: "var(--sec-objetivo)", fontWeight: 700, fontSize: "10px" }}>✓</span>}
+                        </button>
                         <div className="gas-soap-track" style={{ width: secaoAtual === "O" ? "14px" : "0px", opacity: secaoAtual === "O" ? 1 : 0 }}>
-                            <div style={{ width: `${progressoVaoO}%`, background: "#22c55e", height: "100%" }} />
+                            <div style={{ width: `${progressoVaoO}%`, background: "var(--sec-objetivo)", height: "100%" }} />
                         </div>
                         {/* A */}
-                        <div onClick={() => document.querySelector('[data-section-id="avaliacao"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosO ? 1 : 0.25, cursor: "pointer" }}>
-                            <span style={{ fontWeight: 700, color: "#d9a707" }}>A</span>
-                            {segundosDecorridos >= limiteSegundosA && <span style={{ color: "#eab308", fontWeight: 700, fontSize: "10px" }}>✓</span>}
-                        </div>
+                        <button type="button" aria-label="Ir para Avaliação" onClick={() => document.querySelector('[data-section-id="avaliacao"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosO ? 1 : 0.25, border: 0, padding: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                            <span style={{ fontWeight: 700, color: "var(--sec-avaliacao)" }}>A</span>
+                            {segundosDecorridos >= limiteSegundosA && <span style={{ color: "var(--sec-avaliacao)", fontWeight: 700, fontSize: "10px" }}>✓</span>}
+                        </button>
                         <div className="gas-soap-track" style={{ width: secaoAtual === "A" ? "14px" : "0px", opacity: secaoAtual === "A" ? 1 : 0 }}>
-                            <div style={{ width: `${progressoVaoA}%`, background: "#eab308", height: "100%" }} />
+                            <div style={{ width: `${progressoVaoA}%`, background: "var(--sec-avaliacao)", height: "100%" }} />
                         </div>
                         {/* P */}
-                        <div onClick={() => document.querySelector('[data-section-id="plano"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosA ? 1 : 0.25, cursor: "pointer" }}>
-                            <span style={{ fontWeight: 700, color: "#f97316" }}>P</span>
-                            {segundosDecorridos >= limiteSegundosP && <span style={{ color: "#f97316", fontWeight: 700, fontSize: "10px" }}>✓</span>}
-                        </div>
+                        <button type="button" aria-label="Ir para Plano" onClick={() => document.querySelector('[data-section-id="plano"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosA ? 1 : 0.25, border: 0, padding: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                            <span style={{ fontWeight: 700, color: "var(--sec-plano)" }}>P</span>
+                            {segundosDecorridos >= limiteSegundosP && <span style={{ color: "var(--sec-plano)", fontWeight: 700, fontSize: "10px" }}>✓</span>}
+                        </button>
                         <div className="gas-soap-track" style={{ width: secaoAtual === "P" ? "14px" : "0px", opacity: secaoAtual === "P" ? 1 : 0 }}>
-                            <div style={{ width: `${progressoVaoP}%`, background: "#f97316", height: "100%" }} />
+                            <div style={{ width: `${progressoVaoP}%`, background: "var(--sec-plano)", height: "100%" }} />
                         </div>
                         {/* B */}
                         {mostrarBurocracia && <>
-                            <div onClick={() => document.querySelector('[data-section-id="plano"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosP ? 1 : 0.25, cursor: "pointer" }}>
-                                <span style={{ fontWeight: 700, color: "#8b5cf6" }}>B</span>
-                                {segundosDecorridos >= limiteSegundosB && <span style={{ color: "#8b5cf6", fontWeight: 700, fontSize: "10px" }}>✓</span>}
-                            </div>
+                            <button type="button" aria-label="Ir para Burocracia" onClick={() => document.querySelector('[data-section-id="plano"]')?.scrollIntoView({ behavior: "smooth", block: "center" })} style={{ display: "flex", alignItems: "center", gap: "2px", opacity: segundosDecorridos >= limiteSegundosP ? 1 : 0.25, border: 0, padding: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                                <span style={{ fontWeight: 700, color: "var(--sec-dados-base)" }}>B</span>
+                                {segundosDecorridos >= limiteSegundosB && <span style={{ color: "var(--sec-dados-base)", fontWeight: 700, fontSize: "10px" }}>✓</span>}
+                            </button>
                             <div className="gas-soap-track" style={{ width: secaoAtual === "B" ? "14px" : "0px", opacity: secaoAtual === "B" ? 1 : 0 }}>
-                                <div style={{ width: `${progressoVaoB}%`, background: "#8b5cf6", height: "100%" }} />
+                                <div style={{ width: `${progressoVaoB}%`, background: "var(--sec-dados-base)", height: "100%" }} />
                             </div>
                         </>}
                         {/* Overtime */}
@@ -1614,7 +1605,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
                 {/* Timer trigger */}
                 {!cronometroAtivo && (
-                    <button className="gas-ui-blockout gas-hover-btn gas-order-time" onClick={() => { setPopupDispensado(false); setMostrarSetupRelogio(true); setMostrarPopupSugestao(false) }} style={{ background: "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", padding: "6px 14px", borderRadius: "6px", fontSize: "12px", fontFamily: '"Google Sans Flex", sans-serif', color: "var(--editor-text)", border: "1px solid rgba(120,113,108,0.2)", pointerEvents: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0, width: "auto", height: "auto" }}>
+                    <button className="gas-ui-blockout gas-hover-btn gas-order-time" onClick={() => { setPopupDispensado(false); setMostrarSetupRelogio(true); setMostrarPopupSugestao(false) }} style={{ background: "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", padding: "6px 14px", borderRadius: "6px", fontSize: "12px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid rgba(120,113,108,0.2)", pointerEvents: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0, width: "auto", height: "auto" }}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><line x1="10" x2="14" y1="2" y2="2" /><line x1="12" x2="15" y1="14" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
                         Cronômetro
                     </button>
@@ -1623,21 +1614,21 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 {/* Save chip + Copy all + character count */}
                 <div className="gas-ui-blockout gas-order-chars" style={{ display: "flex", alignItems: "center", gap: "8px", pointerEvents: "auto" }}>
                     {showSavePopup && saveTime && (
-                        <div className="framer-timer-entrance bloco-save-chip" style={{ display: "flex", alignItems: "center", gap: 0, overflow: "hidden", flexShrink: 0, background: "rgba(34,197,94,0.12)", backdropFilter: "blur(12px)", border: "1px solid rgba(34,197,94,0.25)", borderRadius: "8px", padding: "6px", fontFamily: '"Google Sans Flex", sans-serif', fontSize: "11px", fontWeight: 600, color: "#22c55e", pointerEvents: "auto", cursor: "default" }}>
+                        <div className="framer-timer-entrance bloco-save-chip" style={{ display: "flex", alignItems: "center", gap: 0, overflow: "hidden", flexShrink: 0, background: "rgba(34,197,94,0.12)", backdropFilter: "blur(12px)", border: "1px solid rgba(34,197,94,0.25)", borderRadius: "8px", padding: "6px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--ok)", pointerEvents: "auto", cursor: "default" }}>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                             <span className="bloco-save-time" style={{ opacity: 0, whiteSpace: "nowrap", fontSize: "10px", fontWeight: 400, marginLeft: "2px", maxWidth: 0, overflow: "hidden", transition: "opacity 0.15s ease, max-width 0.2s ease" }}>salvo às {saveTime}</span>
                         </div>
                     )}
-                    <button className="bloco-icon-btn gas-scale-hover" onClick={copiarTudo} title={copiado === "all" ? "copiado" : "copiar tudo"} style={{ width: "28px", height: "28px", background: "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", borderRadius: "6px", border: "1px solid rgba(120,113,108,0.2)", color: copiado === "all" ? "#22c55e" : "var(--editor-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <button className="bloco-icon-btn gas-scale-hover" onClick={copiarTudo} title={copiado === "all" ? "copiado" : "copiar tudo"} style={{ width: "28px", height: "28px", background: "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", borderRadius: "6px", border: "1px solid rgba(120,113,108,0.2)", color: copiado === "all" ? "var(--ok)" : "var(--editor-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         {copiado === "all" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
                     </button>
-                    <div style={{ background: limiteAtingido ? "rgba(239,68,68,0.15)" : "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", padding: "6px 10px", borderRadius: "6px", fontSize: "11px", fontFamily: '"Google Sans Flex", sans-serif', color: limiteAtingido ? "var(--limite-text)" : "var(--editor-text)", border: limiteAtingido ? "1px solid rgba(239,68,68,0.3)" : "1px solid rgba(120,113,108,0.2)", fontWeight: limiteAtingido ? 600 : 400, whiteSpace: "nowrap" }}>
+                    <div style={{ background: limiteAtingido ? "rgba(239,68,68,0.15)" : "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", padding: "6px 10px", borderRadius: "6px", fontSize: "11px", fontFamily: 'var(--font-sans)', color: limiteAtingido ? "var(--limite-text)" : "var(--editor-text)", border: limiteAtingido ? "1px solid rgba(239,68,68,0.3)" : "1px solid rgba(120,113,108,0.2)", fontWeight: limiteAtingido ? 600 : 400, whiteSpace: "nowrap" }}>
                         {totalCaracteres} caracteres
                     </div>
                 </div>
             </div>
             {companionToast && (
-                <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: "16px", right: "16px", background: "rgba(139,92,246,0.12)", backdropFilter: "blur(12px)", border: "1px solid rgba(139,92,246,0.25)", borderRadius: "8px", padding: "6px 12px", zIndex: 5, fontFamily: '"Google Sans Flex", sans-serif', fontSize: "11px", fontWeight: 600, color: "#8b5cf6", display: "flex", alignItems: "center", gap: "6px" }}>
+                <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: "16px", right: "16px", background: "var(--accent-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--accent-border)", borderRadius: "8px", padding: "6px 12px", zIndex: 5, fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--accent)", display: "flex", alignItems: "center", gap: "6px" }}>
                     <span>✓</span><span>{companionToast}</span>
                 </div>
             )}

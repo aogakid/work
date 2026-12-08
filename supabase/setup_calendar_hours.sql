@@ -1,4 +1,5 @@
--- Run once in Supabase SQL Editor to enable per-calendar booking hours.
+-- Run in Supabase SQL Editor to enable per-calendar booking hours.
+-- Safe to rerun when updating the trigger's booking rules.
 create table if not exists public.calendar_hours (
   id uuid primary key default gen_random_uuid(),
   calendar_id uuid not null references public.calendars(id) on delete cascade,
@@ -59,6 +60,12 @@ declare
   weekday_number smallint;
 begin
   if new.status <> 'scheduled' then
+    return new;
+  end if;
+
+  -- Staff-authenticated writes go through the calendar-staff edge function,
+  -- which uses the service role only after verifying the calendar password.
+  if auth.role() = 'service_role' then
     return new;
   end if;
 

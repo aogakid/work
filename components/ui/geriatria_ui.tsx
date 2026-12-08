@@ -1,26 +1,16 @@
 import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useCallback, useRef } from "react"
 import type { CompanionActions } from "../companions/registry"
+import { NIVEL, type CorNivel } from "../../lib/paletas"
 
 const injectStyles = `
-  :root {
-    --geriatria-bg: #ffffff;
-    --geriatria-text: #1a1916;
-    --geriatria-text-muted: #6b6760;
-    --geriatria-input-bg: rgba(120,120,120,0.08);
-    --geriatria-border: rgba(120,120,120,0.15);
-    --geriatria-card-bg: rgba(120,120,120,0.06);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --geriatria-bg: #1c1917;
-      --geriatria-text: #f5f5f4;
-      --geriatria-text-muted: #78716c;
-      --geriatria-input-bg: #2e2b29;
-      --geriatria-border: rgba(255,255,255,0.15);
-      --geriatria-card-bg: rgba(255,255,255,0.06);
-    }
+  .geriatria-container {
+    --geriatria-bg: var(--surface);
+    --geriatria-text: var(--text);
+    --geriatria-text-muted: var(--text-muted);
+    --geriatria-input-bg: var(--field-bg);
+    --geriatria-border: var(--border-subtle);
+    --geriatria-card-bg: var(--fill-subtle);
   }
 
   .geriatria-root {
@@ -50,8 +40,23 @@ const injectStyles = `
     box-sizing: border-box;
     transition: background 0.3s ease, border 0.3s ease;
     min-width: 0;
-    position: sticky;
-    top: 48px;
+  }
+
+  @media (min-width: 900px) {
+    .geriatria-result-card {
+      position: sticky;
+      top: 48px;
+    }
+    .geriatria-result-stack {
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+    }
+  }
+
+  .geriatria-result-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .geriatria-badge {
@@ -122,7 +127,7 @@ const injectStyles = `
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    border: 2px solid #fff;
+    border: 2px solid var(--text-on-accent);
     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     cursor: pointer;
     background: var(--kl-accent, var(--geriatria-text-muted));
@@ -131,7 +136,7 @@ const injectStyles = `
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    border: 2px solid #fff;
+    border: 2px solid var(--text-on-accent);
     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     cursor: pointer;
     background: var(--kl-accent, var(--geriatria-text-muted));
@@ -154,7 +159,7 @@ const styles = {
   container: {
     background: "var(--geriatria-bg)",
     color: "var(--geriatria-text)",
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: "var(--font-sans)",
     padding: "24px",
     borderRadius: "16px",
     width: "100%",
@@ -212,7 +217,7 @@ const styles = {
     height: "42px",
     boxSizing: "border-box" as const,
     width: "100%",
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
   }),
   input: (severityBg?: string, severityBorder?: string) => ({
     background: severityBg || "var(--geriatria-input-bg)",
@@ -226,9 +231,9 @@ const styles = {
     boxSizing: "border-box" as const,
     width: "100%",
     appearance: "none" as const,
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
   }),
-  chip: (active: boolean, activeColor = "#e02424", activeBg = "rgba(224, 36, 36, 0.15)") => ({
+  chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
     padding: "8px 16px",
     borderRadius: "20px",
     fontSize: "13px",
@@ -238,7 +243,7 @@ const styles = {
     border: `1px solid ${active ? activeColor : "var(--geriatria-border)"}`,
     color: active ? activeColor : "var(--geriatria-text-muted)",
     fontWeight: active ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   }),
   copyButton: {
     background: "var(--geriatria-input-bg)",
@@ -250,7 +255,7 @@ const styles = {
     fontWeight: 600,
     cursor: "pointer",
     width: "100%",
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
     marginTop: "12px",
   },
   markdownOutput: {
@@ -260,7 +265,7 @@ const styles = {
     padding: "16px",
     color: "var(--geriatria-text)",
     fontSize: "13px",
-    fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
+    fontFamily: "var(--font-mono)",
     whiteSpace: "pre-wrap" as const,
     overflowX: "auto" as const,
     marginTop: "12px",
@@ -553,15 +558,19 @@ function CFSWizard(props: {
 
   const chipStyle = (active: boolean, red?: boolean) => ({
     padding: "8px 14px",
+    minHeight: "40px",
     borderRadius: "20px",
     fontSize: "13px",
+    fontFamily: "inherit",
+    textAlign: "center" as const,
+    appearance: "none" as const,
     cursor: "pointer",
     userSelect: "none" as const,
-    background: active ? (red ? "rgba(224, 36, 36, 0.12)" : "rgba(0, 184, 73, 0.12)") : "var(--geriatria-input-bg)",
-    border: `1px solid ${active ? (red ? "#e02424" : "#00cc52") : "var(--geriatria-border)"}`,
-    color: active ? (red ? "#e02424" : "#00b849") : "var(--geriatria-text-muted)",
+    background: active ? (red ? "var(--danger-soft)" : "var(--ok-soft)") : "var(--geriatria-input-bg)",
+    border: `1px solid ${active ? (red ? "var(--danger)" : "var(--ok)") : "var(--geriatria-border)"}`,
+    color: active ? (red ? "var(--danger)" : "var(--ok)") : "var(--geriatria-text-muted)",
     fontWeight: active ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   })
 
   const stepCard = (num: number, title: string, children: React.ReactNode) => (
@@ -577,7 +586,7 @@ function CFSWizard(props: {
         <span style={{
           display: "inline-flex", alignItems: "center", justifyContent: "center",
           width: "22px", height: "22px", borderRadius: "50%",
-          background: "rgba(0, 184, 73, 0.15)", color: "#00b849",
+          background: "var(--ok-soft)", color: "var(--ok)",
           fontSize: "11px", fontWeight: 700, flexShrink: 0,
         }}>{num}</span>
         <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--geriatria-text)" }}>{title}</span>
@@ -590,17 +599,17 @@ function CFSWizard(props: {
     <>
       {stepCard(1, "Paciente em fase terminal?", (
         <div style={{ display: "flex", gap: "8px" }}>
-          <div style={chipStyle(terminal === "sim", true)} onClick={() => resetCfs("sim")}>sim</div>
-          <div style={chipStyle(terminal === "não")} onClick={() => resetCfs("não")}>não</div>
+          <button type="button" aria-pressed={terminal === "sim"} style={chipStyle(terminal === "sim", true)} onClick={() => resetCfs("sim")}>sim</button>
+          <button type="button" aria-pressed={terminal === "não"} style={chipStyle(terminal === "não")} onClick={() => resetCfs("não")}>não</button>
         </div>
       ))}
 
       {showAbvd && stepCard(2, `ABVDs com ajuda de outra pessoa (${abvd.size}/5)`, (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {CFS_ABVD.map(item => (
-            <div key={item} style={chipStyle(abvd.has(item), true)} onClick={() => toggleAbvd(item)}>
+            <button type="button" key={item} aria-pressed={abvd.has(item)} style={chipStyle(abvd.has(item), true)} onClick={() => toggleAbvd(item)}>
               {item}{abvd.has(item) ? " ✕" : ""}
-            </div>
+            </button>
           ))}
         </div>
       ))}
@@ -608,26 +617,26 @@ function CFSWizard(props: {
       {showAivd && stepCard(3, `AIVDs com ajuda de outra pessoa (${aivd.size}/6)`, (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {CFS_AIVD.map(item => (
-            <div key={item} style={chipStyle(aivd.has(item), true)} onClick={() => toggleAivd(item)}>
+            <button type="button" key={item} aria-pressed={aivd.has(item)} style={chipStyle(aivd.has(item), true)} onClick={() => toggleAivd(item)}>
               {item}{aivd.has(item) ? " ✕" : ""}
-            </div>
+            </button>
           ))}
         </div>
       ))}
 
       {showChronic && stepCard(4, "Número de condições crônicas", (
         <div style={{ display: "flex", gap: "8px" }}>
-          <div style={chipStyle(chronic === "0-9")} onClick={() => setChronic("0-9")}>0–9</div>
-          <div style={chipStyle(chronic === "10+", true)} onClick={() => setChronic("10+")}>≥ 10</div>
+          <button type="button" aria-pressed={chronic === "0-9"} style={chipStyle(chronic === "0-9")} onClick={() => setChronic("0-9")}>0–9</button>
+          <button type="button" aria-pressed={chronic === "10+"} style={chipStyle(chronic === "10+", true)} onClick={() => setChronic("10+")}>≥ 10</button>
         </div>
       ))}
 
       {showHealth && stepCard(5, "Autopercepção de saúde", (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {(["excelente", "muito_boa", "boa", "regular_ruim"] as const).map(opt => (
-            <div key={opt} style={chipStyle(health === opt, opt === "regular_ruim")} onClick={() => selectHealth(opt)}>
+            <button type="button" key={opt} aria-pressed={health === opt} style={chipStyle(health === opt, opt === "regular_ruim")} onClick={() => selectHealth(opt)}>
               {opt === "muito_boa" ? "muito boa" : opt === "regular_ruim" ? "regular/ruim" : opt}
-            </div>
+            </button>
           ))}
         </div>
       ))}
@@ -635,17 +644,17 @@ function CFSWizard(props: {
       {showEffort && stepCard(6, "\"Tudo exige esforço\"?", (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {(["todo_tempo", "as_vezes", "raramente_nunca"] as const).map(opt => (
-            <div key={opt} style={chipStyle(effort === opt, opt === "todo_tempo")} onClick={() => selectEffort(opt)}>
+            <button type="button" key={opt} aria-pressed={effort === opt} style={chipStyle(effort === opt, opt === "todo_tempo")} onClick={() => selectEffort(opt)}>
               {opt === "todo_tempo" ? "o tempo todo" : opt === "as_vezes" ? "às vezes" : "raramente/nunca"}
-            </div>
+            </button>
           ))}
         </div>
       ))}
 
       {showSports && stepCard(7, "Pratica atividades esportivas ou recreativas moderadas/intensas?", (
         <div style={{ display: "flex", gap: "8px" }}>
-          <div style={chipStyle(sports === "sim")} onClick={() => setSports("sim")}>sim</div>
-          <div style={chipStyle(sports === "não", true)} onClick={() => setSports("não")}>não</div>
+          <button type="button" aria-pressed={sports === "sim"} style={chipStyle(sports === "sim")} onClick={() => setSports("sim")}>sim</button>
+          <button type="button" aria-pressed={sports === "não"} style={chipStyle(sports === "não", true)} onClick={() => setSports("não")}>não</button>
         </div>
       ))}
     </>
@@ -737,35 +746,22 @@ const CDR_GLOBAL_LABELS: Record<number, string> = {
   3: "Demência grave",
 }
 
-function legivelSobre(hex: string): string {
-  const h = hex.replace("#", "")
-  const r = parseInt(h.slice(0, 2), 16) / 255
-  const g = parseInt(h.slice(2, 4), 16) / 255
-  const b = parseInt(h.slice(4, 6), 16) / 255
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return lum > 0.42 ? "#161513" : "#ffffff"
-}
-
-function cdrLevelColor(level: number): string {
-  if (level === 0) return "#00b849"
-  if (level === 0.5) return "#84cc16"
-  if (level === 1) return "#ca8a04"
-  if (level === 2) return "#ea580c"
-  return "#e02424"
+function cdrLevelNivel(level: number): CorNivel {
+  if (level === 0) return NIVEL.ok
+  if (level === 0.5) return NIVEL.leve
+  if (level === 1) return NIVEL.moderado
+  if (level === 2) return NIVEL.grave
+  return NIVEL.critico
 }
 
 function cdrColorFor(value: number | null | undefined): string {
   if (value === null || value === undefined) return "var(--geriatria-text-muted)"
-  return cdrLevelColor(value)
+  return cdrLevelNivel(value).cor
 }
 
 function cdrBgFor(value: number | null | undefined): string {
   if (value === null || value === undefined) return "var(--geriatria-input-bg)"
-  if (value === 0) return "rgba(0, 184, 73, 0.12)"
-  if (value === 0.5) return "rgba(132, 204, 22, 0.12)"
-  if (value === 1) return "rgba(234, 179, 8, 0.12)"
-  if (value === 2) return "rgba(234, 88, 12, 0.12)"
-  return "rgba(224, 36, 36, 0.12)"
+  return cdrLevelNivel(value).suave
 }
 
 function cdrMode(vals: number[]): number {
@@ -1206,7 +1202,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                 return (
                   <div
                     key={opt}
-                    style={styles.chip(isSelected, risco ? "#e02424" : "#00cc52", risco ? "rgba(224, 36, 36, 0.15)" : "rgba(0, 184, 73, 0.12)")}
+                    style={styles.chip(isSelected, risco ? "var(--danger)" : "var(--ok)", risco ? "var(--danger-soft)" : "var(--ok-soft)")}
                     onClick={() => updateFieldValue(field.id, isSelected ? "" : opt)}
                   >
                     {opt}
@@ -1228,7 +1224,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                 return (
                   <div
                     key={opt}
-                    style={styles.chip(isSelected, risco ? "#e02424" : "#00cc52", risco ? "rgba(224, 36, 36, 0.15)" : "rgba(0, 184, 73, 0.12)")}
+                    style={styles.chip(isSelected, risco ? "var(--danger)" : "var(--ok)", risco ? "var(--danger-soft)" : "var(--ok-soft)")}
                     onClick={() => toggleMultipleChoice(field.id, opt)}
                   >
                     {opt}
@@ -1290,18 +1286,18 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
   const katzPreenchido = formFields.some(f => KATZ_IDS.includes(f.id) && typeof f.value === "string" && f.value !== "")
   const lawtonPreenchido = formFields.some(f => LAWTON_IDS.includes(f.id) && typeof f.value === "string" && f.value !== "")
 
-  const corCAGE = cageTotal >= 2 ? "#e02424" : "#00b849"
-  const corGDS = gds15Total <= 4 ? "#00b849" : gds15Total <= 9 ? "#ca8a04" : "#e02424"
-  const corCFS = cfsScore === null ? "#00b849" : cfsScore <= 3 ? "#00b849" : cfsScore <= 5 ? "#ca8a04" : cfsScore <= 7 ? "#e02424" : "#7c2d12"
-  const corIVCF = ivcfTotal === 0 ? "#00b849" : ivcfTotal <= 6 ? "#00b849" : ivcfTotal <= 14 ? "#ca8a04" : "#e02424"
-  const corCDR = cdrResult === null ? "#00b849" : cdrLevelColor(cdrResult.global)
-  const corKatz = katzTotal >= 5 ? "#00b849" : katzTotal >= 3 ? "#ca8a04" : "#e02424"
-  const corLawton = lawtonTotal >= 6 ? "#00b849" : lawtonTotal >= 3 ? "#ca8a04" : "#e02424"
-  const corKL = katzPreenchido && lawtonPreenchido
-    ? (katzTotal < 3 || lawtonTotal < 3 ? "#e02424" : katzTotal < 5 || lawtonTotal < 6 ? "#ca8a04" : "#00b849")
+  const nivelCAGE = cageTotal >= 2 ? NIVEL.critico : NIVEL.ok
+  const nivelGDS = gds15Total <= 4 ? NIVEL.ok : gds15Total <= 9 ? NIVEL.moderado : NIVEL.critico
+  const nivelCFS = cfsScore === null ? NIVEL.ok : cfsScore <= 3 ? NIVEL.ok : cfsScore <= 5 ? NIVEL.moderado : cfsScore <= 7 ? NIVEL.critico : NIVEL.extremo
+  const nivelIVCF = ivcfTotal === 0 ? NIVEL.ok : ivcfTotal <= 6 ? NIVEL.ok : ivcfTotal <= 14 ? NIVEL.moderado : NIVEL.critico
+  const nivelCDR = cdrResult === null ? NIVEL.ok : cdrLevelNivel(cdrResult.global)
+  const nivelKatz = katzTotal >= 5 ? NIVEL.ok : katzTotal >= 3 ? NIVEL.moderado : NIVEL.critico
+  const nivelLawton = lawtonTotal >= 6 ? NIVEL.ok : lawtonTotal >= 3 ? NIVEL.moderado : NIVEL.critico
+  const nivelKL = katzPreenchido && lawtonPreenchido
+    ? (katzTotal < 3 || lawtonTotal < 3 ? NIVEL.critico : katzTotal < 5 || lawtonTotal < 6 ? NIVEL.moderado : NIVEL.ok)
     : katzPreenchido
-      ? corKatz
-      : corLawton
+      ? nivelKatz
+      : nivelLawton
   const severidades = [
     cageFilled ? (cageTotal >= 2 ? 2 : 0) : -1,
     gds15Filled ? (gds15Total <= 4 ? 0 : gds15Total <= 9 ? 1 : 2) : -1,
@@ -1312,7 +1308,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
   ]
   const temEscala = severidades.some(s => s >= 0)
   const piorSeveridade = Math.max(...severidades.filter(s => s >= 0), 0)
-  const corGeral = !temEscala ? "#00b849" : piorSeveridade === 2 ? "#e02424" : piorSeveridade === 1 ? "#ca8a04" : "#00b849"
+  const nivelGeral = !temEscala ? NIVEL.ok : piorSeveridade === 2 ? NIVEL.critico : piorSeveridade === 1 ? NIVEL.moderado : NIVEL.ok
 
   const ivcfClassificacao = ivcfTotal === 0
     ? ""
@@ -1323,32 +1319,23 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
         : "alta"
 
   return (
-    <div style={{ ...styles.container, ...style }}>
+    <div className="geriatria-container" style={{ ...styles.container, ...style }}>
       <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
       <div style={styles.title}>checklist da geriatria</div>
       <div style={styles.subtitle}>baseado na caderneta da pessoa idosa</div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "16px" }}>
+      <div className="ui-tabs" role="group" aria-label="Seções da avaliação geriátrica">
         {([["avaliacao", "Avaliação"], ["ivcf20", "IVCF-20"], ["katzlawton", "Katz/Lawton"], ["cage", "CAGE"], ["gds15", "GDS-15"], ["cfs", "CFS"], ["cdr", "CDR"]] as const).map(([key, label]) => (
-          <div
+          <button
             key={key}
+            type="button"
+            className="ui-tab"
+            aria-pressed={activeTab === key}
             onClick={() => setActiveTab(key)}
-            style={{
-              padding: "6px 16px",
-              borderRadius: "20px",
-              fontSize: "13px",
-              fontWeight: activeTab === key ? 600 : 400,
-              cursor: "pointer",
-              userSelect: "none",
-              background: activeTab === key ? "rgba(0, 184, 73, 0.12)" : "var(--geriatria-input-bg)",
-              border: `1px solid ${activeTab === key ? "#00cc52" : "var(--geriatria-border)"}`,
-              color: activeTab === key ? "#00b849" : "var(--geriatria-text-muted)",
-              transition: "all 0.15s ease",
-            }}
           >
             {label}
-          </div>
+          </button>
         ))}
       </div>
 
@@ -1393,8 +1380,8 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
           )}
         </div>
 
-        <div style={{ position: "sticky" as const, top: "48px", minWidth: 0 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxHeight: "calc(100vh - 80px)", overflowY: "auto" }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="geriatria-result-stack">
           {formFields.length > 0 && (
             <>
 
@@ -1418,8 +1405,8 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   <div
                     className="geriatria-badge"
                     style={{
-                      background: corGeral,
-                      color: legivelSobre(corGeral),
+                      background: nivelGeral.cor,
+                      color: nivelGeral.texto,
                     }}
                   >
                     Resultado
@@ -1435,12 +1422,12 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                       height: "34px",
                       borderRadius: "8px",
                       border: "1px solid var(--geriatria-border)",
-                      background: copiado ? "rgba(0, 184, 73, 0.08)" : "var(--geriatria-input-bg)",
-                      color: copiado ? "#007a30" : "var(--geriatria-text-muted)",
+                      background: copiado ? "var(--ok-soft)" : "var(--geriatria-input-bg)",
+                      color: copiado ? "var(--ok)" : "var(--geriatria-text-muted)",
                       cursor: "pointer",
-                      transition: "all 0.15s ease",
+                      transition: "var(--transition-feedback)",
                       padding: "0",
-                      borderColor: copiado ? "rgba(0, 184, 73, 0.35)" : undefined
+                      borderColor: copiado ? "var(--ok-line)" : undefined
                     }}
                     title={copiado ? "Copiado!" : "Copiar markdown"}
                   >
@@ -1481,17 +1468,17 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               <div
                 className="geriatria-result-card"
                 style={{
-                  background: cageTotal >= 2 ? "rgba(224, 36, 36, 0.06)" : "var(--geriatria-card-bg)",
-                  border: `1px solid ${cageTotal >= 2 ? "rgba(224, 36, 36, 0.3)" : "var(--geriatria-border)"}`,
+                  background: cageTotal >= 2 ? NIVEL.critico.suave : "var(--geriatria-card-bg)",
+                  border: `1px solid ${cageTotal >= 2 ? NIVEL.critico.linha : "var(--geriatria-border)"}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: corCAGE, color: legivelSobre(corCAGE) }}>
+                <div className="geriatria-badge" style={{ background: nivelCAGE.cor, color: nivelCAGE.texto }}>
                   CAGE
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {cageFilled ? (
                     <>
-                      <div style={{ fontWeight: 700, fontSize: "24px", color: cageTotal >= 2 ? "#e02424" : "#00b849", marginBottom: "4px" }}>
+                      <div style={{ fontWeight: 700, fontSize: "24px", color: nivelCAGE.cor, marginBottom: "4px" }}>
                         {cageTotal} / 4
                       </div>
                       <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)" }}>
@@ -1509,21 +1496,17 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               <div
                 className="geriatria-result-card"
                 style={{
-                  background: cfsScore === null ? "var(--geriatria-card-bg)" : cfsScore <= 3 ? "rgba(0, 184, 73, 0.06)" : cfsScore <= 5 ? "rgba(234, 179, 8, 0.06)" : "rgba(224, 36, 36, 0.06)",
-                  border: `1px solid ${
-                    cfsScore === null ? "var(--geriatria-border)" :
-                    cfsScore <= 3 ? "rgba(0, 184, 73, 0.3)" :
-                    cfsScore <= 5 ? "rgba(234, 179, 8, 0.3)" : "rgba(224, 36, 36, 0.3)"
-                  }`,
+                  background: cfsScore === null ? "var(--geriatria-card-bg)" : nivelCFS.suave,
+                  border: `1px solid ${cfsScore === null ? "var(--geriatria-border)" : nivelCFS.linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: corCFS, color: legivelSobre(corCFS) }}>
+                <div className="geriatria-badge" style={{ background: nivelCFS.cor, color: nivelCFS.texto }}>
                   CFS
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {cfsScore !== null ? (
                     <>
-                      <div style={{ fontWeight: 700, fontSize: "24px", color: cfsScore <= 3 ? "#00b849" : cfsScore <= 5 ? "#ca8a04" : "#e02424", marginBottom: "4px" }}>
+                      <div style={{ fontWeight: 700, fontSize: "24px", color: nivelCFS.cor, marginBottom: "4px" }}>
                         {cfsScore} — {CFS_LABELS[cfsScore]}
                       </div>
                       <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)" }}>
@@ -1545,7 +1528,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: "1px solid var(--geriatria-border)",
                 }}
               >
-                <div className="geriatria-badge" style={{ background: corKL, color: legivelSobre(corKL) }}>
+                <div className="geriatria-badge" style={{ background: nivelKL.cor, color: nivelKL.texto }}>
                   Katz/Lawton
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
@@ -1553,7 +1536,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                     <>
                       {formFields.some(f => KATZ_IDS.includes(f.id) && typeof f.value === "string" && f.value !== "") && (
                         <div style={{ marginBottom: "8px" }}>
-                          <div style={{ fontWeight: 700, fontSize: "20px", color: katzTotal >= 5 ? "#00b849" : katzTotal >= 3 ? "#ca8a04" : "#e02424", marginBottom: "2px" }}>
+                          <div style={{ fontWeight: 700, fontSize: "20px", color: nivelKatz.cor, marginBottom: "2px" }}>
                             Katz ADL: {katzTotal} / 6
                           </div>
                           <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)" }}>
@@ -1563,7 +1546,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                       )}
                       {formFields.some(f => LAWTON_IDS.includes(f.id) && typeof f.value === "string" && f.value !== "") && (
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: "20px", color: lawtonTotal >= 6 ? "#00b849" : lawtonTotal >= 3 ? "#ca8a04" : "#e02424", marginBottom: "2px" }}>
+                          <div style={{ fontWeight: 700, fontSize: "20px", color: nivelLawton.cor, marginBottom: "2px" }}>
                             Lawton IADL: {lawtonTotal} / 8
                           </div>
                           <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)" }}>
@@ -1583,21 +1566,17 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               <div
                 className="geriatria-result-card"
                 style={{
-                  background: ivcfTotal === 0 ? "var(--geriatria-card-bg)" : ivcfTotal <= 6 ? "rgba(0, 184, 73, 0.06)" : ivcfTotal <= 14 ? "rgba(234, 179, 8, 0.06)" : "rgba(224, 36, 36, 0.06)",
-                  border: `1px solid ${
-                    ivcfTotal === 0 ? "var(--geriatria-border)" :
-                    ivcfTotal <= 6 ? "rgba(0, 184, 73, 0.3)" :
-                    ivcfTotal <= 14 ? "rgba(234, 179, 8, 0.3)" : "rgba(224, 36, 36, 0.3)"
-                  }`,
+                  background: ivcfTotal === 0 ? "var(--geriatria-card-bg)" : nivelIVCF.suave,
+                  border: `1px solid ${ivcfTotal === 0 ? "var(--geriatria-border)" : nivelIVCF.linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: corIVCF, color: legivelSobre(corIVCF) }}>
+                <div className="geriatria-badge" style={{ background: nivelIVCF.cor, color: nivelIVCF.texto }}>
                   IVCF-20
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {ivcfTotal > 0 ? (
                     <>
-                      <div style={{ fontWeight: 700, fontSize: "24px", color: ivcfTotal <= 6 ? "#00b849" : ivcfTotal <= 14 ? "#ca8a04" : "#e02424", marginBottom: "4px" }}>
+                      <div style={{ fontWeight: 700, fontSize: "24px", color: nivelIVCF.cor, marginBottom: "4px" }}>
                         {ivcfTotal} / 40
                       </div>
                       <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)" }}>
@@ -1615,23 +1594,17 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               <div
                 className="geriatria-result-card"
                 style={{
-                  background: cdrResult === null ? "var(--geriatria-card-bg)" : cdrResult.global === 0 ? "rgba(0, 184, 73, 0.06)" : cdrResult.global === 0.5 ? "rgba(132, 204, 22, 0.06)" : cdrResult.global === 1 ? "rgba(234, 179, 8, 0.06)" : cdrResult.global === 2 ? "rgba(234, 88, 12, 0.06)" : "rgba(224, 36, 36, 0.06)",
-                  border: `1px solid ${
-                    cdrResult === null ? "var(--geriatria-border)" :
-                    cdrResult.global === 0 ? "rgba(0, 184, 73, 0.3)" :
-                    cdrResult.global === 0.5 ? "rgba(132, 204, 22, 0.3)" :
-                    cdrResult.global === 1 ? "rgba(234, 179, 8, 0.3)" :
-                    cdrResult.global === 2 ? "rgba(234, 88, 12, 0.3)" : "rgba(224, 36, 36, 0.3)"
-                  }`,
+                  background: cdrResult === null ? "var(--geriatria-card-bg)" : cdrLevelNivel(cdrResult.global).suave,
+                  border: `1px solid ${cdrResult === null ? "var(--geriatria-border)" : cdrLevelNivel(cdrResult.global).linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: corCDR, color: legivelSobre(corCDR) }}>
+                <div className="geriatria-badge" style={{ background: nivelCDR.cor, color: nivelCDR.texto }}>
                   CDR
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {cdrResult !== null ? (
                     <>
-                      <div style={{ fontWeight: 700, fontSize: "24px", color: cdrLevelColor(cdrResult.global), marginBottom: "4px" }}>
+                      <div style={{ fontWeight: 700, fontSize: "24px", color: nivelCDR.cor, marginBottom: "4px" }}>
                         CDR {cdrResult.global} — {CDR_GLOBAL_LABELS[cdrResult.global]}
                       </div>
                       <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)", marginBottom: "4px" }}>
@@ -1652,20 +1625,17 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               <div
                 className="geriatria-result-card"
                 style={{
-                  background: gds15Total <= 4 ? "var(--geriatria-card-bg)" : gds15Total <= 9 ? "rgba(234, 179, 8, 0.06)" : "rgba(224, 36, 36, 0.06)",
-                  border: `1px solid ${
-                    gds15Total <= 4 ? "var(--geriatria-border)" :
-                    gds15Total <= 9 ? "rgba(234, 179, 8, 0.3)" : "rgba(224, 36, 36, 0.3)"
-                  }`,
+                  background: gds15Total <= 4 ? "var(--geriatria-card-bg)" : nivelGDS.suave,
+                  border: `1px solid ${gds15Total <= 4 ? "var(--geriatria-border)" : nivelGDS.linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: corGDS, color: legivelSobre(corGDS) }}>
+                <div className="geriatria-badge" style={{ background: nivelGDS.cor, color: nivelGDS.texto }}>
                   GDS-15
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {gds15Filled ? (
                     <>
-                      <div style={{ fontWeight: 700, fontSize: "24px", color: gds15Total <= 4 ? "#00b849" : gds15Total <= 9 ? "#ca8a04" : "#e02424", marginBottom: "4px" }}>
+                      <div style={{ fontWeight: 700, fontSize: "24px", color: nivelGDS.cor, marginBottom: "4px" }}>
                         {gds15Total} / 15
                       </div>
                       <div style={{ fontSize: "13px", color: "var(--geriatria-text-muted)" }}>

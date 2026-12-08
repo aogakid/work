@@ -190,6 +190,24 @@ Deno.serve(async request => {
 
     if (body.action === "verify_password") return jsonResponse(200, { valid: true })
 
+    if (body.action === "create_appointment") {
+        const appointment = body.appointment
+        if (!appointment?.appointment_date || !appointment.patient_name?.trim()) {
+            return jsonResponse(400, { error: "Appointment date and patient name are required." })
+        }
+        const { data, error } = await admin.from("appointments").insert({
+            appointment_date: appointment.appointment_date,
+            start_time: appointment.start_time || null,
+            patient_name: appointment.patient_name.trim(),
+            staff_id: appointment.staff_id || null,
+            custom_values: appointment.custom_values || {},
+            calendar_id: body.calendarId,
+            status: "scheduled",
+        }).select("*").single()
+        if (error) return jsonResponse(400, { error: error.message })
+        return jsonResponse(201, { appointment: data })
+    }
+
     if (body.action === "update_calendar_hours") {
         const hours = body.hours
         if (!Array.isArray(hours) || hours.length < 1 || hours.length > 14) {

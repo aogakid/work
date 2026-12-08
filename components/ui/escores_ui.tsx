@@ -2,32 +2,19 @@ import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useRef, useCallback } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
+import { DADO, NIVEL, type CorNivel } from "../../lib/paletas"
 
 const pasFromPa = (pa: string) => (pa || "").split(/[x×/]/)[0].replace(/[^0-9.,]/g, "").trim()
 
-
-
 const injectStyles = `
-  :root {
-    --prevent-bg: #ffffff;
-    --prevent-text: #1a1916;
-    --prevent-text-muted: #6b6760;
-    --prevent-input-bg: rgba(120,120,120,0.08);
-    --prevent-border: rgba(120,120,120,0.15);
-    --prevent-card-bg: rgba(120,120,120,0.06);
-    --prevent-conduta-border: rgba(0,0,0,0.08);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --prevent-bg: #1c1917;
-      --prevent-text: #f5f5f4;
-      --prevent-text-muted: #78716c;
-      --prevent-input-bg: #2e2b29;
-      --prevent-border: rgba(255,255,255,0.15);
-      --prevent-card-bg: rgba(255,255,255,0.06);
-      --prevent-conduta-border: rgba(255,255,255,0.08);
-    }
+  .prevent-container {
+    --prevent-bg: var(--surface);
+    --prevent-text: var(--text);
+    --prevent-text-muted: var(--text-muted);
+    --prevent-input-bg: var(--field-bg);
+    --prevent-border: var(--border-subtle);
+    --prevent-card-bg: var(--fill-subtle);
+    --prevent-conduta-border: var(--border-subtle);
   }
 
   .prevent-root {
@@ -81,22 +68,22 @@ const injectStyles = `
   }
 
   /* Disable scroll and increment/decrement buttons on number inputs */
-  input[type="number"]::-webkit-inner-spin-button,
-  input[type="number"]::-webkit-outer-spin-button {
+  .prevent-root input[type="number"]::-webkit-inner-spin-button,
+  .prevent-root input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
     margin: 0;
   }
   
-  input[type="number"] {
+  .prevent-root input[type="number"] {
     -moz-appearance: textfield;
   }
   
-  input[type="number"] {
+  .prevent-root input[type="number"] {
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
   
-  input[type="number"]::-webkit-scrollbar {
+  .prevent-root input[type="number"]::-webkit-scrollbar {
     display: none;
   }
 
@@ -137,7 +124,7 @@ const injectStyles = `
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    border: 2px solid #fff;
+    border: 2px solid var(--text-on-accent);
     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     cursor: pointer;
     background: var(--ipss-accent, var(--prevent-text-muted));
@@ -146,7 +133,7 @@ const injectStyles = `
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    border: 2px solid #fff;
+    border: 2px solid var(--text-on-accent);
     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     cursor: pointer;
     background: var(--ipss-accent, var(--prevent-text-muted));
@@ -158,7 +145,7 @@ const styles = {
         background: "var(--prevent-bg)",
         color: "var(--prevent-text)",
         fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+            "var(--font-sans)",
         padding: "24px",
         borderRadius: "16px",
         width: "100%",
@@ -212,7 +199,7 @@ const styles = {
         height: "42px",
         boxSizing: "border-box" as const,
         width: "100%",
-        transition: "all 0.2s ease",
+        transition: "var(--transition-feedback)",
     },
     select: {
         background: "var(--prevent-input-bg)",
@@ -234,12 +221,12 @@ const styles = {
         cursor: "pointer",
         userSelect: "none" as const,
         background: active
-            ? "rgba(224, 36, 36, 0.18)"
+            ? "var(--accent-soft)"
             : "var(--prevent-input-bg)",
-        border: `1px solid ${active ? "#e02424" : "var(--prevent-border)"}`,
-        color: active ? "#ff4d4d" : "var(--prevent-text-muted)",
+        border: `1px solid ${active ? "var(--accent)" : "var(--prevent-border)"}`,
+        color: active ? "var(--accent-strong)" : "var(--prevent-text-muted)",
         fontWeight: active ? 600 : 400,
-        transition: "all 0.15s ease",
+        transition: "var(--transition-feedback)",
     }),
     scoreValue: {
         fontSize: "32px",
@@ -307,81 +294,16 @@ const styles = {
     },
 }
 
-const TEMA_CLARO = {
-    "--prevent-bg": "#ffffff",
-    "--prevent-text": "#1a1916",
-    "--prevent-text-muted": "#6b6760",
-    "--prevent-input-bg": "rgba(120,120,120,0.08)",
-    "--prevent-border": "rgba(120,120,120,0.15)",
-    "--prevent-card-bg": "rgba(120,120,120,0.06)",
-    "--prevent-conduta-border": "rgba(0,0,0,0.08)",
-    "--prevent-invalid-bg": "#fdecec",
-    "--prevent-ok": "#007a30",
-    "--prevent-ok-bg": "rgba(0,184,73,0.05)",
-    "--prevent-ok-border": "rgba(0,184,73,0.3)",
-    "--prevent-warn": "#b56100",
-    "--prevent-warn-bg": "rgba(242,143,0,0.06)",
-    "--prevent-warn-border": "rgba(242,143,0,0.35)",
-    "--prevent-danger": "#ba120a",
-    "--prevent-danger-bg": "rgba(245,49,39,0.06)",
-    "--prevent-danger-border": "rgba(245,49,39,0.3)",
-} as React.CSSProperties
-
-const TEMA_ESCURO = {
-    "--prevent-bg": "#1c1917",
-    "--prevent-text": "#f5f5f4",
-    "--prevent-text-muted": "#78716c",
-    "--prevent-input-bg": "#2e2b29",
-    "--prevent-border": "rgba(255,255,255,0.15)",
-    "--prevent-card-bg": "rgba(255,255,255,0.06)",
-    "--prevent-conduta-border": "rgba(255,255,255,0.08)",
-    "--prevent-invalid-bg": "#3a1515",
-    "--prevent-ok": "#34d399",
-    "--prevent-ok-bg": "rgba(16,185,129,0.15)",
-    "--prevent-ok-border": "rgba(16,185,129,0.45)",
-    "--prevent-warn": "#fbbf24",
-    "--prevent-warn-bg": "rgba(251,191,36,0.15)",
-    "--prevent-warn-border": "rgba(251,191,36,0.45)",
-    "--prevent-danger": "#f87171",
-    "--prevent-danger-bg": "rgba(248,113,113,0.15)",
-    "--prevent-danger-border": "rgba(248,113,113,0.45)",
-} as React.CSSProperties
-
 // Configuração adaptiva de alertas para prevenir quebras visuais em Modo Escuro
 const CONFIG_RISCOS: Record<
     string,
-    { bg: string; t: string; border: string; limiteLdl: number }
+    { nivel: CorNivel; limiteLdl: number }
 > = {
-    Extremo: {
-        bg: "rgba(180, 0, 60, 0.14)",
-        t: "#b4003c",
-        border: "rgba(180, 0, 60, 0.5)",
-        limiteLdl: 40,
-    },
-    "Muito Alto": {
-        bg: "rgba(245, 49, 39, 0.12)",
-        t: "#e62219",
-        border: "rgba(245, 49, 39, 0.45)",
-        limiteLdl: 50,
-    },
-    Alto: {
-        bg: "rgba(242, 100, 0, 0.1)",
-        t: "#ff5d00",
-        border: "rgba(242, 100, 0, 0.45)",
-        limiteLdl: 70,
-    },
-    Intermediário: {
-        bg: "rgba(242, 143, 0, 0.09)",
-        t: "#ff9900",
-        border: "rgba(242, 143, 0, 0.45)",
-        limiteLdl: 100,
-    },
-    Baixo: {
-        bg: "rgba(0, 184, 73, 0.09)",
-        t: "#00cc52",
-        border: "rgba(0, 184, 73, 0.45)",
-        limiteLdl: 115,
-    },
+    Extremo: { nivel: NIVEL.extremo, limiteLdl: 40 },
+    "Muito Alto": { nivel: NIVEL.critico, limiteLdl: 50 },
+    Alto: { nivel: NIVEL.grave, limiteLdl: 70 },
+    Intermediário: { nivel: NIVEL.moderado, limiteLdl: 100 },
+    Baixo: { nivel: NIVEL.ok, limiteLdl: 115 },
 }
 
 interface ItemLegenda {
@@ -519,15 +441,6 @@ const GRUPOS_DM2 = LEGENDA_ESTRAT.filter(function (g) {
     return g.grupo === "EAR" || g.grupo === "EMAR"
 })
 
-function legivelSobre(hex: string): string {
-    const h = hex.replace("#", "")
-    const r = parseInt(h.slice(0, 2), 16) / 255
-    const g = parseInt(h.slice(2, 4), 16) / 255
-    const b = parseInt(h.slice(4, 6), 16) / 255
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    return lum > 0.42 ? "#161513" : "#ffffff"
-}
-
 const ESTAGIOS_MOTIVACAO: string[] = [
     "Pré-contemplação",
     "Contemplação",
@@ -581,7 +494,7 @@ type ScoreTool = "prevent" | "ipss" | "gad7" | "phq9" | "audit" | "tabagismo"
 interface ScoreRange {
     max: number
     label: string
-    color: string
+    nivel: CorNivel
 }
 
 interface ScoreToolConfig {
@@ -637,51 +550,23 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
     const [resultado, setResultado] = useState<ResultadoEscore | null>(null)
     const [copiado, setCopiado] = useState(false)
 
-    const [escuro, setEscuro] = useState(false)
-
-    useEffect(() => {
-        const mq = window.matchMedia("(prefers-color-scheme: dark)")
-        const atualizar = () => setEscuro(mq.matches)
-        atualizar()
-        mq.addEventListener("change", atualizar)
-        return () => mq.removeEventListener("change", atualizar)
-    }, [])
-
-    const cor = escuro
-        ? {
-              bg: "#1c1917",
-              text: "#f5f5f4",
-              muted: "#78716c",
-              inputBg: "#2e2b29",
-              border: "rgba(255,255,255,0.15)",
-              invalidBg: "#3a1515",
-              ok: "#4ade80",
-              okBg: "rgba(16,185,129,0.15)",
-              okBorder: "rgba(16,185,129,0.45)",
-              warn: "#fbbf24",
-              warnBg: "rgba(251,191,36,0.15)",
-              warnBorder: "rgba(251,191,36,0.45)",
-              danger: "#f87171",
-              dangerBg: "rgba(248,113,113,0.15)",
-              dangerBorder: "rgba(248,113,113,0.45)",
-          }
-        : {
-              bg: "#ffffff",
-              text: "#1a1916",
-              muted: "#6b6760",
-              inputBg: "rgba(120,120,120,0.08)",
-              border: "rgba(120,120,120,0.15)",
-              invalidBg: "#fdecec",
-              ok: "#007a30",
-              okBg: "rgba(0,184,73,0.05)",
-              okBorder: "rgba(0,184,73,0.3)",
-              warn: "#b56100",
-              warnBg: "rgba(242,143,0,0.06)",
-              warnBorder: "rgba(242,143,0,0.35)",
-              danger: "#ba120a",
-              dangerBg: "rgba(245,49,39,0.06)",
-              dangerBorder: "rgba(245,49,39,0.3)",
-          }
+    const cor = {
+        bg: "var(--prevent-bg)",
+        text: "var(--prevent-text)",
+        muted: "var(--prevent-text-muted)",
+        inputBg: "var(--prevent-input-bg)",
+        border: "var(--prevent-border)",
+        invalidBg: "var(--danger-tint)",
+        ok: "var(--ok)",
+        okBg: "var(--ok-soft)",
+        okBorder: "var(--ok-line)",
+        warn: "var(--warn)",
+        warnBg: "var(--warn-soft)",
+        warnBorder: "var(--warn-line)",
+        danger: "var(--danger)",
+        dangerBg: "var(--danger-soft)",
+        dangerBorder: "var(--danger-line)",
+    }
 
     const syncRef = useRef(false)
     const touchedRef = useRef(false)
@@ -1130,7 +1015,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
         if (tocado && !valido && valor !== "") {
             return {
                 ...styles.input,
-                border: "2px solid #dc2626",
+                border: "2px solid var(--danger)",
                 background: cor.invalidBg,
                 color: cor.text,
             }
@@ -1183,11 +1068,11 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                 fontSize: 12,
                                 color: "var(--prevent-text)",
                                 background: total > marcados
-                                    ? "rgba(37, 99, 235, 0.14)"
-                                    : "rgba(224, 36, 36, 0.15)",
-                                border: total > marcados
-                                    ? "1px solid rgba(37, 99, 235, 0.45)"
-                                    : "1px solid rgba(224, 36, 36, 0.45)",
+                                    ? DADO.azul.suave
+                                    : NIVEL.critico.suave,
+                                border: `1px solid ${total > marcados
+                                    ? DADO.azul.linha
+                                    : NIVEL.critico.linha}`,
                                 borderRadius: 10,
                                 padding: "0 7px",
                             }}
@@ -1757,9 +1642,9 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 questions: ipssQuestions, total: ipss.total, maxScore: ipss.maxScore,
                 severity: ipssSeverity,
                 ranges: [
-                    { max: 7, label: "Leve", color: "#00b849" },
-                    { max: 19, label: "Moderado", color: "#ff9900" },
-                    { max: 35, label: "Grave", color: "#e62219" },
+                    { max: 7, label: "Leve", nivel: NIVEL.ok },
+                    { max: 19, label: "Moderado", nivel: NIVEL.moderado },
+                    { max: 35, label: "Grave", nivel: NIVEL.critico },
                 ],
                 interpretation: (t: number) => [
                     t <= 7 ? "Sintomas leves — observação clínica" : t <= 19 ? "Sintomas moderados — considerar tratamento" : "Sintomas graves — tratamento indicado",
@@ -1769,7 +1654,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={{ marginTop: "12px", padding: "10px 12px", borderRadius: "8px", background: "rgba(120,120,120,0.06)", border: "1px solid var(--prevent-border)" }}>
                         <div style={styles.condutaTitle}>Qualidade de Vida</div>
                         <div style={{ fontSize: "20px", fontWeight: 700, color: "var(--prevent-text)" }}>{ipssQolIdx} <span style={{ fontSize: "13px", fontWeight: 400, color: "var(--prevent-text-muted)" }}>/ 6</span></div>
-                        {ipssQolIdx >= 4 && <div style={{ ...styles.condutaTitle, marginTop: "6px", color: "#e62219" }}>Paciente refere alta insatisfação</div>}
+                        {ipssQolIdx >= 4 && <div style={{ ...styles.condutaTitle, marginTop: "6px", color: "var(--danger)" }}>Paciente refere alta insatisfação</div>}
                     </div>
                 ) : undefined,
             },
@@ -1779,10 +1664,10 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 questions: gad7Questions, total: gad7.total, maxScore: gad7.maxScore,
                 severity: gad7Severity,
                 ranges: [
-                    { max: 4, label: "Mínimo", color: "#00b849" },
-                    { max: 9, label: "Leve", color: "#7cb342" },
-                    { max: 14, label: "Moderado", color: "#ff9900" },
-                    { max: 21, label: "Grave", color: "#e62219" },
+                    { max: 4, label: "Mínimo", nivel: NIVEL.ok },
+                    { max: 9, label: "Leve", nivel: NIVEL.leve },
+                    { max: 14, label: "Moderado", nivel: NIVEL.moderado },
+                    { max: 21, label: "Grave", nivel: NIVEL.critico },
                 ],
                 interpretation: (t: number) => [
                     t <= 4 ? "Ansiedade mínima — monitoramento" : t <= 9 ? "Ansiedade leve — considerar avaliação" : t <= 14 ? "Ansiedade moderada — tratamento indicado" : "Ansiedade grave — encaminhamento psiquiátrico",
@@ -1795,11 +1680,11 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 questions: phq9Questions, total: phq9.total, maxScore: phq9.maxScore,
                 severity: phq9Severity,
                 ranges: [
-                    { max: 4, label: "Mínimo", color: "#00b849" },
-                    { max: 9, label: "Leve", color: "#7cb342" },
-                    { max: 14, label: "Moderado", color: "#ff9900" },
-                    { max: 19, label: "Mod.-grave", color: "#f57c00" },
-                    { max: 27, label: "Grave", color: "#e62219" },
+                    { max: 4, label: "Mínimo", nivel: NIVEL.ok },
+                    { max: 9, label: "Leve", nivel: NIVEL.leve },
+                    { max: 14, label: "Moderado", nivel: NIVEL.moderado },
+                    { max: 19, label: "Mod.-grave", nivel: NIVEL.grave },
+                    { max: 27, label: "Grave", nivel: NIVEL.critico },
                 ],
                 interpretation: (t: number) => {
                     const lines = [
@@ -1818,11 +1703,11 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 questions: fagerstromQuestions, total: fagerstrom.total, maxScore: fagerstrom.maxScore,
                 severity: fagerstromSeverity,
                 ranges: [
-                    { max: 2, label: "Muito baixa", color: "#00b849" },
-                    { max: 4, label: "Baixa", color: "#7cb342" },
-                    { max: 5, label: "Média", color: "#ff9900" },
-                    { max: 7, label: "Alta", color: "#f57c00" },
-                    { max: 10, label: "Muito alta", color: "#e62219" },
+                    { max: 2, label: "Muito baixa", nivel: NIVEL.ok },
+                    { max: 4, label: "Baixa", nivel: NIVEL.leve },
+                    { max: 5, label: "Média", nivel: NIVEL.moderado },
+                    { max: 7, label: "Alta", nivel: NIVEL.grave },
+                    { max: 10, label: "Muito alta", nivel: NIVEL.critico },
                 ],
                 interpretation: (t: number) => [
                     t <= 2 ? "Dependência muito baixa — chance alta de sucesso ao parar" : t <= 4 ? "Dependência baixa — bom prognóstico para cessação" : t <= 5 ? "Dependência moderada — considerar suporte farmacológico" : t <= 7 ? "Dependência alta — intervenção farmacológica recomendada" : "Dependência muito alta — terapia combinada indicada",
@@ -1835,10 +1720,10 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 questions: auditQuestions, total: audit.total, maxScore: audit.maxScore,
                 severity: auditSeverity,
                 ranges: [
-                    { max: 7, label: "Baixo risco", color: "#00b849" },
-                    { max: 15, label: "Consumo de risco", color: "#ff9900" },
-                    { max: 19, label: "Consumo nocivo", color: "#f57c00" },
-                    { max: 40, label: "Possível dependência", color: "#e62219" },
+                    { max: 7, label: "Baixo risco", nivel: NIVEL.ok },
+                    { max: 15, label: "Consumo de risco", nivel: NIVEL.moderado },
+                    { max: 19, label: "Consumo nocivo", nivel: NIVEL.grave },
+                    { max: 40, label: "Possível dependência", nivel: NIVEL.critico },
                 ],
                 interpretation: (t: number) => [
                     t <= 7 ? "Consumo baixo risco — orientação padrão" : t <= 15 ? "Consumo de risco — aconselhamento breve" : t <= 19 ? "Consumo nocivo — intervenção breve indicada" : "Possível dependência — encaminhamento para tratamento especializado",
@@ -1865,8 +1750,8 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                             {q.options.map((opt, i) => {
                                                 const isSelected = idx === i
                                                 const pontua = q.pesos[i] > 0
-                                                const activeColor = pontua ? "#e02424" : "#00b849"
-                                                const activeBg = pontua ? "rgba(224, 36, 36, 0.18)" : "rgba(0, 184, 73, 0.15)"
+                                                const activeColor = pontua ? "var(--danger)" : "var(--ok)"
+                                                const activeBg = pontua ? "var(--danger-soft)" : "var(--ok-soft)"
                                                 return (
                                                     <div
                                                         key={i}
@@ -1880,7 +1765,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                                             border: `1px solid ${isSelected ? activeColor : "var(--prevent-border)"}`,
                                                             color: isSelected ? activeColor : "var(--prevent-text-muted)",
                                                             fontWeight: isSelected ? 600 : 400,
-                                                            transition: "all 0.15s ease",
+                                                            transition: "var(--transition-feedback)",
                                                         }}
                                                         onClick={() => cfg.update(q.id, q.value === opt ? "" : opt)}
                                                     >
@@ -1963,21 +1848,21 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div
                         className="prevent-result-card"
                         style={{
-                            background: `${currentRange.color}14`,
-                            border: `1px solid ${currentRange.color}73`,
+                            background: currentRange.nivel.suave,
+                            border: `1px solid ${currentRange.nivel.linha}`,
                         }}
                     >
-                        <span className="prevent-badge-risco" style={{ background: currentRange.color, color: legivelSobre(currentRange.color), border: `1px solid ${currentRange.color}` }}>
+                        <span className="prevent-badge-risco" style={{ background: currentRange.nivel.cor, color: currentRange.nivel.texto, border: `1px solid ${currentRange.nivel.cor}` }}>
                             {currentRange.label}
                         </span>
                         <div style={styles.label}>Pontuação</div>
                         <div style={styles.scoreValue}>{cfg.total}<span style={{ fontSize: "16px", fontWeight: 400, color: "var(--prevent-text-muted)" }}> / {cfg.maxScore}</span></div>
                         <div style={{ marginTop: "8px", borderRadius: "6px", overflow: "hidden", height: "6px", background: "var(--prevent-border)" }}>
-                            <div style={{ height: "100%", width: `${pct}%`, background: currentRange.color, transition: "width 0.3s ease, background 0.3s ease" }} />
+                            <div style={{ height: "100%", width: `${pct}%`, background: currentRange.nivel.cor, transition: "width 0.3s ease, background 0.3s ease" }} />
                         </div>
                         <div className="conduta-box">
                             <div style={styles.ldlAlvoBox}>
-                                <div style={{ ...styles.condutaTitle, color: currentRange.color }}>Interpretação</div>
+                                <div style={{ ...styles.condutaTitle, color: currentRange.nivel.cor }}>Interpretação</div>
                                 {cfg.interpretation(cfg.total).map((line: string, i: number) => (
                                     <div key={i} style={{ fontSize: "14px", fontWeight: i === 0 ? 600 : 400, color: "var(--prevent-text)", marginTop: i > 0 ? "4px" : 0 }}>{line}</div>
                                 ))}
@@ -2017,12 +1902,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
             </div>
             <div style={{ position: "sticky" as const, top: "48px" }}>
                 <div className="prevent-result-card" style={{ background: "var(--prevent-card-bg)", border: "1px solid var(--prevent-border)" }}>
-                    <span className="prevent-badge-risco" style={{ background: "#e62219", color: legivelSobre("#e62219"), border: "1px solid #e62219" }}>
+                    <span className="prevent-badge-risco" style={{ background: "var(--danger)", color: "var(--text-on-accent)", border: "1px solid var(--danger)" }}>
                         Tabagismo ativo
                     </span>
                     <div style={styles.label}>Carga tabágica</div>
                     <div style={styles.scoreValue}>{cargaTabagicaStr ? `${cargaTabagicaStr} maços-ano` : "—"}</div>
-                    <div style={{ ...styles.condutaTitle, color: "#e62219" }}>Primeiro cigarro do dia</div>
+                    <div style={{ ...styles.condutaTitle, color: "var(--danger)" }}>Primeiro cigarro do dia</div>
                     <div style={styles.condutaText}>{tempoPrimeiroCigarro ? `após ${tempoPrimeiroCigarro.replace(".", ",")} horas de acordar` : "informe o tempo até o 1º cigarro"}</div>
                     <div style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--prevent-conduta-border)" }}>
                         <div style={styles.label}>Fagerström</div>
@@ -2042,32 +1927,21 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
 
     const markTouched = () => { touchedRef.current = true }
 
-    const varsTema = (escuro ? TEMA_ESCURO : TEMA_CLARO) as React.CSSProperties
-
     return (
-        <div style={{ ...styles.container, background: cor.bg, color: cor.text, ...varsTema, ...style }} onFocus={markTouched}>
+        <div className="prevent-container" style={{ ...styles.container, background: cor.bg, color: cor.text, ...style }} onFocus={markTouched}>
             <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
-            <div style={{ display: "flex", gap: "4px", marginBottom: "16px", flexWrap: "wrap" }}>
+            <div className="ui-tabs" role="group" aria-label="Instrumentos e calculadoras">
                 {([["prevent", "PREVENT"], ["ipss", "IPSS"], ["gad7", "GAD-7"], ["phq9", "PHQ-9"], ["audit", "AUDIT"], ["tabagismo", "Tabagismo"]] as const).map(([key, label]) => (
-                    <div
+                    <button
                         key={key}
+                        type="button"
+                        className="ui-tab"
+                        aria-pressed={activeTab === key}
                         onClick={() => setActiveTab(key)}
-                        style={{
-                            padding: "6px 16px",
-                            borderRadius: "20px",
-                            fontSize: "13px",
-                            fontWeight: activeTab === key ? 600 : 400,
-                            cursor: "pointer",
-                            userSelect: "none",
-                            background: activeTab === key ? "rgba(224, 36, 36, 0.18)" : cor.inputBg,
-                            border: `1px solid ${activeTab === key ? "#e02424" : cor.border}`,
-                            color: activeTab === key ? "#ff4d4d" : "var(--prevent-text-muted)",
-                            transition: "all 0.15s ease",
-                        }}
                     >
                         {label}
-                    </div>
+                    </button>
                 ))}
             </div>
 
@@ -2084,7 +1958,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.inputGroup}>
                         <label style={styles.label}>
                             Idade (30-79 anos){" "}
-                            <span style={{ color: "#dc2626" }}>*</span>
+                            <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
                         <input
                             type="text"
@@ -2108,7 +1982,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.inputGroup}>
                         <label style={styles.label}>
                             Sexo Biológico{" "}
-                            <span style={{ color: "#dc2626" }}>*</span>
+                            <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
                         <select
                             value={sexo}
@@ -2276,7 +2150,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.inputGroup}>
                         <label style={styles.label}>
                             PAS (mmHg){" "}
-                            <span style={{ color: "#dc2626" }}>*</span>
+                            <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
                         <input
                             type="text"
@@ -2324,7 +2198,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.inputGroup}>
                         <label style={styles.label}>
                             Col. Total (mg/dL){" "}
-                            <span style={{ color: "#dc2626" }}>*</span>
+                            <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
                         <input
                             type="text"
@@ -2348,7 +2222,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.inputGroup}>
                         <label style={styles.label}>
                             HDL (mg/dL){" "}
-                            <span style={{ color: "#dc2626" }}>*</span>
+                            <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
                         <input
                             type="text"
@@ -2550,24 +2424,17 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         <div
                             className="prevent-result-card"
                             style={{
-                                background:
-                                    CONFIG_RISCOS[resultado.categoriaRisco].bg,
-                                border: `1px solid ${CONFIG_RISCOS[resultado.categoriaRisco].border}`,
+                                background: CONFIG_RISCOS[resultado.categoriaRisco].nivel.suave,
+                                border: `1px solid ${CONFIG_RISCOS[resultado.categoriaRisco].nivel.linha}`,
                             }}
                         >
                             <div style={styles.resultHeader}>
                                 <span
                                     className="prevent-badge-risco"
                                     style={{
-                                        background: CONFIG_RISCOS[
-                                            resultado.categoriaRisco
-                                        ].t,
-                                        color: legivelSobre(
-                                            CONFIG_RISCOS[
-                                                resultado.categoriaRisco
-                                            ].t
-                                        ),
-                                        border: `1px solid ${CONFIG_RISCOS[resultado.categoriaRisco].border}`,
+                                        background: CONFIG_RISCOS[resultado.categoriaRisco].nivel.cor,
+                                        color: CONFIG_RISCOS[resultado.categoriaRisco].nivel.texto,
+                                        border: `1px solid ${CONFIG_RISCOS[resultado.categoriaRisco].nivel.linha}`,
                                     }}
                                 >
                                     Risco Global: {resultado.categoriaRisco}
@@ -2585,16 +2452,16 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                         borderRadius: "8px",
                                         border: "1px solid var(--prevent-border)",
                                         background: copiado
-                                            ? "rgba(0, 184, 73, 0.08)"
+                                            ? "var(--ok-soft)"
                                             : "var(--prevent-input-bg)",
                                         color: copiado
-                                            ? "#007a30"
+                                            ? "var(--ok)"
                                             : "var(--prevent-text-muted)",
                                         cursor: "pointer",
-                                        transition: "all 0.15s ease",
+                                        transition: "var(--transition-feedback)",
                                         padding: "0",
                                         borderColor: copiado
-                                            ? "rgba(0, 184, 73, 0.35)"
+                                            ? "var(--ok-line)"
                                             : undefined,
                                         fontFamily: "inherit",
                                     }}
@@ -2634,9 +2501,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                     <div
                                         style={{
                                             ...styles.condutaTitle,
-                                            color: CONFIG_RISCOS[
-                                                resultado.categoriaRisco
-                                            ].t,
+                                            color: CONFIG_RISCOS[resultado.categoriaRisco].nivel.cor,
                                         }}
                                     >
                                         Alvo de LDL-c

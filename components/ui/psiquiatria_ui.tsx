@@ -3,28 +3,16 @@ import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "re
 import type { CompanionActions } from "../companions/registry"
 
 const injectStyles = `
-  :root {
-    --psiquiatria-bg: #ffffff;
-    --psiquiatria-text: #1a1916;
-    --psiquiatria-text-muted: #6b6760;
-    --psiquiatria-input-bg: rgba(120,120,120,0.08);
-    --psiquiatria-border: rgba(120,120,120,0.15);
-    --psiquiatria-card-bg: rgba(120,120,120,0.06);
-    --psiquiatria-accent: #7c3aed;
-    --psiquiatria-accent-strong: #6d28d9;
-    --psiquiatria-accent-soft: rgba(124, 58, 237, 0.12);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --psiquiatria-bg: #1c1917;
-      --psiquiatria-text: #f5f5f4;
-      --psiquiatria-text-muted: #78716c;
-      --psiquiatria-input-bg: #2e2b29;
-      --psiquiatria-border: rgba(255,255,255,0.15);
-      --psiquiatria-card-bg: rgba(255,255,255,0.06);
-      --psiquiatria-accent-soft: rgba(139, 92, 246, 0.15);
-    }
+  .psiquiatria-container {
+    --psiquiatria-bg: var(--surface);
+    --psiquiatria-text: var(--text);
+    --psiquiatria-text-muted: var(--text-muted);
+    --psiquiatria-input-bg: var(--field-bg);
+    --psiquiatria-border: var(--border-subtle);
+    --psiquiatria-card-bg: var(--fill-subtle);
+    --psiquiatria-accent: var(--accent);
+    --psiquiatria-accent-strong: var(--accent-strong);
+    --psiquiatria-accent-soft: var(--accent-soft);
   }
 
   .psiquiatria-root {
@@ -38,6 +26,10 @@ const injectStyles = `
     .psiquiatria-root {
       grid-template-columns: 1.2fr 1fr;
       min-height: calc(100vh - 80px);
+    }
+    .psiquiatria-result-sticky {
+      position: sticky;
+      top: 48px;
     }
   }
 
@@ -61,7 +53,7 @@ const injectStyles = `
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     grid-column: 1 / -1;
-    background: rgba(120, 120, 120, 0.04);
+    background: var(--field-bg);
     padding: 14px;
     border-radius: 12px;
     border: 1px dashed var(--psiquiatria-border);
@@ -104,7 +96,7 @@ const styles = {
   container: {
     background: "var(--psiquiatria-bg)",
     color: "var(--psiquiatria-text)",
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: "var(--font-sans)",
     padding: "24px",
     borderRadius: "16px",
     width: "100%",
@@ -143,7 +135,7 @@ const styles = {
     fontWeight: 600,
     cursor: "pointer",
     width: "100%",
-    transition: "all 0.2s ease",
+    transition: "var(--transition-feedback)",
     marginTop: "12px",
   },
   markdownOutput: {
@@ -153,7 +145,7 @@ const styles = {
     padding: "16px",
     color: "var(--psiquiatria-text)",
     fontSize: "13px",
-    fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
+    fontFamily: "var(--font-mono)",
     whiteSpace: "pre-wrap" as const,
     overflowX: "auto" as const,
     marginTop: "12px",
@@ -449,7 +441,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
     border: `1px solid ${active ? "var(--psiquiatria-accent)" : "var(--psiquiatria-border)"}`,
     color: active ? "var(--psiquiatria-accent-strong)" : "var(--psiquiatria-text-muted)",
     fontWeight: active ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   })
 
   const subtypeChipStyle = (active: boolean) => ({
@@ -458,11 +450,11 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
     fontSize: "11px",
     cursor: "pointer",
     userSelect: "none" as const,
-    background: active ? "rgba(6, 182, 212, 0.12)" : "var(--psiquiatria-input-bg)",
-    border: `1px solid ${active ? "#0891b2" : "var(--psiquiatria-border)"}`,
-    color: active ? "#0e7490" : "var(--psiquiatria-text-muted)",
+    background: active ? "var(--accent-soft)" : "var(--psiquiatria-input-bg)",
+    border: `1px solid ${active ? "var(--accent)" : "var(--psiquiatria-border)"}`,
+    color: active ? "var(--accent-strong)" : "var(--psiquiatria-text-muted)",
     fontWeight: active ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   })
 
   function renderSubtypes(funcaoId: string, axis: Axis, optionId: string): React.ReactNode {
@@ -592,7 +584,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   const titulo = (data && data.titulo) || "exame do estado mental"
 
   return (
-    <div style={{ ...styles.container, ...style }}>
+    <div className="psiquiatria-container" style={{ ...styles.container, ...style }}>
       <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
       <div style={styles.title}>{titulo}</div>
@@ -608,7 +600,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
             {data.funcoes.map(funcao => renderFuncao(funcao))}
           </div>
 
-          <div style={{ position: "sticky" as const, top: "48px", minWidth: 0 }}>
+          <div className="psiquiatria-result-sticky" style={{ minWidth: 0 }}>
             <div className="psiquiatria-result-card" style={{ background: "var(--psiquiatria-card-bg)", border: "1px solid var(--psiquiatria-border)", borderRadius: "12px", padding: "20px", boxSizing: "border-box", minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px", marginBottom: "4px" }}>
                 <div style={{ display: "inline-block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", padding: "4px 10px", borderRadius: "6px", letterSpacing: "0.04em", background: "var(--psiquiatria-accent-soft)", color: "var(--psiquiatria-accent-strong)" }}>
@@ -625,7 +617,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
                     background: copiado ? "var(--psiquiatria-accent-soft)" : "var(--psiquiatria-input-bg)",
                     color: copiado ? "var(--psiquiatria-accent-strong)" : "var(--psiquiatria-text-muted)",
                     cursor: "pointer",
-                    transition: "all 0.15s ease",
+                    transition: "var(--transition-feedback)",
                     padding: "0",
                   }}
                   title={copiado ? "Copiado!" : "Copiar markdown"}
@@ -643,12 +635,12 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
                 </button>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", userSelect: "none" }} onClick={() => setConciso(!conciso)} title="Agrupa funções sem alterações em um resumo único de normalidade no início do parágrafo">
-                <div style={{ width: "28px", height: "16px", borderRadius: "8px", background: conciso ? "var(--psiquiatria-accent)" : "rgba(120,113,108,0.25)", cursor: "pointer", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
-                  <div style={{ width: "12px", height: "12px", borderRadius: "50%", background: "#fff", position: "absolute", top: "2px", left: conciso ? "14px" : "2px", transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.15)" }} />
-                </div>
+              <button type="button" aria-pressed={conciso} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", userSelect: "none", border: 0, padding: 0, background: "transparent", font: "inherit" }} onClick={() => setConciso(!conciso)} title="Agrupa funções sem alterações em um resumo único de normalidade no início do parágrafo">
+                <span aria-hidden="true" style={{ width: "28px", height: "16px", borderRadius: "8px", background: conciso ? "var(--psiquiatria-accent)" : "var(--track-fill)", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
+                  <span style={{ width: "12px", height: "12px", borderRadius: "50%", background: "var(--text-on-accent)", position: "absolute", top: "2px", left: conciso ? "14px" : "2px", transition: "left 0.2s", boxShadow: "var(--shadow-sm)" }} />
+                </span>
                 <span style={{ fontSize: "12px", fontWeight: 600, color: conciso ? "var(--psiquiatria-accent-strong)" : "var(--psiquiatria-text-muted)" }}>modo conciso</span>
-              </div>
+              </button>
 
               <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "4px", fontSize: "11px", fontWeight: 600, color: "var(--psiquiatria-text-muted)", letterSpacing: "0.02em" }}>
                 <span>{markdownOutput.length} caracteres</span>

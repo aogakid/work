@@ -1,6 +1,8 @@
 import * as React from "react"
 import supabase from "../../lib/calendar-supabase"
 import { PDFDocument, PDFHexString, PDFName } from "pdf-lib"
+import { ESCALA_NIVEL, alfa } from "../../lib/paletas"
+import { useDialogAccessibility } from "../../lib/use-dialog-accessibility"
 
 const FASTMEDIC_AGENDA_BOOKMARKLET_HREF =
     "javascript:(function(){var U='https://raw.githubusercontent.com/aogakid/work/main/public/fastmedic-agenda.js',K='fastmedic_agenda:sessao',G='FastMedicAgenda';var j=window[G];if(j&&j.rodando){if(j.executar)j.executar();return;}function r(c){var s=document.createElement('script');s.textContent=c;document.documentElement.appendChild(s);s.parentNode.removeChild(s);}function g(c){try{sessionStorage.setItem(K,JSON.stringify({url:U,codigo:c,em:Date.now()}));}catch(e){}}var v=null;try{v=JSON.parse(sessionStorage.getItem(K)||'null');}catch(e){}fetch(U+'?t='+Date.now(),{credentials:'omit'}).then(function(x){if(!x.ok)throw new Error('HTTP '+x.status);return x.text();}).then(function(t){if(!t.trim())throw new Error('o arquivo veio vazio');g(t);r(t);}).catch(function(e){if(v&&v.codigo){g(v.codigo);r(v.codigo);}else{alert('FastMedic Agenda: nao consegui carregar o script. '+e.message);}});})();"
@@ -89,14 +91,14 @@ interface CalendarScheduleDay {
 type CalendarView = "month" | "week"
 
 const PALETA_CORES = [
-    { nome: "Azul", valor: "#3b82f6" },
+    { nome: "Azul", valor: "var(--info)" },
     { nome: "Índigo", valor: "#6366f1" },
     { nome: "Violeta", valor: "#8b5cf6" },
     { nome: "Rosa", valor: "#ec4899" },
-    { nome: "Vermelho", valor: "#ef4444" },
+    { nome: "Vermelho", valor: "var(--danger)" },
     { nome: "Laranja", valor: "#f97316" },
     { nome: "Âmbar", valor: "#f59e0b" },
-    { nome: "Verde", valor: "#22c55e" },
+    { nome: "Verde", valor: "var(--ok)" },
     { nome: "Turquesa", valor: "#14b8a6" },
     { nome: "Ciano", valor: "#06b6d4" },
     { nome: "Ardósia", valor: "#64748b" },
@@ -239,6 +241,19 @@ const stringArray = (valor: unknown): string[] => Array.isArray(valor) ? valor.m
 
 const textoDoCampo = (valor: unknown): string => Array.isArray(valor) ? valor.map(item => String(item)).join(", ") : String(valor)
 
+const erroDeInvoke = async (error: unknown, fallback: string): Promise<string> => {
+    if (error && typeof error === "object") {
+        const context = (error as { context?: unknown }).context
+        if (context instanceof Response) {
+            const body = await context.clone().json().catch(() => null) as { error?: unknown } | null
+            if (body && typeof body.error === "string" && body.error) return body.error
+        }
+        const message = (error as { message?: unknown }).message
+        if (typeof message === "string" && message && message !== "Edge Function returned a non-2xx status code") return message
+    }
+    return fallback
+}
+
 const capitalizarSeTudoMaiusculo = (valor: string): string => {
     const letras = valor.match(/\p{L}/gu) || []
     if (!letras.length || valor !== valor.toLocaleUpperCase("pt-BR")) return valor
@@ -255,12 +270,22 @@ interface CorDoDia {
     badgeText: string
 }
 
+const escalaDia = (indice: number, fundo: number, borda: number): CorDoDia => {
+    const n = ESCALA_NIVEL[indice]
+    return {
+        background: alfa(n.cor, fundo),
+        border: alfa(n.cor, borda),
+        badge: n.cor,
+        badgeText: n.texto,
+    }
+}
+
 const ESCALA_DIAS: CorDoDia[] = [
-    { background: "rgba(22, 163, 74, 0.42)", border: "rgba(22, 163, 74, 0.8)", badge: "#15803d", badgeText: "#ffffff" },
-    { background: "rgba(101, 163, 13, 0.46)", border: "rgba(101, 163, 13, 0.82)", badge: "#65a30d", badgeText: "#1a1916" },
-    { background: "rgba(234, 179, 8, 0.5)", border: "rgba(234, 179, 8, 0.85)", badge: "#eab308", badgeText: "#1a1916" },
-    { background: "rgba(249, 115, 22, 0.52)", border: "rgba(249, 115, 22, 0.88)", badge: "#f97316", badgeText: "#1a1916" },
-    { background: "rgba(220, 38, 38, 0.55)", border: "rgba(220, 38, 38, 0.9)", badge: "#dc2626", badgeText: "#ffffff" },
+    escalaDia(0, 42, 80),
+    escalaDia(1, 46, 82),
+    escalaDia(2, 50, 85),
+    escalaDia(3, 52, 88),
+    escalaDia(4, 55, 90),
 ]
 
 const corDoDia = (count: number, max: number): CorDoDia => {
@@ -349,6 +374,7 @@ export default function CalendarUI() {
     const [teamInput, setTeamInput] = React.useState("")
     const [availableTeams, setAvailableTeams] = React.useState<number[]>([])
     const [teamsLoading, setTeamsLoading] = React.useState(true)
+    const [showTeamInput, setShowTeamInput] = React.useState(false)
     const [calendars, setCalendars] = React.useState<CalendarRecord[]>([])
     const [selectedCalendarId, setSelectedCalendarId] = React.useState("")
     const [selectedDate, setSelectedDate] = React.useState("2000-01-01")
@@ -359,7 +385,6 @@ export default function CalendarUI() {
     const [calendarView, setCalendarView] = React.useState<CalendarView>("month")
     const [monthViewStart, setMonthViewStart] = React.useState("")
     const [customDateSelected, setCustomDateSelected] = React.useState(false)
-    const [darkMode, setDarkMode] = React.useState(false)
     const [appointmentCounts, setAppointmentCounts] = React.useState<Record<string, number>>({})
     const [appointmentNamesByDate, setAppointmentNamesByDate] = React.useState<Record<string, string[]>>({})
     const [allTimeMaxAppointments, setAllTimeMaxAppointments] = React.useState<Record<string, number>>({})
@@ -385,7 +410,7 @@ export default function CalendarUI() {
     const [showBlockForm, setShowBlockForm] = React.useState(false)
     const [calendarName, setCalendarName] = React.useState("")
     const [calendarDescription, setCalendarDescription] = React.useState("")
-    const [calendarColor, setCalendarColor] = React.useState("#3b82f6")
+    const [calendarColor, setCalendarColor] = React.useState("var(--info)")
     const [calendarSchedule, setCalendarSchedule] = React.useState<CalendarScheduleDay[]>(horarioPadrao)
     const [defaultDuration, setDefaultDuration] = React.useState("")
     const [calendarPassword, setCalendarPassword] = React.useState("")
@@ -406,17 +431,37 @@ export default function CalendarUI() {
     const [blockStart, setBlockStart] = React.useState("")
     const [blockEnd, setBlockEnd] = React.useState("")
 
+    const staffPasswordDialogRef = useDialogAccessibility<HTMLFormElement>(showStaffPasswordDialog, () => {
+        setShowStaffPasswordDialog(false)
+        setStaffPassword("")
+    })
+    const staffManagerDialogRef = useDialogAccessibility<HTMLDivElement>(showStaffManagerDialog, () => {
+        setShowStaffManagerDialog(false)
+        setShowStaffForm(false)
+    })
+    const scheduleDialogRef = useDialogAccessibility<HTMLFormElement>(showScheduleEditModal, () => {
+        if (!saving) setShowScheduleEditModal(false)
+    })
+    const calendarFormDialogRef = useDialogAccessibility<HTMLFormElement>(showCalendarForm, () => {
+        setShowCalendarForm(false)
+    })
+
     const activeCalendar = calendars.find(calendar => calendar.id === selectedCalendarId) || null
     const sortedCalendars = [...calendars].sort((left, right) => left.name.localeCompare(right.name, "pt-BR", { sensitivity: "base" }))
-    const selectedDayHours = calendarHours.filter(hours => hours.weekday === new Date(selectedDate + "T12:00:00").getDay())
-    const scheduleConfigured = calendarHours.length > 0
+    const calendarDetailsReady = !selectedCalendarId || loadedDetailsKey === `${selectedCalendarId}:${selectedDate}`
+    const calendarMetadataReady = !selectedCalendarId || Boolean(calendarMetadataById[selectedCalendarId])
+    const scheduleHours = calendarMetadataReady ? (calendarMetadataById[selectedCalendarId]?.hours || []) : []
+    const scheduleKnown = calendarMetadataReady
+    const selectedDayHours = scheduleHours.filter(hours => hours.weekday === new Date(selectedDate + "T12:00:00").getDay())
+    const scheduleConfigured = scheduleKnown && scheduleHours.length > 0
     const selectedDayIsOpen = !scheduleConfigured || selectedDayHours.length > 0
     const selectedTimeIsAllowed = !appointmentTime || !scheduleConfigured || selectedDayHours.some(hours => appointmentTime.slice(0, 5) >= hours.starts_at.slice(0, 5) && appointmentTime.slice(0, 5) < hours.ends_at.slice(0, 5))
     const avisoForaDoHorario = scheduleConfigured && (!selectedDayIsOpen || !selectedTimeIsAllowed)
-    const bloqueioDeHorario = avisoForaDoHorario && !customDateSelected
-    const textoAvisoHorario = !avisoForaDoHorario ? "" : customDateSelected ? "Data personalizada fora dos horários configurados." : !selectedDayIsOpen ? "Este calendário não atende no dia selecionado." : "O horário escolhido fica fora do horário de atendimento."
+    const podeSubstituirHorario = customDateSelected && staffAccess
+    const bloqueioDeHorario = !scheduleKnown || (avisoForaDoHorario && !podeSubstituirHorario)
+    const textoAvisoHorario = !scheduleKnown ? "Carregando horários do calendário…" : !avisoForaDoHorario ? "" : podeSubstituirHorario ? "Fora do horário regular. A autorização da equipe permitirá este agendamento." : customDateSelected ? "Data ou horário fora do expediente. Desbloqueie a edição da equipe para continuar." : !selectedDayIsOpen ? "Este calendário não atende no dia selecionado." : "O horário escolhido fica fora do horário de atendimento."
     const periodDates = calendarView === "month" ? datasDeMesesEmSequencia(monthViewStart || selectedDate, 12) : datasVisiveis(selectedDate, calendarView)
-    const scheduleWeekdays = scheduleConfigured ? DIAS_SEMANA.filter(day => calendarHours.some(hours => hours.weekday === day.weekday)) : DIAS_SEMANA
+    const scheduleWeekdays = scheduleConfigured ? DIAS_SEMANA.filter(day => scheduleHours.some(hours => hours.weekday === day.weekday)) : DIAS_SEMANA
     const hasWeekends = scheduleWeekdays.some(day => day.weekday === 0 || day.weekday === 6)
     const weekdayOrder = hasWeekends ? scheduleWeekdays.map(day => day.weekday) : [1, 2, 3, 4, 5]
     const visibleDates = periodDates.filter(date => scheduleWeekdays.some(day => day.weekday === new Date(date + "T12:00:00").getDay()))
@@ -628,14 +673,6 @@ export default function CalendarUI() {
         })()
     }, [])
 
-    React.useEffect(() => {
-        const media = window.matchMedia("(prefers-color-scheme: dark)")
-        const updateTheme = () => setDarkMode(media.matches)
-        updateTheme()
-        media.addEventListener("change", updateTheme)
-        return () => media.removeEventListener("change", updateTheme)
-    }, [])
-
     React.useEffect(() => () => {
         if (appointmentNoticeTimer.current) clearTimeout(appointmentNoticeTimer.current)
     }, [])
@@ -693,6 +730,12 @@ export default function CalendarUI() {
         setEditingAppointmentId("")
         setCustomDateSelected(false)
         setCalendarHours([])
+        setAppointments([])
+        setBlocks([])
+        setFields([])
+        setStaff([])
+        setLoadedDetailsKey("")
+        setLoading(true)
     }, [selectedCalendarId])
 
     const selecionarEquipe = (valor: number) => {
@@ -932,10 +975,8 @@ export default function CalendarUI() {
     const saveAppointment = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (!activeCalendar || !patientName.trim()) return
-        if (bloqueioDeHorario) {
-            setError(textoAvisoHorario)
-            return
-        }
+        if (bloqueioDeHorario) return
+        const usarAutorizacaoEquipe = avisoForaDoHorario && podeSubstituirHorario
         const isNewAppointment = !editingAppointmentId
         const confirmationWindow = isNewAppointment ? window.open("about:blank", "_blank") : null
         if (confirmationWindow) {
@@ -964,10 +1005,21 @@ export default function CalendarUI() {
             if (updateError || data?.error || !existingAppointment) {
                 confirmationWindow?.close()
                 setSaving(false)
-                setError(data?.error || updateError?.message || "Não foi possível salvar o agendamento. Verifique a senha ou tente novamente.")
+                setError(await erroDeInvoke(updateError, (data as { error?: string } | null)?.error || "Não foi possível salvar o agendamento. Verifique a senha ou tente novamente."))
                 return
             }
             savedAppointment = { ...existingAppointment, ...appointment }
+        } else if (usarAutorizacaoEquipe) {
+            const { data, error: createError } = await supabase.functions.invoke("calendar-staff", {
+                body: { action: "create_appointment", calendarId: activeCalendar.id, password: staffPassword, appointment },
+            })
+            if (createError || data?.error || !data?.appointment) {
+                confirmationWindow?.close()
+                setSaving(false)
+                setError(await erroDeInvoke(createError, (data as { error?: string } | null)?.error || "Não foi possível salvar o agendamento autorizado."))
+                return
+            }
+            savedAppointment = data.appointment as AppointmentRecord
         } else {
             const { data, error: insertError } = await supabase.from("appointments")
                 .insert({ ...appointment, calendar_id: activeCalendar.id, status: "scheduled" })
@@ -1241,10 +1293,10 @@ export default function CalendarUI() {
         setCustomValues(current => ({ ...current, [key]: value }))
     }
 
-    const labelStyle: React.CSSProperties = { display: "grid", gap: 6, fontSize: 11, color: "var(--meta-text, #6b6760)", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase", fontFamily: '"Google Sans Flex", "Google Sans", sans-serif' }
-    const inputStyle: React.CSSProperties = { width: "100%", height: 42, boxSizing: "border-box", border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 10, padding: "10px 14px", color: "var(--editor-text, #1a1916)", background: "var(--calendar-input-bg, rgba(120,120,120,0.08))", font: "14px 'Google Sans Flex', 'Google Sans', sans-serif", colorScheme: "light dark" }
-    const buttonStyle: React.CSSProperties = { border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 10, minHeight: 36, padding: "7px 11px", background: "var(--calendar-input-bg, rgba(120,120,120,0.08))", color: "var(--editor-text, #1a1916)", font: "600 12px 'Google Sans Flex', 'Google Sans', sans-serif", cursor: "pointer" }
-    const primaryStyle: React.CSSProperties = { ...buttonStyle, borderColor: "#e02424", background: "#e02424", color: "#fff" }
+    const labelStyle: React.CSSProperties = { display: "grid", gap: 6, fontSize: 11, color: "var(--meta-text, #6b6760)", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase", fontFamily: 'var(--font-sans)' }
+    const inputStyle: React.CSSProperties = { width: "100%", height: 42, boxSizing: "border-box", border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 10, padding: "10px 14px", color: "var(--editor-text, #1a1916)", background: "var(--calendar-input-bg, rgba(120,120,120,0.08))", font: "14px var(--font-sans)", colorScheme: "light dark" }
+    const buttonStyle: React.CSSProperties = { border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 10, minHeight: 36, padding: "7px 11px", background: "var(--calendar-input-bg, rgba(120,120,120,0.08))", color: "var(--editor-text, #1a1916)", font: "600 12px var(--font-sans)", cursor: "pointer" }
+    const primaryStyle: React.CSSProperties = { ...buttonStyle, borderColor: "var(--accent)", background: "var(--accent)", color: "var(--text-on-accent)" }
 
     const scheduleEditor = <div style={{ display: "grid", gap: 8 }}>
         <div><div style={{ ...labelStyle, display: "block" }}>Dias e horários de atendimento</div><div className="calendar-muted" style={{ fontSize: 11, marginTop: 3 }}>Escolha os dias e ajuste manhã e segundo turno.</div></div>
@@ -1266,54 +1318,52 @@ export default function CalendarUI() {
             ? { background: "var(--editor-bg, Canvas)", border: "var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))", badge: "#57534e", badgeText: "#ffffff" }
             : corDoDia(count, maxAppointmentsInCalendar)
         const patientNames = appointmentNamesByDate[date] || []
-        return <button type="button" aria-label={`${date}${holiday ? `, feriado nacional: ${holiday}` : ""}`} title={holiday || undefined} aria-pressed={isSelected} onClick={() => selecionarDataDoCalendario(date)} style={{ position: "relative", display: "flex", width: "100%", minWidth: 0, minHeight: isMonth ? 72 : 200, boxSizing: "border-box", flexDirection: "column", alignItems: "flex-start", gap: 5, padding: "8px 7px", borderRadius: 8, border: isSelected ? "2px solid var(--editor-text, CanvasText)" : `1px solid ${isPastDate ? "var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))" : holiday ? "color-mix(in srgb, #ef4444 55%, transparent)" : countColor.border}`, background: isPastDate ? "var(--editor-bg, Canvas)" : holiday ? "color-mix(in srgb, #ef4444 14%, var(--editor-bg, Canvas))" : countColor.background, color: "var(--editor-text, CanvasText)", textAlign: "left", cursor: "pointer" }}>
+        return <button type="button" aria-label={`${date}${holiday ? `, feriado nacional: ${holiday}` : ""}`} title={holiday || undefined} aria-pressed={isSelected} onClick={() => selecionarDataDoCalendario(date)} style={{ position: "relative", display: "flex", width: "100%", minWidth: 0, minHeight: isMonth ? 72 : 200, boxSizing: "border-box", flexDirection: "column", alignItems: "flex-start", gap: 5, padding: "8px 7px", borderRadius: 8, border: isSelected ? "2px solid var(--editor-text, CanvasText)" : `1px solid ${isPastDate ? "var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))" : holiday ? "color-mix(in srgb, var(--danger) 55%, transparent)" : countColor.border}`, background: isPastDate ? "var(--editor-bg, Canvas)" : holiday ? "color-mix(in srgb, var(--danger) 14%, var(--editor-bg, Canvas))" : countColor.background, color: "var(--editor-text, CanvasText)", textAlign: "left", cursor: "pointer" }}>
             <span className="calendar-date-display" style={{ fontSize: 18, lineHeight: 1.1, fontWeight: isSelected ? 750 : 550 }}>{date.slice(8, 10)}<span style={{ fontSize: 14, fontWeight: 400, marginLeft: 2 }}>/</span><span style={{ fontSize: 14, fontWeight: 400, marginLeft: 1 }}>{date.slice(5, 7)}</span></span>
-            {holiday ? <span aria-hidden="true" style={{ position: "absolute", left: 7, bottom: 6, color: "#a16207", fontSize: 10, fontWeight: 800 }}>F</span> : null}
+            {holiday ? <span aria-hidden="true" style={{ position: "absolute", left: 7, bottom: 6, color: "var(--warn)", fontSize: 10, fontWeight: 800 }}>F</span> : null}
             {isMonth ? <span aria-label={`${count} agendamentos`} style={{ position: "absolute", right: 7, bottom: 6, display: "inline-flex", alignItems: "center", maxWidth: "100%", borderRadius: 999, padding: "3px 7px", background: countColor.badge, color: countColor.badgeText, fontSize: 10, fontWeight: 700, whiteSpace: "nowrap" }}>{count}</span> : <div style={{ display: "grid", gap: 3, width: "100%", maxHeight: 150, overflowY: "auto", fontSize: 14, lineHeight: 1.3 }}>{patientNames.map((name, index) => <span key={`${date}-${index}`} style={{ width: "100%", overflowWrap: "anywhere" }}>{name}</span>)}</div>}
         </button>
     }
 
-    const calendarDetailsReady = !selectedCalendarId || loadedDetailsKey === `${selectedCalendarId}:${selectedDate}`
-    const calendarMetadataReady = !selectedCalendarId || Boolean(calendarMetadataById[selectedCalendarId])
-
     if (!hasMounted || teamsLoading) {
-        return <main aria-busy="true" style={{ minHeight: "100vh", width: "100%", display: "grid", placeItems: "center", background: darkMode ? "#1c1917" : "#ffffff", color: darkMode ? "#78716c" : "#6b6760", fontFamily: '"Google Sans Flex", "Google Sans", sans-serif' }}>
-            <style>{"@keyframes calendar-loader-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } .calendar-loader-spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(201,106,42,.25); border-top-color: #c96a2a; animation: calendar-loader-spin .8s linear infinite; }"}</style>
+        return <main aria-busy="true" style={{ minHeight: "100vh", width: "100%", display: "grid", placeItems: "center", background: "var(--canvas)", color: "var(--text-muted)", fontFamily: 'var(--font-sans)' }}>
+            <style>{"@keyframes calendar-loader-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } .calendar-loader-spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--accent-border); border-top-color: var(--accent); animation: calendar-loader-spin .8s linear infinite; }"}</style>
             <div role="status" aria-label="Carregando agenda" className="calendar-loader-spinner" />
         </main>
     }
 
     if (teamId === null) {
-        return <main style={{ minHeight: "100vh", width: "100%", display: "grid", placeItems: "center", padding: 24, background: darkMode ? "#1c1917" : "#ffffff", color: darkMode ? "#f5f5f4" : "#1a1916", fontFamily: '"Google Sans Flex", "Google Sans", sans-serif' }}>
-            <div className="calendar-surface" style={{ width: "min(460px, 100%)", display: "grid", gap: 14, padding: 24, border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 14, background: darkMode ? "#1c1917" : "#ffffff", color: darkMode ? "#f5f5f4" : "#1a1916" }}>
+        return <main style={{ minHeight: "100vh", width: "100%", display: "grid", placeItems: "center", padding: 24, background: "var(--canvas)", color: "var(--text)", fontFamily: 'var(--font-sans)' }}>
+            <div className="calendar-surface" style={{ width: "min(460px, 100%)", display: "grid", gap: 14, padding: 24, border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 14, background: "var(--canvas)", color: "var(--text)" }}>
                 <div>
                     <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Selecionar equipe</h1>
-                    <div style={{ marginTop: 6, fontSize: 13, color: darkMode ? "#78716c" : "#6b6760" }}>Escolha a equipe para carregar os calendários.</div>
+                    <div style={{ marginTop: 6, fontSize: 13, color: "var(--text-muted)" }}>Escolha a equipe para carregar os calendários.</div>
                 </div>
-                {error ? <div role="alert" style={{ padding: 10, borderRadius: 8, color: "#ef4444", background: "rgba(239,68,68,.1)", fontSize: 13 }}>{error}</div> : null}
-                {availableTeams.length > 0 ? <div style={{ display: "grid", gap: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase", color: darkMode ? "#78716c" : "#6b6760" }}>Equipes disponíveis</div>
+                {error ? <div role="alert" style={{ padding: 10, borderRadius: 8, color: "var(--danger)", background: "rgba(239,68,68,.1)", fontSize: 13 }}>{error}</div> : null}
+                <div style={{ display: "grid", gap: 8 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--text-muted)" }}>Equipes</div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                        {availableTeams.map(team => <button key={team} type="button" onClick={() => selecionarEquipe(team)} style={{ border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 10, minHeight: 38, padding: "8px 14px", background: teamInput === String(team) ? "#e02424" : "rgba(120,120,120,0.08)", color: teamInput === String(team) ? "#fff" : "inherit", font: "600 13px \"Google Sans Flex\", \"Google Sans\", sans-serif", cursor: "pointer" }}>Equipe {team}</button>)}
+                        {availableTeams.map(team => <button key={team} type="button" onClick={() => selecionarEquipe(team)} style={{ border: "1px solid var(--editor-border, rgba(120,120,120,0.15))", borderRadius: 10, minHeight: 38, padding: "8px 14px", background: "var(--field-bg)", color: "inherit", font: "600 13px var(--font-sans)", cursor: "pointer" }}>Equipe {team}</button>)}
+                        <button type="button" aria-label="Adicionar nova equipe" aria-expanded={showTeamInput} onClick={() => { setShowTeamInput(true); setError("") }} style={{ border: `1px solid ${showTeamInput ? "var(--accent)" : "var(--editor-border, rgba(120,120,120,0.15))"}`, borderRadius: 10, minHeight: 38, minWidth: 38, padding: "8px 14px", background: showTeamInput ? "var(--accent-soft)" : "var(--field-bg)", color: showTeamInput ? "var(--accent-strong)" : "var(--text-muted)", font: "600 16px var(--font-sans)", lineHeight: 1, cursor: "pointer" }}>+</button>
                     </div>
-                </div> : null}
-                <form onSubmit={event => { event.preventDefault(); selecionarEquipe(Number(teamInput)) }} style={{ display: "grid", gap: 10 }}>
-                    <label style={{ display: "grid", gap: 6, fontSize: 11, color: darkMode ? "#78716c" : "#6b6760", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>Número da equipe
-                        <input required inputMode="numeric" pattern="[0-9]*" value={teamInput} onChange={event => { setTeamInput(event.target.value.replace(/\D/g, "")); setError("") }} style={{ width: "100%", height: 42, boxSizing: "border-box", border: "1px solid rgba(120,120,120,0.15)", borderRadius: 10, padding: "10px 14px", color: "inherit", background: "rgba(120,120,120,0.08)", font: "14px \"Google Sans Flex\", \"Google Sans\", sans-serif" }} />
+                </div>
+                {showTeamInput ? <form onSubmit={event => { event.preventDefault(); selecionarEquipe(Number(teamInput)) }} style={{ display: "grid", gap: 10 }}>
+                    <label style={{ display: "grid", gap: 6, fontSize: 11, color: "var(--text-muted)", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>Número da nova equipe
+                        <input required autoFocus inputMode="numeric" pattern="[0-9]*" value={teamInput} onChange={event => { setTeamInput(event.target.value.replace(/\D/g, "")); setError("") }} onKeyDown={event => { if (event.key === "Escape") { setShowTeamInput(false); setTeamInput(""); setError("") } }} style={{ width: "100%", height: 42, boxSizing: "border-box", border: "1px solid rgba(120,120,120,0.15)", borderRadius: 10, padding: "10px 14px", color: "inherit", background: "rgba(120,120,120,0.08)", font: "14px var(--font-sans)" }} />
                     </label>
-                    <button type="submit" style={{ border: "1px solid #e02424", borderRadius: 10, minHeight: 40, padding: "8px 14px", background: "#e02424", color: "#fff", font: "600 13px \"Google Sans Flex\", \"Google Sans\", sans-serif", cursor: "pointer" }}>Entrar</button>
-                </form>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Pressione Enter para abrir a equipe.</div>
+                </form> : null}
             </div>
         </main>
     }
 
     if (hasMounted && !loading && selectedCalendarId && !calendarMetadataReady && error) {
-        return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--meta-bg, Canvas)", color: "var(--editor-text, CanvasText)", fontFamily: '"Google Sans Flex", sans-serif' }}><div style={{ display: "grid", justifyItems: "center", gap: 12, maxWidth: 440, textAlign: "center" }}><div role="alert" style={{ fontSize: 14 }}>{error}</div><button type="button" onClick={() => void refreshCalendarDetails()} style={{ border: "1px solid var(--meta-border, var(--editor-border, #e7e5e4))", borderRadius: 8, minHeight: 36, padding: "7px 12px", background: "var(--meta-bg, rgba(120,113,108,0.1))", color: "var(--editor-text, CanvasText)", font: '600 12px "Google Sans Flex", sans-serif', cursor: "pointer" }}>Tentar novamente</button></div></main>
+        return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--meta-bg, Canvas)", color: "var(--editor-text, CanvasText)", fontFamily: 'var(--font-sans)' }}><div style={{ display: "grid", justifyItems: "center", gap: 12, maxWidth: 440, textAlign: "center" }}><div role="alert" style={{ fontSize: 14 }}>{error}</div><button type="button" onClick={() => void refreshCalendarDetails()} style={{ border: "1px solid var(--meta-border, var(--editor-border, #e7e5e4))", borderRadius: 8, minHeight: 36, padding: "7px 12px", background: "var(--meta-bg, rgba(120,113,108,0.1))", color: "var(--editor-text, CanvasText)", font: '600 12px var(--font-sans)', cursor: "pointer" }}>Tentar novamente</button></div></main>
     }
 
     if (loading && (!selectedCalendarId || !calendarMetadataReady) || selectedCalendarId && !calendarMetadataReady) {
-        return <main aria-busy="true" style={{ minHeight: "100vh", width: "100%", display: "grid", placeItems: "center", background: darkMode ? "#1c1917" : "#ffffff", color: darkMode ? "#78716c" : "#6b6760", fontFamily: '"Google Sans Flex", "Google Sans", sans-serif' }}>
-            <style>{"@keyframes calendar-loader-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } .calendar-loader-spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(201,106,42,.25); border-top-color: #c96a2a; animation: calendar-loader-spin .8s linear infinite; }"}</style>
+        return <main aria-busy="true" style={{ minHeight: "100vh", width: "100%", display: "grid", placeItems: "center", background: "var(--canvas)", color: "var(--text-muted)", fontFamily: 'var(--font-sans)' }}>
+            <style>{"@keyframes calendar-loader-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } .calendar-loader-spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--accent-border); border-top-color: var(--accent); animation: calendar-loader-spin .8s linear infinite; }"}</style>
             <div role="status" aria-label="Carregando agenda" className="calendar-loader-spinner" />
         </main>
     }
@@ -1346,8 +1396,12 @@ export default function CalendarUI() {
         document.head.appendChild(script)
     }
 
-    return <main className="calendar-root" style={{ minHeight: "100vh", width: "100%", minWidth: 0, boxSizing: "border-box", borderRadius: 16, background: darkMode ? "#1c1917" : "#ffffff", padding: 24, color: darkMode ? "#f5f5f4" : "#1a1916", fontFamily: '"Google Sans Flex", "Google Sans", sans-serif', colorScheme: darkMode ? "dark" : "light" }}>
-        <style>{".calendar-root { --editor-bg: #ffffff; --editor-text: #1a1916; --meta-text: #6b6760; --editor-border: rgba(120,120,120,0.15); --meta-border: rgba(120,120,120,0.15); --meta-bg: rgba(120,120,120,0.06); --calendar-input-bg: rgba(120,120,120,0.08); --editor-shadow: none; } @media (prefers-color-scheme: dark) { .calendar-root { --editor-bg: #1c1917; --editor-text: #f5f5f4; --meta-text: #78716c; --editor-border: rgba(255,255,255,0.15); --meta-border: rgba(255,255,255,0.15); --meta-bg: rgba(255,255,255,0.06); --calendar-input-bg: #2e2b29; } } .calendar-root h1, .calendar-root h2, .calendar-root h3, .calendar-root strong { font-family: inherit !important; } @media (max-width: 760px) { .calendar-agenda-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-content-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-page-title { font-size: 20px !important; } .calendar-date-display { font-size: 14px !important; } .calendar-date-display span { display: none !important; } } .calendar-surface { background: var(--editor-bg, #ffffff) !important; border-color: var(--editor-border, rgba(120,120,120,0.15)) !important; color: var(--editor-text, #1a1916); box-shadow: var(--editor-shadow, none); } .calendar-muted { color: var(--meta-text, #6b6760) !important; } .calendar-page-title { font-family: inherit !important; font-size: 20px !important; } .calendar-agenda-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; } .calendar-view-dates { padding: 10px; } .calendar-action { transition: transform .15s ease, opacity .15s ease; } .calendar-action:hover { transform: translateY(-1px); } .calendar-create-modal { width: min(760px, 100%) !important; } .calendar-schedule-day { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(210px, 1fr) minmax(230px, 1.1fr); align-items: center; gap: 12px; } .calendar-session-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (max-width: 720px) { .calendar-schedule-day { grid-template-columns: minmax(0, 1fr); gap: 8px; } } .calendar-atalho-btn { background: var(--calendar-input-bg, rgba(120,120,120,0.08)); border: 1.5px dashed var(--editor-border, rgba(120,120,120,0.15)); border-radius: 8px; padding: 8px 12px; cursor: grab; color: var(--meta-text, #6b6760); display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; user-select: none; white-space: nowrap; } .calendar-atalho-btn:hover { color: #2563eb; border-color: rgba(37,99,235,0.5); background: rgba(37,99,235,0.08); } .calendar-atalho-btn:active { cursor: grabbing; background: rgba(37,99,235,0.14); } @media (prefers-color-scheme: dark) { .calendar-atalho-btn:hover { color: #93c5fd; border-color: rgba(96,165,250,0.55); background: rgba(59,130,246,0.15); } }"}</style>
+    const toastMessage = error || notice || appointmentNotice
+    const toastTone = error ? "danger" : "ok"
+    const fecharToast = () => { setError(""); setNotice(""); setAppointmentNotice(""); if (appointmentNoticeTimer.current) clearTimeout(appointmentNoticeTimer.current) }
+
+    return <main className="calendar-root" style={{ minHeight: "100vh", width: "100%", minWidth: 0, boxSizing: "border-box", borderRadius: 16, background: "var(--canvas)", padding: 24, color: "var(--text)", fontFamily: 'var(--font-sans)', colorScheme: "light dark" }}>
+        <style>{".calendar-root { --editor-bg: var(--surface); --editor-text: var(--text); --meta-text: var(--text-muted); --editor-border: var(--border-subtle); --meta-border: var(--border-subtle); --meta-bg: var(--fill-subtle); --calendar-input-bg: var(--fill-subtle); --editor-shadow: none; } .calendar-root h1, .calendar-root h2, .calendar-root h3, .calendar-root strong { font-family: inherit !important; } @media (max-width: 760px) { .calendar-agenda-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-content-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-page-title { font-size: 20px !important; } .calendar-date-display { font-size: 14px !important; } .calendar-date-display span { display: none !important; } } .calendar-surface { background: var(--editor-bg) !important; border-color: var(--editor-border) !important; color: var(--editor-text); box-shadow: var(--editor-shadow); } .calendar-muted { color: var(--meta-text) !important; } .calendar-page-title { font-family: inherit !important; font-size: 20px !important; } .calendar-agenda-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; } .calendar-view-dates { padding: 10px; } .calendar-action { transition: transform .15s ease, opacity .15s ease; } .calendar-action:hover { transform: translateY(-1px); } .calendar-create-modal { width: min(760px, 100%) !important; } .calendar-schedule-day { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(210px, 1fr) minmax(230px, 1.1fr); align-items: center; gap: 12px; } .calendar-session-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (max-width: 720px) { .calendar-schedule-day { grid-template-columns: minmax(0, 1fr); gap: 8px; } } .calendar-atalho-btn { background: var(--calendar-input-bg); border: 1.5px dashed var(--editor-border); border-radius: 8px; padding: 8px 12px; cursor: grab; color: var(--meta-text); display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; user-select: none; white-space: nowrap; } .calendar-atalho-btn:hover { color: var(--accent-strong); border-color: var(--accent-border); background: var(--accent-soft); } .calendar-atalho-btn:active { cursor: grabbing; background: var(--accent-soft); } @keyframes calendarToastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } .calendar-toast { animation: calendarToastIn .2s ease; } "}</style>
         <div style={{ width: "100%", minWidth: 0, boxSizing: "border-box" }}>
             <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
                 <h1 className="calendar-page-title" style={{ margin: 0, fontSize: 20, letterSpacing: "normal", fontWeight: 700 }}>Agenda - Equipe {teamId}</h1>
@@ -1367,39 +1421,44 @@ export default function CalendarUI() {
                 </div>
             </header>
 
-            {error ? <div role="alert" style={{ padding: 12, marginBottom: 14, borderRadius: 8, color: "#ef4444", background: "rgba(239,68,68,.1)", border: "1px solid rgba(239,68,68,.22)", fontSize: 13 }}>{error}</div> : null}
-            {notice ? <div role="status" style={{ padding: 12, marginBottom: 14, borderRadius: 8, color: "#22c55e", background: "rgba(34,197,94,.1)", border: "1px solid rgba(34,197,94,.22)", fontSize: 13 }}>{notice}</div> : null}
+            {toastMessage ? <div role={toastTone === "danger" ? "alert" : "status"} aria-live="polite" style={{ position: "fixed", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 30, width: "min(560px, calc(100vw - 32px))", pointerEvents: "none" }}>
+                <div className="calendar-toast calendar-surface" style={{ pointerEvents: "auto", display: "flex", alignItems: "flex-start", gap: 10, padding: "12px 14px", borderRadius: 12, border: `1px solid ${toastTone === "danger" ? "rgba(239,68,68,.28)" : "rgba(34,197,94,.28)"}`, background: "var(--editor-bg, Canvas)", boxShadow: "0 12px 36px rgba(0,0,0,0.16)", color: toastTone === "danger" ? "var(--danger)" : "var(--ok)", fontSize: 13 }}>
+                    <span aria-hidden="true" style={{ width: 8, height: 8, marginTop: 5, borderRadius: 999, background: "currentColor", flex: "0 0 auto" }} />
+                    <div style={{ flex: 1, lineHeight: 1.45 }}>{toastMessage}</div>
+                    <button type="button" aria-label="Fechar aviso" onClick={fecharToast} style={{ ...buttonStyle, minHeight: 28, padding: "4px 8px", border: "none", background: "transparent", color: "var(--meta-text, #6b6760)", boxShadow: "none" }}>×</button>
+                </div>
+            </div> : null}
 
             {showStaffPasswordDialog ? <div role="presentation" onClick={() => { setShowStaffPasswordDialog(false); setStaffPassword("") }} style={{ position: "fixed", inset: 0, zIndex: 20, display: "grid", placeItems: "center", padding: 16, background: "rgba(0,0,0,.45)", backdropFilter: "blur(5px)" }}>
-                <form role="dialog" aria-modal="true" aria-labelledby="calendar-staff-password-title" onSubmit={verifyStaffPassword} onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(380px, 100%)", padding: 20, border: "1px solid var(--editor-border, #e2ddd6)", borderRadius: 12 }}>
-                    <div><h2 id="calendar-staff-password-title" style={{ margin: 0, fontSize: 18, fontFamily: '"Playfair Display", serif' }}>Edição da equipe</h2><div className="calendar-muted" style={{ fontSize: 12, marginTop: 4 }}>Digite a senha compartilhada deste calendário.</div></div>
-                    {error ? <div role="alert" style={{ padding: 9, borderRadius: 8, color: "#ef4444", background: "rgba(239,68,68,.1)", fontSize: 12 }}>{error}</div> : null}
+                <form ref={staffPasswordDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-staff-password-title" onSubmit={verifyStaffPassword} onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(380px, 100%)", padding: 20, border: "1px solid var(--editor-border, #e2ddd6)", borderRadius: 12 }}>
+                    <div><h2 id="calendar-staff-password-title" style={{ margin: 0, fontSize: 18, fontFamily: 'var(--font-display)' }}>Edição da equipe</h2><div className="calendar-muted" style={{ fontSize: 12, marginTop: 4 }}>Digite a senha compartilhada deste calendário.</div></div>
+                    {error ? <div role="alert" style={{ padding: 9, borderRadius: 8, color: "var(--danger)", background: "rgba(239,68,68,.1)", fontSize: 12 }}>{error}</div> : null}
                     <label style={labelStyle}>Senha<input autoFocus required type="password" autoComplete="current-password" value={staffPassword} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void unlockStaffAccess() } }} onChange={event => { setStaffPassword(event.target.value); setError("") }} style={inputStyle} /></label>
                     <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><button type="button" disabled={staffUnlocking} style={buttonStyle} onClick={() => { setShowStaffPasswordDialog(false); setStaffPassword("") }}>Cancelar</button><button type="submit" disabled={staffUnlocking || !staffPassword} style={{ ...primaryStyle, opacity: staffUnlocking ? 0.7 : 1, cursor: staffUnlocking ? "wait" : "pointer" }}>{staffUnlocking ? "Verificando…" : "Desbloquear"}</button></div>
                 </form>
             </div> : null}
 
             {showStaffManagerDialog ? <div role="presentation" onClick={() => setShowStaffManagerDialog(false)} style={{ position: "fixed", inset: 0, zIndex: 21, display: "grid", placeItems: "center", padding: 16, background: "rgba(0,0,0,.45)", backdropFilter: "blur(5px)" }}>
-                <div role="dialog" aria-modal="true" aria-labelledby="calendar-staff-manager-title" onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(440px, 100%)", maxHeight: "min(80vh, 620px)", overflowY: "auto", padding: 20, border: "1px solid var(--editor-border, #e2ddd6)", borderRadius: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><div><h2 id="calendar-staff-manager-title" style={{ margin: 0, fontSize: 18, fontFamily: '"Playfair Display", serif' }}>Profissionais</h2><div className="calendar-muted" style={{ fontSize: 12, marginTop: 4 }}>Gerencie quem pode ser selecionado nos agendamentos.</div></div><button type="button" aria-label="Fechar profissionais" style={buttonStyle} onClick={() => { setShowStaffManagerDialog(false); setShowStaffForm(false) }}>×</button></div>
-                    {staff.filter(person => person.is_active).length ? <div style={{ display: "grid", gap: 7 }}>{staff.filter(person => person.is_active).map(person => <div key={person.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 10px", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))", borderRadius: 8 }}><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: "50%", background: person.color }} />{person.name}</span><button type="button" disabled={Boolean(removingStaffId)} style={{ ...buttonStyle, minHeight: 30, color: "#ef4444" }} onClick={() => void removeStaff(person)}>{removingStaffId === person.id ? "Removendo…" : "Remover"}</button></div>)}</div> : <div className="calendar-muted" style={{ padding: 12, textAlign: "center", fontSize: 13 }}>Nenhum profissional ativo.</div>}
+                <div ref={staffManagerDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-staff-manager-title" onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(440px, 100%)", maxHeight: "min(80vh, 620px)", overflowY: "auto", padding: 20, border: "1px solid var(--editor-border, #e2ddd6)", borderRadius: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><div><h2 id="calendar-staff-manager-title" style={{ margin: 0, fontSize: 18, fontFamily: 'var(--font-display)' }}>Profissionais</h2><div className="calendar-muted" style={{ fontSize: 12, marginTop: 4 }}>Gerencie quem pode ser selecionado nos agendamentos.</div></div><button type="button" aria-label="Fechar profissionais" style={buttonStyle} onClick={() => { setShowStaffManagerDialog(false); setShowStaffForm(false) }}>×</button></div>
+                    {staff.filter(person => person.is_active).length ? <div style={{ display: "grid", gap: 7 }}>{staff.filter(person => person.is_active).map(person => <div key={person.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 10px", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))", borderRadius: 8 }}><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: "50%", background: person.color }} />{person.name}</span><button type="button" disabled={Boolean(removingStaffId)} style={{ ...buttonStyle, minHeight: 30, color: "var(--danger)" }} onClick={() => void removeStaff(person)}>{removingStaffId === person.id ? "Removendo…" : "Remover"}</button></div>)}</div> : <div className="calendar-muted" style={{ padding: 12, textAlign: "center", fontSize: 13 }}>Nenhum profissional ativo.</div>}
                     {showStaffForm ? <form onSubmit={saveStaff} style={{ display: "grid", gap: 10, padding: 12, border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))", borderRadius: 8 }}><h3 style={{ margin: 0, fontSize: 14 }}>Adicionar profissional</h3><label style={labelStyle}>Nome<input required value={staffName} onChange={event => setStaffName(event.target.value)} style={inputStyle} /></label><div style={labelStyle}><span>Cor do profissional</span><div role="group" aria-label="Paleta de cores" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{PALETA_CORES.map(color => <button key={color.valor} type="button" aria-label={color.nome} aria-pressed={staffColor === color.valor} title={color.nome} onClick={() => setStaffColor(color.valor)} style={{ width: 26, height: 26, padding: 0, borderRadius: "50%", border: staffColor === color.valor ? "3px solid var(--editor-text, CanvasText)" : "2px solid transparent", outline: staffColor === color.valor ? "2px solid " + color.valor : "none", background: color.valor, cursor: "pointer" }} />)}</div></div><button disabled={saving} type="submit" style={primaryStyle}>{saving ? "Adicionando…" : "Adicionar"}</button></form> : <button type="button" style={{ ...buttonStyle, justifySelf: "start" }} onClick={() => setShowStaffForm(true)}>+ Adicionar profissional</button>}
                 </div>
             </div> : null}
 
             {showScheduleEditModal ? <div role="presentation" onClick={() => { if (!saving) setShowScheduleEditModal(false) }} style={{ position: "fixed", inset: 0, zIndex: 22, display: "grid", placeItems: "center", padding: 16, background: "rgba(0,0,0,.45)", backdropFilter: "blur(5px)" }}>
-                <form role="dialog" aria-modal="true" aria-labelledby="calendar-hours-edit-title" onSubmit={saveCalendarHours} onClick={event => event.stopPropagation()} className="calendar-surface calendar-create-modal" style={{ display: "grid", gap: 12, width: "min(760px, 100%)", maxHeight: "min(88vh, 760px)", overflowY: "auto", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 20%, Canvas))", borderRadius: 12, padding: 20 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><h2 id="calendar-hours-edit-title" style={{ margin: 0, fontSize: 19, fontFamily: '"Playfair Display", serif' }}>Editar horários</h2><button type="button" disabled={saving} aria-label="Fechar edição de horários" style={buttonStyle} onClick={() => setShowScheduleEditModal(false)}>×</button></div>
-                    {error ? <div role="alert" style={{ padding: 9, borderRadius: 8, color: "#ef4444", background: "rgba(239,68,68,.1)", fontSize: 12 }}>{error}</div> : null}
+                <form ref={scheduleDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-hours-edit-title" onSubmit={saveCalendarHours} onClick={event => event.stopPropagation()} className="calendar-surface calendar-create-modal" style={{ display: "grid", gap: 12, width: "min(760px, 100%)", maxHeight: "min(88vh, 760px)", overflowY: "auto", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 20%, Canvas))", borderRadius: 12, padding: 20 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><h2 id="calendar-hours-edit-title" style={{ margin: 0, fontSize: 19, fontFamily: 'var(--font-display)' }}>Editar horários</h2><button type="button" disabled={saving} aria-label="Fechar edição de horários" style={buttonStyle} onClick={() => setShowScheduleEditModal(false)}>×</button></div>
+                    {error ? <div role="alert" style={{ padding: 9, borderRadius: 8, color: "var(--danger)", background: "rgba(239,68,68,.1)", fontSize: 12 }}>{error}</div> : null}
                     {scheduleEditor}
                     <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}><button type="button" disabled={saving} style={buttonStyle} onClick={() => setShowScheduleEditModal(false)}>Cancelar</button><button disabled={saving} type="submit" style={{ ...primaryStyle, opacity: saving ? 0.65 : 1, cursor: saving ? "wait" : "pointer" }}>{saving ? "Salvando…" : "Salvar horários"}</button></div>
                 </form>
             </div> : null}
 
             {showCalendarForm ? <div role="presentation" onClick={() => setShowCalendarForm(false)} style={{ position: "fixed", inset: 0, zIndex: 22, display: "grid", placeItems: "center", padding: 16, background: "rgba(0,0,0,.45)", backdropFilter: "blur(5px)" }}>
-                <form role="dialog" aria-modal="true" aria-labelledby="calendar-create-title" onSubmit={saveCalendar} onClick={event => event.stopPropagation()} className="calendar-surface calendar-create-modal" style={{ display: "grid", gap: 12, width: "min(760px, 100%)", maxHeight: "min(88vh, 760px)", overflowY: "auto", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 20%, Canvas))", borderRadius: 12, padding: 20 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><h2 id="calendar-create-title" style={{ margin: 0, fontSize: 19, fontFamily: '"Playfair Display", serif' }}>Novo calendário</h2><button type="button" aria-label="Fechar criação de calendário" style={buttonStyle} onClick={() => setShowCalendarForm(false)}>×</button></div>
-                    {error ? <div role="alert" style={{ padding: 9, borderRadius: 8, color: "#ef4444", background: "rgba(239,68,68,.1)", fontSize: 12 }}>{error}</div> : null}
+                <form ref={calendarFormDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-create-title" onSubmit={saveCalendar} onClick={event => event.stopPropagation()} className="calendar-surface calendar-create-modal" style={{ display: "grid", gap: 12, width: "min(760px, 100%)", maxHeight: "min(88vh, 760px)", overflowY: "auto", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 20%, Canvas))", borderRadius: 12, padding: 20 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><h2 id="calendar-create-title" style={{ margin: 0, fontSize: 19, fontFamily: 'var(--font-display)' }}>Novo calendário</h2><button type="button" aria-label="Fechar criação de calendário" style={buttonStyle} onClick={() => setShowCalendarForm(false)}>×</button></div>
+                    {error ? <div role="alert" style={{ padding: 9, borderRadius: 8, color: "var(--danger)", background: "rgba(239,68,68,.1)", fontSize: 12 }}>{error}</div> : null}
                     <label style={labelStyle}>Nome do calendário<input required maxLength={80} value={calendarName} onChange={event => { setCalendarName(event.target.value); setError("") }} style={inputStyle} /></label>
                     <label style={labelStyle}>Descrição<input value={calendarDescription} onChange={event => setCalendarDescription(event.target.value)} style={inputStyle} /></label>
                     <div style={labelStyle}><span>Cor do calendário</span><div role="group" aria-label="Paleta de cores" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{PALETA_CORES.map(color => <button key={color.valor} type="button" aria-label={color.nome} aria-pressed={calendarColor === color.valor} title={color.nome} onClick={() => setCalendarColor(color.valor)} style={{ width: 28, height: 28, padding: 0, borderRadius: "50%", border: calendarColor === color.valor ? "3px solid var(--editor-text, CanvasText)" : "2px solid transparent", outline: calendarColor === color.valor ? "2px solid " + color.valor : "none", background: color.valor, cursor: "pointer" }} />)}</div></div>
@@ -1410,10 +1469,10 @@ export default function CalendarUI() {
                 </form>
             </div> : null}
 
-            <nav aria-label="Calendários" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-                {sortedCalendars.map(calendar => <button key={calendar.id} type="button" onClick={() => setSelectedCalendarId(calendar.id)} style={{ ...buttonStyle, borderColor: calendar.id === selectedCalendarId ? calendar.color : "#d1dcda", boxShadow: calendar.id === selectedCalendarId ? "inset 0 -3px 0 " + calendar.color : "none" }}>{calendar.name}</button>)}
-                <button type="button" className="calendar-action" aria-label="Criar calendário" title="Criar calendário" style={{ ...buttonStyle, width: 38, minWidth: 38, padding: 0, fontSize: 20, lineHeight: 1, color: "#e02424", borderColor: "rgba(224,36,36,.35)" }} onClick={() => { setError(""); setNotice(""); setShowCalendarForm(!showCalendarForm) }}>+</button>
-                {!loading && calendars.length === 0 ? <span style={{ color: "#63716e", fontSize: 14 }}>Crie o primeiro calendário para começar.</span> : null}
+            <nav aria-label="Calendários" className="ui-tabs" style={{ marginBottom: 16 }}>
+                {sortedCalendars.map(calendar => <button key={calendar.id} type="button" className="ui-tab" aria-pressed={calendar.id === selectedCalendarId} onClick={() => setSelectedCalendarId(calendar.id)} style={calendar.id === selectedCalendarId ? { borderColor: calendar.color, background: `color-mix(in srgb, ${calendar.color} 14%, transparent)`, color: calendar.color } : undefined}>{calendar.name}</button>)}
+                <button type="button" className="ui-tab calendar-action" aria-label="Criar calendário" title="Criar calendário" aria-pressed={showCalendarForm} onClick={() => { setError(""); setNotice(""); setShowCalendarForm(!showCalendarForm) }} style={{ minWidth: 38, padding: "6px 12px", fontSize: 18, lineHeight: 1, ...(showCalendarForm ? undefined : { color: "var(--accent)" }) }}>+</button>
+                {!loading && calendars.length === 0 ? <span style={{ color: "var(--text-muted)", fontSize: 14, alignSelf: "center" }}>Crie o primeiro calendário para começar.</span> : null}
             </nav>
 
             {activeCalendar ? <>
@@ -1426,7 +1485,7 @@ export default function CalendarUI() {
                     </div>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", flexWrap: "wrap", gap: 6 }}>
                         <button type="button" aria-label="Período anterior" style={buttonStyle} onClick={() => navigatePeriod(-1)}>‹</button>
-                        <strong style={{ minWidth: 150, textAlign: "center", textTransform: "capitalize", fontFamily: '"Playfair Display", serif', fontSize: 16 }}>{calendarView === "month" ? rotuloMes(selectedDate) : new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(new Date(periodDates[0] + "T12:00:00")) + " – " + new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(periodDates[6] + "T12:00:00"))}</strong>
+                        <strong style={{ minWidth: 150, textAlign: "center", textTransform: "capitalize", fontFamily: 'var(--font-display)', fontSize: 16 }}>{calendarView === "month" ? rotuloMes(selectedDate) : new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(new Date(periodDates[0] + "T12:00:00")) + " – " + new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(periodDates[6] + "T12:00:00"))}</strong>
                         <button type="button" aria-label="Próximo período" style={buttonStyle} onClick={() => navigatePeriod(1)}>›</button>
                         <button type="button" style={buttonStyle} onClick={irParaHoje}>Hoje</button>
                         <div role="group" aria-label="Visualização do calendário" style={{ display: "flex", marginLeft: "auto", padding: 3, borderRadius: 8, border: "1px solid var(--meta-border, var(--editor-border, #e7e5e4))", background: "var(--meta-bg, rgba(120,113,108,0.1))" }}>
@@ -1437,7 +1496,7 @@ export default function CalendarUI() {
                     </div>
 
                 <div className="calendar-view-dates" aria-label={calendarView === "month" ? "Calendário mensal" : "Calendário semanal"} style={calendarView === "month" ? { maxHeight: "70vh", overflowY: "auto" } : undefined}>
-                    {calendarView === "month" ? <div className="calendar-muted" style={{ marginBottom: 8, fontSize: 11 }}><span aria-hidden="true" style={{ color: "#a16207", fontWeight: 800 }}>F</span> Feriado nacional</div> : null}
+                    {calendarView === "month" ? <div className="calendar-muted" style={{ marginBottom: 8, fontSize: 11 }}><span aria-hidden="true" style={{ color: "var(--warn)", fontWeight: 800 }}>F</span> Feriado nacional</div> : null}
                     {calendarView === "month" ? monthViewSections.map(section => <section key={section.key} style={{ marginBottom: 18 }}>
                         <h3 className="calendar-muted" style={{ position: "sticky", top: 0, zIndex: 1, margin: "8px 0", padding: "8px 6px", background: "var(--editor-bg, Canvas)", fontSize: 15, fontWeight: 700, textTransform: "capitalize" }}>{section.label}</h3>
                         <div style={{ display: "grid", gridTemplateColumns: `repeat(${weekdayOrder.length}, minmax(0, 1fr))`, gap: 5, marginBottom: 5 }}>
@@ -1467,15 +1526,15 @@ export default function CalendarUI() {
                         </div>
 
                         {!calendarDetailsReady ? <p role="status" style={{ color: "var(--meta-text, GrayText)" }}>Carregando consultas e avisos…</p> : <>
-                        {feriadoNacional(selectedDate) ? <div role="note" style={{ padding: "10px 12px", marginBottom: 9, borderRadius: 9, borderLeft: "4px solid #d97706", background: "rgba(245,158,11,.12)", color: "var(--editor-text, CanvasText)", fontSize: 13 }}><strong>Feriado nacional:</strong> {feriadoNacional(selectedDate)}. Aviso visual; agendamentos continuam disponíveis.</div> : null}
-                        {blocks.map(block => <div key={block.id} style={{ padding: "10px 12px", marginBottom: 9, borderRadius: 9, borderLeft: "4px solid #c99839", background: "#fff7e8", color: "#6c4d14", fontSize: 13 }}><strong>{block.label}</strong><span> · {new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(block.starts_at))}–{new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(block.ends_at))}</span></div>)}
+                        {feriadoNacional(selectedDate) ? <div role="note" style={{ padding: "10px 12px", marginBottom: 9, borderRadius: 9, borderLeft: "4px solid var(--warn)", background: "var(--warn-soft)", color: "var(--editor-text, CanvasText)", fontSize: 13 }}><strong>Feriado nacional:</strong> {feriadoNacional(selectedDate)}. Aviso visual; agendamentos continuam disponíveis.</div> : null}
+                        {blocks.map(block => <div key={block.id} style={{ padding: "10px 12px", marginBottom: 9, borderRadius: 9, borderLeft: "4px solid var(--warn)", background: "var(--warn-soft)", color: "var(--warn)", fontSize: 13 }}><strong>{block.label}</strong><span> · {new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(block.starts_at))}–{new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(block.ends_at))}</span></div>)}
                         {appointments.length ? appointments.map(appointment => {
                             const assigned = staff.find(person => person.id === appointment.staff_id)
                             return <article key={appointment.id} style={{ display: "grid", gap: 7, padding: 12, marginBottom: 9, border: `1px solid color-mix(in srgb, ${activeCalendar.color} 38%, var(--editor-border, #d6d3d1))`, borderLeft: `4px solid ${activeCalendar.color}`, borderRadius: 10, background: `color-mix(in srgb, ${activeCalendar.color} 10%, var(--editor-bg, #ffffff))`, color: "var(--editor-text, CanvasText)" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><strong>{appointment.patient_name}</strong><span style={{ flex: "0 0 auto", fontVariantNumeric: "tabular-nums", color: "var(--meta-text, GrayText)", fontSize: 12, fontWeight: 700 }}>{appointment.start_time ? rotuloHora(appointment.start_time) : ""}</span></div>
                                 <div>{assigned ? <div style={{ marginBottom: 4, color: assigned.color, fontSize: 12, fontWeight: 650 }}>{assigned.name}</div> : null}
                                     {fields.filter(field => appointment.custom_values[field.field_key] !== undefined && appointment.custom_values[field.field_key] !== "").map(field => <div key={field.id} style={{ marginTop: 5, padding: "6px 8px", borderRadius: 6, background: "var(--calendar-input-bg, rgba(120,120,120,0.08))", color: "var(--editor-text, CanvasText)", fontSize: 13 }}><strong style={{ color: "var(--meta-text, GrayText)" }}>{field.label}:</strong> {textoDoCampo(appointment.custom_values[field.field_key])}</div>)}
-                                    {staffAccess ? <div style={{ display: "flex", gap: 7, marginTop: 9 }}><button type="button" style={buttonStyle} onClick={() => startEditingAppointment(appointment)}>Editar</button><button type="button" style={{ ...buttonStyle, color: "#a33a30" }} onClick={() => void deleteAppointment(appointment.id)}>Excluir</button></div> : null}
+                                    {staffAccess ? <div style={{ display: "flex", gap: 7, marginTop: 9 }}><button type="button" style={buttonStyle} onClick={() => startEditingAppointment(appointment)}>Editar</button><button type="button" style={{ ...buttonStyle, color: "var(--danger)" }} onClick={() => void deleteAppointment(appointment.id)}>Excluir</button></div> : null}
                                 </div>
                             </article>
                         }) : <div style={{ padding: "24px 4px", color: "var(--meta-text, GrayText)", textAlign: "center" }}>Nenhum agendamento para esta data.</div>}
@@ -1484,15 +1543,14 @@ export default function CalendarUI() {
 
                     <section style={{ display: "grid", gap: 14 }}>
                         <form onSubmit={saveAppointment} className="calendar-surface" style={{ display: "grid", gap: 12, background: "var(--editor-bg, Canvas)", border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 20%, Canvas))", borderRadius: 12, padding: 18 }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}><div><h2 style={{ margin: 0, fontSize: 19 }}>{editingAppointmentId ? "Editar agendamento" : "Novo agendamento"}</h2></div><div style={{ display: "flex", alignItems: "center", gap: 6 }}><button type="button" aria-label={staffAccess ? "Bloquear edição da equipe" : "Desbloquear edição da equipe"} title={staffAccess ? "Edição da equipe ativa" : "Desbloquear edição da equipe"} onClick={toggleStaffAccess} style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0, color: staffAccess ? "#3b82f6" : "var(--meta-text, GrayText)" }}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5 4 4M4 20l4-.8L19 8.2a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z" /></svg></button>{editingAppointmentId ? <button type="button" style={buttonStyle} onClick={cancelEditingAppointment}>Cancelar</button> : null}</div></div>
-                            <label style={labelStyle}>Data (personalizada)<input required type="date" value={selectedDate} onChange={aoAlterarDataPersonalizada} style={inputStyle} /></label>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}><div><h2 style={{ margin: 0, fontSize: 19 }}>{editingAppointmentId ? "Editar agendamento" : "Novo agendamento"}</h2></div><div style={{ display: "flex", alignItems: "center", gap: 6 }}><button type="button" aria-label={staffAccess ? "Bloquear edição da equipe" : "Desbloquear edição da equipe"} title={staffAccess ? "Edição da equipe ativa" : "Desbloquear edição da equipe"} onClick={toggleStaffAccess} style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0, color: staffAccess ? "var(--info)" : "var(--meta-text, GrayText)" }}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5 4 4M4 20l4-.8L19 8.2a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z" /></svg></button>{editingAppointmentId ? <button type="button" style={buttonStyle} onClick={cancelEditingAppointment}>Cancelar</button> : null}</div></div>
+                            <label style={labelStyle}>Data<input required type="date" value={selectedDate} onChange={aoAlterarDataPersonalizada} style={inputStyle} /></label>
                             <label style={labelStyle}>Horário (opcional)<input type="time" value={appointmentTime} onChange={event => setAppointmentTime(event.target.value)} style={inputStyle} /></label>
                             <label style={labelStyle}>Nome do paciente<input required maxLength={160} value={patientName} onChange={event => setPatientName(event.target.value)} onBlur={() => setPatientName(current => capitalizarSeTudoMaiusculo(current))} style={inputStyle} /></label>
-                            {avisoForaDoHorario ? <div role="status" style={{ padding: 9, borderRadius: 8, color: "#b45309", background: "rgba(245,158,11,.12)", fontSize: 12 }}>{textoAvisoHorario}</div> : null}
+                            {!scheduleKnown || avisoForaDoHorario ? <div role="status" style={{ padding: 9, borderRadius: 8, color: !scheduleKnown || podeSubstituirHorario ? "var(--info)" : "var(--warn)", background: !scheduleKnown || podeSubstituirHorario ? "var(--info-soft)" : "var(--warn-soft)", fontSize: 12 }}>{textoAvisoHorario}</div> : null}
                             {staff.some(person => person.is_active) ? <div style={{ display: "flex", alignItems: "end", gap: 7 }}><label style={{ ...labelStyle, flex: 1 }}>Profissional<select value={appointmentStaff} onChange={event => setAppointmentStaff(event.target.value)} style={inputStyle}><option value="">Equipe</option>{staff.filter(person => person.is_active).map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>{staffAccess ? <button type="button" aria-label="Gerenciar profissionais" title="Adicionar ou remover profissionais" onClick={openStaffManager} style={{ ...buttonStyle, width: 32, minWidth: 32, height: 32, padding: 0, color: "var(--meta-text, GrayText)" }}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5 4 4M4 20l4-.8L19 8.2a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z" /></svg></button> : null}</div> : staffAccess ? <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 7 }}><span style={{ ...labelStyle, display: "block" }}>Profissional</span><button type="button" aria-label="Gerenciar profissionais" title="Adicionar profissionais" onClick={openStaffManager} style={{ ...buttonStyle, width: 32, minWidth: 32, height: 32, padding: 0, color: "var(--meta-text, GrayText)" }}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5 4 4M4 20l4-.8L19 8.2a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z" /></svg></button></div> : null}
                             {fields.filter(field => field.is_active !== false).map(field => <label key={field.id} style={labelStyle}>{field.label}{field.field_type === "dropdown" ? <select required={field.is_required} value={String(customValues[field.field_key] || "")} onChange={event => setCustomValue(field.field_key, event.target.value)} style={inputStyle}><option value="">Selecione…</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}</select> : field.field_type === "multi_select" ? <select multiple value={stringArray(customValues[field.field_key])} onChange={event => setCustomValue(field.field_key, Array.from(event.target.selectedOptions).map(option => option.value))} style={{ ...inputStyle, minHeight: 76 }}>{field.options.map(option => <option key={option} value={option}>{option}</option>)}</select> : field.field_type === "boolean" ? <select required={field.is_required} value={String(customValues[field.field_key] ?? "")} onChange={event => setCustomValue(field.field_key, event.target.value === "true" ? true : event.target.value === "false" ? false : "")} style={inputStyle}><option value="">Selecione…</option><option value="true">Sim</option><option value="false">Não</option></select> : <input required={field.is_required} type={field.field_type === "number" || field.field_type === "date" ? field.field_type : "text"} value={String(customValues[field.field_key] || "")} onChange={event => setCustomValue(field.field_key, field.field_type === "number" ? (event.target.value === "" ? "" : Number(event.target.value)) : event.target.value)} onBlur={field.field_type === "text" ? () => setCustomValue(field.field_key, capitalizarSeTudoMaiusculo(String(customValues[field.field_key] || ""))) : undefined} style={inputStyle} />}</label>)}
                             <button disabled={loading || saving || (Boolean(editingAppointmentId) && !staffAccess) || bloqueioDeHorario} type="submit" style={primaryStyle}>{saving ? "Salvando…" : editingAppointmentId ? "Salvar alterações" : "Agendar"}</button>
-                            {appointmentNotice ? <div role="status" style={{ padding: 10, borderRadius: 8, color: "#22c55e", background: "rgba(34,197,94,.1)", border: "1px solid rgba(34,197,94,.22)", fontSize: 13 }}>{appointmentNotice}</div> : null}
                         </form>
                         {staffAccess ? <button type="button" style={{ ...buttonStyle, justifySelf: "start" }} onClick={() => setShowFieldForm(!showFieldForm)}>+ Adicionar campo</button> : null}
                         {staffAccess && fields.length ? <section aria-label="Gerenciar campos" style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 18%, Canvas))", borderRadius: 10 }}><h3 style={{ margin: 0, fontSize: 14 }}>Campos do calendário</h3>{fields.map(field => <div key={field.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "8px 0", borderTop: "1px solid var(--editor-border, color-mix(in srgb, CanvasText 12%, Canvas))" }}><label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}><input type="checkbox" checked={field.is_active !== false} disabled={saving} onChange={event => void updateCalendarField(field, { is_active: event.target.checked })} /><span>{field.label}{field.is_active === false ? <span className="calendar-muted"> · Inativo</span> : null}</span></label><label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer" }}><input type="checkbox" checked={field.is_required} disabled={saving} onChange={event => void updateCalendarField(field, { is_required: event.target.checked })} />Obrigatório</label></div>)}</section> : null}

@@ -123,36 +123,19 @@ function criarCamposIniciais(): CamposImplanon {
 }
 
 const injectStyles = `
-  :root {
-    --implanon-bg: #ffffff;
-    --implanon-text: #1a1916;
-    --implanon-text-muted: #6b6760;
-    --implanon-input-bg: rgba(120,120,120,0.08);
-    --implanon-border: rgba(120,120,120,0.15);
-    --implanon-card-bg: rgba(120,120,120,0.06);
-    --implanon-accent: #0284c7;
-    --implanon-accent-bg: rgba(2,132,199,0.08);
-    --implanon-accent-border: rgba(2,132,199,0.35);
-    --implanon-alert-bg: #fef2f2;
-    --implanon-alert-border: #fca5a5;
-    --implanon-alert-text: #991b1b;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --implanon-bg: #1c1917;
-      --implanon-text: #f5f5f4;
-      --implanon-text-muted: #78716c;
-      --implanon-input-bg: rgba(255,255,255,0.08);
-      --implanon-border: rgba(255,255,255,0.15);
-      --implanon-card-bg: rgba(255,255,255,0.06);
-      --implanon-accent: #38bdf8;
-      --implanon-accent-bg: rgba(56,189,248,0.14);
-      --implanon-accent-border: rgba(56,189,248,0.35);
-      --implanon-alert-bg: rgba(127, 29, 29, 0.28);
-      --implanon-alert-border: rgba(248, 113, 113, 0.55);
-      --implanon-alert-text: #fecaca;
-    }
+  .implanon-container {
+    --implanon-bg: var(--surface);
+    --implanon-text: var(--text);
+    --implanon-text-muted: var(--text-muted);
+    --implanon-input-bg: var(--field-bg);
+    --implanon-border: var(--border-subtle);
+    --implanon-card-bg: var(--fill-subtle);
+    --implanon-accent: var(--accent);
+    --implanon-accent-bg: var(--accent-soft);
+    --implanon-accent-border: var(--accent-border);
+    --implanon-alert-bg: var(--danger-tint);
+    --implanon-alert-border: var(--danger);
+    --implanon-alert-text: var(--danger);
   }
 
   .implanon-root input[type="date"] {
@@ -210,8 +193,13 @@ const injectStyles = `
     box-sizing: border-box;
     background: var(--implanon-card-bg);
     border: 1px solid var(--implanon-border);
-    position: sticky;
-    top: 24px;
+  }
+
+  @media (min-width: 900px) {
+    .implanon-result {
+      position: sticky;
+      top: 24px;
+    }
   }
 
   .implanon-check-grid {
@@ -238,7 +226,7 @@ const estilos = {
     container: {
         background: "var(--implanon-bg)",
         color: "var(--implanon-text)",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        fontFamily: "var(--font-sans)",
         padding: "24px",
         borderRadius: "16px",
         width: "100%",
@@ -329,7 +317,7 @@ const estilos = {
     },
     btn: {
         background: "var(--implanon-accent)",
-        color: "#fff",
+        color: "var(--text-on-accent)",
         border: "1px solid var(--implanon-accent)",
         borderRadius: "10px",
         padding: "10px 14px",
@@ -369,7 +357,7 @@ const estilos = {
         color: "var(--implanon-text)",
         fontSize: "12.5px",
         lineHeight: "1.55",
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+        fontFamily: "var(--font-mono)",
         resize: "none" as const,
         overflow: "hidden" as const,
         boxSizing: "border-box" as const,
@@ -837,15 +825,19 @@ export default function ImplanonUI() {
     function chipStyle(active: boolean): React.CSSProperties {
         return {
             padding: "8px 14px",
+            minHeight: "40px",
             borderRadius: "20px",
             fontSize: "13px",
+            fontFamily: "inherit",
+            textAlign: "center",
+            appearance: "none",
             cursor: "pointer",
             userSelect: "none" as const,
             background: active ? "var(--implanon-accent-bg)" : "var(--implanon-input-bg)",
             border: active ? "1px solid var(--implanon-accent-border)" : "1px solid var(--implanon-border)",
             color: active ? "var(--implanon-accent)" : "var(--implanon-text-muted)",
             fontWeight: active ? 600 : 400,
-            transition: "all 0.15s ease",
+            transition: "var(--transition-feedback)",
         }
     }
 
@@ -936,7 +928,7 @@ export default function ImplanonUI() {
     }
 
     return (
-        <div style={estilos.container}>
+        <div className="implanon-container" style={estilos.container}>
             <h2 style={estilos.title}>Inserção de implante subdérmico liberador de etonogestrel</h2>
 
             <div className="implanon-root">
@@ -1083,13 +1075,15 @@ export default function ImplanonUI() {
                         <div className="implanon-chips">
                             {OPCOES_INDICACAO_SUBJETIVO.map(function (op) {
                                 return (
-                                    <div
+                                    <button
+                                        type="button"
                                         key={op.valor}
+                                        aria-pressed={campos.indicacaoSubjetivo === op.valor}
                                         style={chipStyle(campos.indicacaoSubjetivo === op.valor)}
                                         onClick={function () { selecionarChip("indicacaoSubjetivo", op.valor) }}
                                     >
                                         {op.rotulo}
-                                    </div>
+                                    </button>
                                 )
                             })}
                         </div>
@@ -1097,11 +1091,11 @@ export default function ImplanonUI() {
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
                         <label style={estilos.label}>Contraindicações</label>
                         <div className="implanon-chips">
-                            <div style={chipStyle(campos.ciSangramento)} onClick={function () { toggleBoolChip("ciSangramento") }}>Sangramento vaginal inexplicado</div>
-                            <div style={chipStyle(campos.ciTrombo)} onClick={function () { toggleBoolChip("ciTrombo") }}>TVP/TEP</div>
-                            <div style={chipStyle(campos.ciLupus)} onClick={function () { toggleBoolChip("ciLupus") }}>Lúpus com antifosfolípideo</div>
-                            <div style={chipStyle(campos.ciCancer)} onClick={function () { toggleBoolChip("ciCancer") }}>Câncer sensível a esteroide sexual</div>
-                            <div style={chipStyle(campos.ciCirrose)} onClick={function () { toggleBoolChip("ciCirrose") }}>Cirrose severa/tumor de fígado</div>
+                            <button type="button" aria-pressed={campos.ciSangramento} style={chipStyle(campos.ciSangramento)} onClick={function () { toggleBoolChip("ciSangramento") }}>Sangramento vaginal inexplicado</button>
+                            <button type="button" aria-pressed={campos.ciTrombo} style={chipStyle(campos.ciTrombo)} onClick={function () { toggleBoolChip("ciTrombo") }}>TVP/TEP</button>
+                            <button type="button" aria-pressed={campos.ciLupus} style={chipStyle(campos.ciLupus)} onClick={function () { toggleBoolChip("ciLupus") }}>Lúpus com antifosfolípideo</button>
+                            <button type="button" aria-pressed={campos.ciCancer} style={chipStyle(campos.ciCancer)} onClick={function () { toggleBoolChip("ciCancer") }}>Câncer sensível a esteroide sexual</button>
+                            <button type="button" aria-pressed={campos.ciCirrose} style={chipStyle(campos.ciCirrose)} onClick={function () { toggleBoolChip("ciCirrose") }}>Cirrose severa/tumor de fígado</button>
                         </div>
                     </div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
@@ -1120,7 +1114,6 @@ export default function ImplanonUI() {
                             })}
                         </div>
                     </div>
-
 
                     <div style={estilos.sectionLabel}>Procedimento</div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>

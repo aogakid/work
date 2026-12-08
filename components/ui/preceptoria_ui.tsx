@@ -1,5 +1,6 @@
 import * as React from "react"
 import { forwardRef, useImperativeHandle } from "react"
+import { PRECEPTORIA, corPreceptoria } from "../../lib/paletas"
 
 export interface PreceptoriaActions {
     cronometro(): void
@@ -21,15 +22,15 @@ const CLOCK_PASSO_GRAUS = 18
 const CLOCK_MIN_FATIA = CLOCK_PASSO_GRAUS
 
 const SECTION_META: SecaoMeta[] = [
-    { id: "subjetivo", title: "Subjetivo", letter: "S", color: "#3b82f6", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.35)" },
-    { id: "objetivo", title: "Objetivo", letter: "O", color: "#22c55e", bg: "rgba(34,197,94,0.12)", border: "rgba(34,197,94,0.35)" },
-    { id: "avaliacao", title: "Avaliação", letter: "A", color: "#d9a707", bg: "rgba(234,179,8,0.12)", border: "rgba(234,197,94,0.35)" },
-    { id: "plano", title: "Plano", letter: "P", color: "#f97316", bg: "rgba(249,115,22,0.12)", border: "rgba(249,115,22,0.35)" },
+    { id: "subjetivo", title: "Subjetivo", letter: "S", color: PRECEPTORIA.subjetivo.cor, bg: PRECEPTORIA.subjetivo.suave, border: PRECEPTORIA.subjetivo.linha },
+    { id: "objetivo", title: "Objetivo", letter: "O", color: PRECEPTORIA.objetivo.cor, bg: PRECEPTORIA.objetivo.suave, border: PRECEPTORIA.objetivo.linha },
+    { id: "avaliacao", title: "Avaliação", letter: "A", color: PRECEPTORIA.avaliacao.cor, bg: PRECEPTORIA.avaliacao.suave, border: PRECEPTORIA.avaliacao.linha },
+    { id: "plano", title: "Plano", letter: "P", color: PRECEPTORIA.plano.cor, bg: PRECEPTORIA.plano.suave, border: PRECEPTORIA.plano.linha },
 ]
 
-const BUROCRACIA_META: SecaoMeta = { id: "burocracia", title: "Burocracia", letter: "B", color: "#8b5cf6", bg: "rgba(139,92,246,0.12)", border: "rgba(139,92,246,0.35)" }
+const BUROCRACIA_META: SecaoMeta = { id: "burocracia", title: "Burocracia", letter: "B", color: PRECEPTORIA.burocracia.cor, bg: PRECEPTORIA.burocracia.suave, border: PRECEPTORIA.burocracia.linha }
 
-const corSecao = (secao: string) => secao === "S" ? "#3b82f6" : secao === "O" ? "#22c55e" : secao === "A" ? "#d9a707" : secao === "P" ? "#f97316" : secao === "B" ? "#8b5cf6" : "#ef4444"
+const corSecao = (secao: string) => corPreceptoria(secao)
 
 type Graus = Record<string, number>;
 const GRAUS_DEFAULT: Graus = { S: 180, O: 216, A: 252, P: 360 }
@@ -202,14 +203,14 @@ const CronometroDashboard = (props: CronometroDashboardProps) => {
     }, [segundosDecorridos, totalSegundosLimite, arquivadoManualmente])
 
     /* Timer colors */
-    let chipTextColor = "#3b82f6"
+    let chipTextColor: string = PRECEPTORIA.subjetivo.cor
     if (arquivadoManualmente) { chipTextColor = "var(--meta-text)" }
-    else if (secaoExtrapolada) { chipTextColor = "#ffffff" }
-    else if (secaoAtual === "S") { chipTextColor = "#3b82f6" }
-    else if (secaoAtual === "O") { chipTextColor = "#22c55e" }
-    else if (secaoAtual === "A") { chipTextColor = "#d9a707" }
-    else if (secaoAtual === "P") { chipTextColor = "#f97316" }
-    else if (secaoAtual === "B") { chipTextColor = "#8b5cf6" }
+    else if (secaoExtrapolada) { chipTextColor = PRECEPTORIA.texto }
+    else if (secaoAtual === "S") { chipTextColor = PRECEPTORIA.subjetivo.cor }
+    else if (secaoAtual === "O") { chipTextColor = PRECEPTORIA.objetivo.cor }
+    else if (secaoAtual === "A") { chipTextColor = PRECEPTORIA.avaliacao.cor }
+    else if (secaoAtual === "P") { chipTextColor = PRECEPTORIA.plano.cor }
+    else if (secaoAtual === "B") { chipTextColor = PRECEPTORIA.burocracia.cor }
 
     /* ── Actions ── */
     const pularSecao = () => {
@@ -317,7 +318,7 @@ const CronometroDashboard = (props: CronometroDashboardProps) => {
         }
     })
 
-    const corUsado = (usado: number, alocado: number) => usado < alocado ? "#22c55e" : (usado > alocado ? "#ef4444" : "#f5f5f4")
+    const corUsado = (usado: number, alocado: number) => usado < alocado ? PRECEPTORIA.objetivo.cor : (usado > alocado ? PRECEPTORIA.alerta.cor : PRECEPTORIA.textoForte)
 
     /* ── Render ── */
     return (
@@ -335,18 +336,18 @@ const CronometroDashboard = (props: CronometroDashboardProps) => {
                                 )
                             })}
                             <circle cx="64" cy="64" r={RAIO_PROGRESSO} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="4" transform="rotate(-90 64 64)" />
-                            <circle cx="64" cy="64" r={RAIO_PROGRESSO} fill="none" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(segundosDecorridos / totalWheel) * CIRC_PROGRESSO} ${CIRC_PROGRESSO}`} transform="rotate(-90 64 64)" style={{ opacity: 0.9, transition: "stroke-dasharray 0.3s ease, stroke 0.3s ease", pointerEvents: "none" }} />
+                            <circle cx="64" cy="64" r={RAIO_PROGRESSO} fill="none" stroke={PRECEPTORIA.texto} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(segundosDecorridos / totalWheel) * CIRC_PROGRESSO} ${CIRC_PROGRESSO}`} transform="rotate(-90 64 64)" style={{ opacity: 0.9, transition: "stroke-dasharray 0.3s ease, stroke 0.3s ease", pointerEvents: "none" }} />
                         </svg>
                     <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "2px", pointerEvents: "none" }}>
-                        <span style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "clamp(24px, 7vw, 34px)", fontWeight: 800, lineHeight: 1, color: secaoExtrapolada ? "rgba(255,255,255,0.85)" : (metaAtual?.color || "#f5f5f4") }}>{secaoExtrapolada ? "!" : (metaAtual ? metaAtual.letter : "•")}</span>
-                        <span style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "10px", fontWeight: 600, color: secaoExtrapolada ? "rgba(255,255,255,0.65)" : "var(--meta-text)", textAlign: "center", maxWidth: "88%", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>{displayTitle}</span>
+                        <span style={{ fontFamily: 'var(--font-sans)', fontSize: "clamp(24px, 7vw, 34px)", fontWeight: 800, lineHeight: 1, color: secaoExtrapolada ? "rgba(255,255,255,0.85)" : (metaAtual?.color || PRECEPTORIA.textoForte) }}>{secaoExtrapolada ? "!" : (metaAtual ? metaAtual.letter : "•")}</span>
+                        <span style={{ fontFamily: 'var(--font-sans)', fontSize: "10px", fontWeight: 600, color: secaoExtrapolada ? "rgba(255,255,255,0.65)" : "var(--meta-text)", textAlign: "center", maxWidth: "88%", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>{displayTitle}</span>
                     </div>
                 </div>
             )}
             {!arquivadoManualmente && (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
                     {ordemSecoes.map(letter => (
-                        <span key={letter} style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", fontWeight: 700, fontFamily: '"Google Sans Flex", sans-serif', color: secaoAtual === letter ? secaoMetaDe(letter).color : "var(--meta-text)" }}>
+                        <span key={letter} style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", fontWeight: 700, fontFamily: 'var(--font-sans)', color: secaoAtual === letter ? secaoMetaDe(letter).color : "var(--meta-text)" }}>
                             <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: secaoMetaDe(letter).color, boxShadow: secaoAtual === letter ? `0 0 6px ${secaoMetaDe(letter).color}` : undefined }} />
                             {secaoMetaDe(letter).letter}
                         </span>
@@ -357,13 +358,13 @@ const CronometroDashboard = (props: CronometroDashboardProps) => {
             {/* Elapsed time */}
             {!arquivadoManualmente && (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
-                    <div key={`time-shake-${shakeTimeCount}`} className={`${shakeTimeCount > 0 ? "gas-soap-heavy-trigger" : ""}`} style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "clamp(36px, 11vw, 72px)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1, color: chipTextColor, transformOrigin: "center center" }}>
+                    <div key={`time-shake-${shakeTimeCount}`} className={`${shakeTimeCount > 0 ? "gas-soap-heavy-trigger" : ""}`} style={{ fontFamily: 'var(--font-sans)', fontSize: "clamp(36px, 11vw, 72px)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1, color: chipTextColor, transformOrigin: "center center" }}>
                         {textoCronometro}
                     </div>
                     {isPaused && (
-                        <div className="gas-ui-blockout" style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "11px", fontWeight: 700, color: "var(--meta-text)", letterSpacing: "0.5px", background: "rgba(255,255,255,0.06)", padding: "4px 10px", borderRadius: "6px", border: "1px solid rgba(255,255,255,0.12)" }}>PAUSADO</div>
+                        <div className="gas-ui-blockout" style={{ fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 700, color: "var(--meta-text)", letterSpacing: "0.5px", background: "rgba(255,255,255,0.06)", padding: "4px 10px", borderRadius: "6px", border: "1px solid rgba(255,255,255,0.12)" }}>PAUSADO</div>
                     )}
-                    <div style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "11px", color: "var(--meta-text)" }}>
+                    <div style={{ fontFamily: 'var(--font-sans)', fontSize: "11px", color: "var(--meta-text)" }}>
                         meta: {metaTotal} min{mostrarBurocracia ? " com burocracia" : ""}
                     </div>
                 </div>
@@ -373,46 +374,46 @@ const CronometroDashboard = (props: CronometroDashboardProps) => {
             {!arquivadoManualmente && (
                 <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", justifyContent: "center" }}>
                     {secaoAtual !== "FIM" && (
-                        <button className="gas-scale-hover" onClick={pularSecao} title="pular seção (tempo restante vai para a próxima)" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: "#f5f5f4", fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: '"Google Sans Flex", sans-serif' }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>próxima</button>
+                        <button className="gas-scale-hover" onClick={pularSecao} title="pular seção (tempo restante vai para a próxima)" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: PRECEPTORIA.textoForte, fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: 'var(--font-sans)' }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>próxima</button>
                     )}
                     {secaoAtual !== "FIM" && (
-                        <button className="gas-scale-hover" onClick={adicionarBonus} title="adicionar 10% do tempo à seção atual" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: "#f5f5f4", fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: '"Google Sans Flex", sans-serif' }}>+10% mais tempo</button>
+                        <button className="gas-scale-hover" onClick={adicionarBonus} title="adicionar 10% do tempo à seção atual" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: PRECEPTORIA.textoForte, fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: 'var(--font-sans)' }}>+10% mais tempo</button>
                     )}
-                    <button className="gas-scale-hover" onClick={() => { if (window.confirm("finalizar este atendimento?")) { alarmeTocouRef.current = false; setArquivadoManualmente(true); onExtrapolacaoChange?.(false) } }} title="concluir atendimento" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: "#ffffff", fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: '"Google Sans Flex", sans-serif' }}>✓ finalizar</button>
-                    <button className={`gas-scale-hover ${isPaused ? "gas-play-pulse-btn" : ""}`} onClick={() => setIsPaused(!isPaused)} title={isPaused ? "retomar" : "pausar"} style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: chipTextColor, fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: '"Google Sans Flex", sans-serif' }}>
+                    <button className="gas-scale-hover" onClick={() => { if (window.confirm("finalizar este atendimento?")) { alarmeTocouRef.current = false; setArquivadoManualmente(true); onExtrapolacaoChange?.(false) } }} title="concluir atendimento" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: PRECEPTORIA.texto, fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: 'var(--font-sans)' }}>✓ finalizar</button>
+                    <button className={`gas-scale-hover ${isPaused ? "gas-play-pulse-btn" : ""}`} onClick={() => setIsPaused(!isPaused)} title={isPaused ? "retomar" : "pausar"} style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: "rgba(255,255,255,0.1)", color: chipTextColor, fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: 'var(--font-sans)' }}>
                         {isPaused ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>retomar</> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>pausar</>}
                     </button>
-                    <button className="gas-scale-hover" onClick={() => { if (window.confirm("reiniciar cronômetro? todo o progresso será perdido")) { alarmeTocouRef.current = false; onReiniciar() } }} title="encerrar" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: secaoExtrapolada ? "rgba(255,255,255,0.2)" : "rgba(239,68,68,0.14)", color: secaoExtrapolada ? "#ffffff" : "#ef4444", fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: '"Google Sans Flex", sans-serif' }}>✕ reiniciar</button>
+                    <button className="gas-scale-hover" onClick={() => { if (window.confirm("reiniciar cronômetro? todo o progresso será perdido")) { alarmeTocouRef.current = false; onReiniciar() } }} title="encerrar" style={{ display: "flex", alignItems: "center", gap: "5px", borderRadius: "10px", border: "none", background: secaoExtrapolada ? "rgba(255,255,255,0.2)" : PRECEPTORIA.alerta.suave, color: secaoExtrapolada ? PRECEPTORIA.texto : PRECEPTORIA.alerta.cor, fontSize: "13px", fontWeight: 700, cursor: "pointer", padding: "8px 14px", fontFamily: 'var(--font-sans)' }}>✕ reiniciar</button>
                 </div>
             )}
 
             {arquivadoManualmente && (
-                <div className="framer-timer-entrance gas-ui-blockout" style={{ width: "100%", maxWidth: "420px", background: "#0d0d0d", border: "1px solid #262626", borderRadius: "14px", overflow: "hidden", boxSizing: "border-box" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px 16px", borderBottom: "1px solid #1f1f1f", background: "rgba(255,255,255,0.02)" }}>
-                        <span style={{ width: "32px", height: "32px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(34,197,94,0.14)", color: "#22c55e", fontSize: "15px", fontWeight: 800, fontFamily: '"Google Sans Flex", sans-serif', flexShrink: 0 }}>✓</span>
+                <div className="framer-timer-entrance gas-ui-blockout" style={{ width: "100%", maxWidth: "420px", background: PRECEPTORIA.painel, border: `1px solid ${PRECEPTORIA.painelBorda}`, borderRadius: "14px", overflow: "hidden", boxSizing: "border-box" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px 16px", borderBottom: `1px solid ${PRECEPTORIA.divisoria}`, background: "rgba(255,255,255,0.02)" }}>
+                        <span style={{ width: "32px", height: "32px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: PRECEPTORIA.objetivo.suave, color: PRECEPTORIA.objetivo.cor, fontSize: "15px", fontWeight: 800, fontFamily: 'var(--font-sans)', flexShrink: 0 }}>✓</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "13px", fontWeight: 600, color: "#f5f5f4" }}>resumo do atendimento</div>
+                            <div style={{ fontFamily: 'var(--font-sans)', fontSize: "13px", fontWeight: 600, color: PRECEPTORIA.textoForte }}>resumo do atendimento</div>
                         </div>
                     </div>
                     <div style={{ padding: "6px 0" }}>
                         {resumoLinhas.map(s => (
                             <div key={s.letter} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 16px" }}>
-                                <span style={{ width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: s.bg, border: `1px solid ${s.border}`, color: s.color, fontSize: "11px", fontWeight: 800, fontFamily: '"Google Sans Flex", sans-serif', flexShrink: 0 }}>{s.letter}</span>
+                                <span style={{ width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: s.bg, border: `1px solid ${s.border}`, color: s.color, fontSize: "11px", fontWeight: 800, fontFamily: 'var(--font-sans)', flexShrink: 0 }}>{s.letter}</span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "12px", fontWeight: 600, color: "#f5f5f4" }}>{s.title}</div>
-                                    <div style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "10px", color: "var(--meta-text)" }}>usou <b style={{ color: corUsado(s.usado, s.alocado), fontWeight: 700 }}>{formatarTempo(s.usado)}</b> / {formatarTempo(s.alocado)}</div>
+                                    <div style={{ fontFamily: 'var(--font-sans)', fontSize: "12px", fontWeight: 600, color: PRECEPTORIA.textoForte }}>{s.title}</div>
+                                    <div style={{ fontFamily: 'var(--font-sans)', fontSize: "10px", color: "var(--meta-text)" }}>usou <b style={{ color: corUsado(s.usado, s.alocado), fontWeight: 700 }}>{formatarTempo(s.usado)}</b> / {formatarTempo(s.alocado)}</div>
                                 </div>
-                                <span style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "10px", fontWeight: 700, color: s.done ? "#22c55e" : "var(--meta-text)", flexShrink: 0 }}>{s.done ? "✓ concluída" : (s.ativo ? "em curso" : "—")}</span>
+                                <span style={{ fontFamily: 'var(--font-sans)', fontSize: "10px", fontWeight: 700, color: s.done ? PRECEPTORIA.objetivo.cor : "var(--meta-text)", flexShrink: 0 }}>{s.done ? "✓ concluída" : (s.ativo ? "em curso" : "—")}</span>
                             </div>
                         ))}
                     </div>
-                    <div style={{ padding: "10px 16px", borderTop: "1px solid #1f1f1f", background: "rgba(255,255,255,0.02)" }}>
-                    <div style={{ fontFamily: '"Google Sans Flex", sans-serif', fontSize: "11px", color: secaoExtrapolada ? "rgba(255,255,255,0.7)" : "var(--meta-text)" }}>
+                    <div style={{ padding: "10px 16px", borderTop: `1px solid ${PRECEPTORIA.divisoria}`, background: "rgba(255,255,255,0.02)" }}>
+                    <div style={{ fontFamily: 'var(--font-sans)', fontSize: "11px", color: secaoExtrapolada ? "rgba(255,255,255,0.7)" : "var(--meta-text)" }}>
                             usou <b style={{ color: corUsado(segundosDecorridos, totalSegundosLimite), fontWeight: 700 }}>{formatarTempo(segundosDecorridos)}</b> / {formatarTempo(totalSegundosLimite)}
                         </div>
                     </div>
                     <div style={{ padding: "0 16px 14px 16px" }}>
-                        <button className="gas-scale-hover" onClick={onReiniciar} style={{ width: "100%", background: "rgba(120,113,108,0.1)", color: "var(--meta-text)", border: "1px solid rgba(120,113,108,0.2)", borderRadius: "8px", padding: "8px 18px", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: '"Google Sans Flex", sans-serif' }}>reiniciar cronômetro</button>
+                        <button className="gas-scale-hover" onClick={onReiniciar} style={{ width: "100%", background: "rgba(120,113,108,0.1)", color: "var(--meta-text)", border: "1px solid rgba(120,113,108,0.2)", borderRadius: "8px", padding: "8px 18px", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>reiniciar cronômetro</button>
                     </div>
                 </div>
             )}
@@ -561,10 +562,10 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
     }
 
     /* Timer colors */
-    let corDinamicaPopup = "#3b82f6"
-    if (tempoLimite > 15 && tempoLimite <= 30) { corDinamicaPopup = "#22c55e" }
-    else if (tempoLimite > 30 && tempoLimite <= 45) { corDinamicaPopup = "#eab308" }
-    else if (tempoLimite > 45) { corDinamicaPopup = "#ef4444" }
+    let corDinamicaPopup: string = PRECEPTORIA.subjetivo.cor
+    if (tempoLimite > 15 && tempoLimite <= 30) { corDinamicaPopup = PRECEPTORIA.objetivo.cor }
+    else if (tempoLimite > 30 && tempoLimite <= 45) { corDinamicaPopup = PRECEPTORIA.avaliacao.cor }
+    else if (tempoLimite > 45) { corDinamicaPopup = PRECEPTORIA.alerta.cor }
 
     const fatiasAvancado = [
         { key: "S", meta: SECTION_META[0], inicio: 0, fim: graus.S },
@@ -642,6 +643,18 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
         setRenomeandoId(null)
     }
 
+    const ativarSessao = (id: number) => {
+        setSessaoAtivaId(id)
+        setMostrarSetupRelogio(false)
+        setRelogioExiting(false)
+        setRenomeandoId(null)
+    }
+
+    const iniciarRenomeacao = (id: number, nome: string) => {
+        setRenomeandoId(id)
+        setRenomeandoTexto(nome)
+    }
+
     const atualizarSecaoSessao = (id: number, secao: string) => {
         setSessoes(prev => prev.map(s => s.id === id ? { ...s, secao } : s))
     }
@@ -659,17 +672,20 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
     })) // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
-        <div className="preceptoria-root framer-editor-container" style={{ width: "100%", height: "100%", borderRadius: "10px", boxSizing: "border-box", overflow: "hidden", position: "relative", overflowX: "hidden", background: sessaoExtrapolada ? "#dc2626" : undefined, transition: "background 0.4s" }}>
+        <div className="preceptoria-root" style={{ width: "100%", height: "100%", borderRadius: "10px", boxSizing: "border-box", overflow: "hidden", position: "relative", overflowX: "hidden", background: sessaoExtrapolada ? PRECEPTORIA.alerta.cor : undefined, transition: "background 0.4s" }}>
             <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
+                /* Always-on display: este painel é preto nos dois temas de propósito.
+                   As variáveis abaixo vivem em .preceptoria-root e não vazam para
+                   o resto do editor (o antigo .framer-editor-container global
+                   pintava o bloco de notas de preto no modo claro). */
                 .preceptoria-root {
-                    --editor-bg: #000000; --editor-border: #1f1f1f;
-                    --editor-text: #f5f5f4; --editor-placeholder: #57534e;
-                    --meta-bg: rgba(255,255,255,0.06); --meta-border: rgba(255,255,255,0.12); --meta-text: #a3a3a3;
-                    --limite-bg: rgba(69,10,10,0.9); --limite-border: #7f1d1d; --limite-text: #fca5a5;
-                    background: #000000; color: var(--editor-text);
+                    --editor-bg: ${PRECEPTORIA.fundo}; --editor-border: ${PRECEPTORIA.divisoria};
+                    --editor-text: ${PRECEPTORIA.textoForte}; --editor-placeholder: ${PRECEPTORIA.textoApagado};
+                    --meta-bg: rgba(255,255,255,0.06); --meta-border: rgba(255,255,255,0.12); --meta-text: ${PRECEPTORIA.textoMedio};
+                    --limite-bg: ${PRECEPTORIA.limiteFundo}; --limite-border: ${PRECEPTORIA.limiteBorda}; --limite-text: ${PRECEPTORIA.limiteTexto};
+                    background: ${PRECEPTORIA.fundo}; color: var(--editor-text);
+                    border: 1px solid var(--editor-border);
                 }
-                .framer-editor-container { background: #000000; border: 1px solid var(--editor-border); }
 
                 .gas-ui-blockout { user-select: none !important; -webkit-user-select: none !important; pointer-events: auto; }
                 @keyframes gasPopIn { 0% { transform: scale(0.7) translateY(8px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
@@ -704,21 +720,22 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
                             const editando = renomeandoId === s.id
                             const corTab = corSecao(s.secao || "S")
                             return (
-                                <div key={s.id} className={s.secao === "FIM" ? "gas-tab-blink" : undefined} onClick={() => { setSessaoAtivaId(s.id); setMostrarSetupRelogio(false); setRelogioExiting(false); setRenomeandoId(null) }} style={{ display: "flex", alignItems: "center", gap: "5px", padding: "5px 8px 5px 10px", borderRadius: "8px", cursor: "pointer", background: ativa ? `${corTab}26` : "rgba(255,255,255,0.05)", border: ativa ? `1px solid ${corTab}` : `1px solid ${corTab}59`, fontFamily: '"Google Sans Flex", sans-serif', transition: "background 0.2s, border 0.2s" }}>
+                                <div key={s.id} role="group" className={s.secao === "FIM" ? "gas-tab-blink" : undefined} style={{ display: "flex", alignItems: "center", gap: "5px", padding: "4px 6px", borderRadius: "8px", background: ativa ? `${corTab}26` : "rgba(255,255,255,0.05)", border: ativa ? `1px solid ${corTab}` : `1px solid ${corTab}59`, fontFamily: 'var(--font-sans)', transition: "background 0.2s, border 0.2s" }}>
                                     {editando ? (
-                                        <input autoFocus value={renomeandoTexto} onChange={e => setRenomeandoTexto(e.target.value)} onBlur={confirmarRenomear} onKeyDown={e => { if (e.key === "Enter") confirmarRenomear(); else if (e.key === "Escape") setRenomeandoId(null) }} onClick={e => e.stopPropagation()} style={{ width: "80px", background: "#0a0a0a", border: "1px solid rgba(59,130,246,0.5)", color: "#f5f5f4", borderRadius: "5px", padding: "3px 6px", fontSize: "11px", fontFamily: '"Google Sans Flex", sans-serif', outline: "none" }} />
+                                        <input autoFocus value={renomeandoTexto} onChange={e => setRenomeandoTexto(e.target.value)} onBlur={confirmarRenomear} onKeyDown={e => { if (e.key === "Enter") confirmarRenomear(); else if (e.key === "Escape") setRenomeandoId(null) }} aria-label={`Renomear ${s.nome}`} style={{ width: "100px", background: PRECEPTORIA.painelFundo, border: "1px solid var(--text-strong)", color: PRECEPTORIA.textoForte, borderRadius: "5px", padding: "5px 6px", fontSize: "12px", fontFamily: 'var(--font-sans)' }} />
                                     ) : (
-                                        <span onClick={e => { if (ativa) { e.stopPropagation(); setRenomeandoId(s.id); setRenomeandoTexto(s.nome) } }} title={ativa ? "clique para renomear" : undefined} style={{ fontSize: "12px", fontWeight: 600, color: ativa ? "#f5f5f4" : "var(--meta-text)", maxWidth: "140px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "5px" }}>
+                                        <button type="button" aria-pressed={ativa} onClick={() => ativarSessao(s.id)} style={{ display: "flex", alignItems: "center", gap: "5px", minHeight: "32px", border: 0, padding: "0 3px", background: "transparent", color: ativa ? PRECEPTORIA.textoForte : "var(--meta-text)", font: "inherit", cursor: "pointer" }}>
                                             <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: corTab, flexShrink: 0 }} />
-                                            {s.nome}
-                                        </span>
+                                            <span style={{ fontSize: "12px", fontWeight: 600, maxWidth: "140px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.nome}</span>
+                                            <span style={{ fontSize: "11px", color: corTab, fontWeight: 700 }}>{s.tempoLimite}m</span>
+                                        </button>
                                     )}
-                                    <span style={{ fontSize: "9px", color: corTab, fontFamily: '"Google Sans Flex", sans-serif', fontWeight: 700 }}>{s.tempoLimite}m</span>
-                                    <button onClick={e => { e.stopPropagation(); encerrarSessao(s.id) }} title="encerrar" style={{ background: "transparent", border: "none", color: "var(--meta-text)", cursor: "pointer", fontSize: "10px", padding: "0", lineHeight: 1, fontFamily: '"Google Sans Flex", sans-serif' }}>✕</button>
+                                    {!editando && ativa && <button type="button" onClick={() => iniciarRenomeacao(s.id, s.nome)} aria-label={`Renomear ${s.nome}`} title="Renomear sessão" style={{ background: "transparent", border: "none", color: "var(--meta-text)", cursor: "pointer", fontSize: "15px", padding: "0 4px", lineHeight: 1, fontFamily: 'var(--font-sans)' }}>✎</button>}
+                                    <button type="button" onClick={() => encerrarSessao(s.id)} aria-label={`Encerrar ${s.nome}`} title="Encerrar sessão" style={{ background: "transparent", border: "none", color: "var(--meta-text)", cursor: "pointer", fontSize: "14px", padding: "0 4px", lineHeight: 1, fontFamily: 'var(--font-sans)' }}>✕</button>
                                 </div>
                             )
                         })}
-                        <button className="gas-scale-hover" onClick={abrirSetup} title="novo cronômetro" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "28px", height: "28px", borderRadius: "8px", background: "rgba(255,255,255,0.06)", border: "1px dashed rgba(255,255,255,0.25)", color: "#f5f5f4", cursor: "pointer", fontSize: "14px", fontFamily: '"Google Sans Flex", sans-serif' }}>+</button>
+                        <button className="gas-scale-hover" onClick={abrirSetup} title="novo cronômetro" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "28px", height: "28px", borderRadius: "8px", background: "rgba(255,255,255,0.06)", border: "1px dashed rgba(255,255,255,0.25)", color: PRECEPTORIA.textoForte, cursor: "pointer", fontSize: "14px", fontFamily: 'var(--font-sans)' }}>+</button>
                     </div>
                 )}
 
@@ -732,7 +749,7 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
                                 const m = isMobile
                                 const clockPx = m ? Math.min(Math.round(window.innerWidth * 0.52), 140) : 84
                                 return (
-                                    <div className={`framer-timer-entrance gas-ui-blockout ${relogioExiting ? "framer-timer-exit" : ""}`} onAnimationEnd={() => { if (relogioExiting) { setMostrarSetupRelogio(false); setRelogioExiting(false) } }} style={{ position: "relative", backdropFilter: "blur(12px)", borderRadius: "12px", padding: m ? "22px 20px" : "14px", zIndex: 20, fontFamily: '"Google Sans Flex", sans-serif', display: "flex", flexDirection: "column", alignItems: "center", gap: m ? "14px" : "6px", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", width: "fit-content", maxWidth: m ? "min(280px, calc(100vw - 32px))" : (mostrarAvancado ? 210 : 160), minWidth: m ? "min(280px, calc(100vw - 32px))" : undefined, margin: "0 auto" }}>
+                                    <div className={`framer-timer-entrance gas-ui-blockout ${relogioExiting ? "framer-timer-exit" : ""}`} onAnimationEnd={() => { if (relogioExiting) { setMostrarSetupRelogio(false); setRelogioExiting(false) } }} style={{ position: "relative", backdropFilter: "blur(12px)", borderRadius: "12px", padding: m ? "22px 20px" : "14px", zIndex: 20, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", alignItems: "center", gap: m ? "14px" : "6px", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", width: "fit-content", maxWidth: m ? "min(280px, calc(100vw - 32px))" : (mostrarAvancado ? 210 : 160), minWidth: m ? "min(280px, calc(100vw - 32px))" : undefined, margin: "0 auto" }}>
                                         <div style={{ display: "flex", width: "100%", justifyContent: "center", alignItems: "center" }}>
                                             <span style={{ fontSize: m ? "13px" : "9px", fontWeight: 700, color: corDinamicaPopup, letterSpacing: m ? "1.2px" : "0.8px" }}>TEMPO</span>
                                         </div>
@@ -761,12 +778,12 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
                                         <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                                             <span style={{ fontSize: m ? "13px" : "9px", fontWeight: 600, color: "var(--meta-text)", letterSpacing: "0.5px" }}>burocracia</span>
                                             <button className="gas-scale-hover" onClick={() => setMostrarBurocracia(!mostrarBurocracia)} style={{ width: m ? "48px" : "36px", height: m ? "28px" : "20px", borderRadius: "10px", background: mostrarBurocracia ? corDinamicaPopup : "rgba(120,113,108,0.2)", border: "none", cursor: "pointer", position: "relative", transition: "background 0.2s, transform 0.2s ease-in-out" }}>
-                                                <div style={{ width: m ? "24px" : "16px", height: m ? "24px" : "16px", borderRadius: "50%", background: "#ffffff", position: "absolute", top: "2px", left: mostrarBurocracia ? (m ? "22px" : "18px") : "2px", transition: "left 0.2s" }} />
+                                                <div style={{ width: m ? "24px" : "16px", height: m ? "24px" : "16px", borderRadius: "50%", background: PRECEPTORIA.texto, position: "absolute", top: "2px", left: mostrarBurocracia ? (m ? "22px" : "18px") : "2px", transition: "left 0.2s" }} />
                                             </button>
                                         </div>
                                         {mostrarBurocracia && (
                                             <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "4px" }}>
-                                                <input type="number" value={tempoBurocracia} onChange={e => setTempoBurocracia(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} onWheel={e => e.currentTarget.blur()} style={{ width: m ? "64px" : "50px", padding: m ? "10px" : "6px 8px", borderRadius: "5px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: m ? "15px" : "11px", fontFamily: '"Google Sans Flex", sans-serif', outline: "none", textAlign: "center" }} />
+                                                <input type="number" value={tempoBurocracia} onChange={e => setTempoBurocracia(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} onWheel={e => e.currentTarget.blur()} style={{ width: m ? "64px" : "50px", padding: m ? "10px" : "6px 8px", borderRadius: "5px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: m ? "15px" : "11px", fontFamily: 'var(--font-sans)', outline: "none", textAlign: "center" }} />
                                                 <span style={{ fontSize: m ? "15px" : "11px", fontWeight: 500, color: "var(--meta-text)" }}>min</span>
                                                 <div style={{ fontSize: m ? "13px" : "9px", fontWeight: 600, color: corDinamicaPopup, marginLeft: "auto" }}>total: {tempoLimite + tempoBurocracia} min</div>
                                             </div>
@@ -774,7 +791,7 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
                                         <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                                             <span style={{ fontSize: m ? "13px" : "9px", fontWeight: 600, color: "var(--meta-text)", letterSpacing: "0.5px" }}>avançado</span>
                                             <button className="gas-scale-hover" onClick={() => setMostrarAvancado(!mostrarAvancado)} title="editar divisão da circunferência" style={{ width: m ? "48px" : "36px", height: m ? "28px" : "20px", borderRadius: "10px", background: mostrarAvancado ? corDinamicaPopup : "rgba(120,113,108,0.2)", border: "none", cursor: "pointer", position: "relative", transition: "background 0.2s, transform 0.2s ease-in-out" }}>
-                                                <div style={{ width: m ? "24px" : "16px", height: m ? "24px" : "16px", borderRadius: "50%", background: "#ffffff", position: "absolute", top: "2px", left: mostrarAvancado ? (m ? "22px" : "18px") : "2px", transition: "left 0.2s" }} />
+                                                <div style={{ width: m ? "24px" : "16px", height: m ? "24px" : "16px", borderRadius: "50%", background: PRECEPTORIA.texto, position: "absolute", top: "2px", left: mostrarAvancado ? (m ? "22px" : "18px") : "2px", transition: "left 0.2s" }} />
                                             </button>
                                         </div>
                                         {mostrarAvancado && (
@@ -784,17 +801,17 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
                                                     {fatiasRender.map(s => (
                                                         <g key={s.key}>
                                                             <path d={s.d} fill={s.color} fillOpacity="0.22" stroke={s.border} strokeWidth="1" />
-                                                            <text x={s.textoX} y={s.textoY} fill={s.color} fontSize="10" fontWeight="700" textAnchor="middle" style={{ fontFamily: '"Google Sans Flex", sans-serif', pointerEvents: "none" }}>{s.rotulo}</text>
+                                                            <text x={s.textoX} y={s.textoY} fill={s.color} fontSize="10" fontWeight="700" textAnchor="middle" style={{ fontFamily: 'var(--font-sans)', pointerEvents: "none" }}>{s.rotulo}</text>
                                                         </g>
                                                     ))}
                                                     {handlesRender.map(h => (
-                                                        <circle key={`handle-${h.key}`} cx={h.cx} cy={h.cy} r="6" fill={h.fill} stroke="#000000" strokeWidth="1.5" onMouseDown={e => iniciarArrastoFronteira(h.key, e)} onTouchStart={e => iniciarArrastoFronteira(h.key, e)} style={{ cursor: "ew-resize", touchAction: "none" }} />
+                                                        <circle key={`handle-${h.key}`} cx={h.cx} cy={h.cy} r="6" fill={h.fill} stroke={PRECEPTORIA.fundo} strokeWidth="1.5" onMouseDown={e => iniciarArrastoFronteira(h.key, e)} onTouchStart={e => iniciarArrastoFronteira(h.key, e)} style={{ cursor: "ew-resize", touchAction: "none" }} />
                                                     ))}
                                                 </svg>
                                                 <div style={{ fontSize: "9px", fontWeight: 600, color: "var(--meta-text)", letterSpacing: "0.3px", textAlign: "center" }}>{resumoAvancado}</div>
                                             </div>
                                         )}
-<button className="gas-scale-hover" onClick={iniciarSessao} style={{ width: "100%", background: corDinamicaPopup, color: tempoLimite > 30 && tempoLimite <= 45 ? "#000000" : "#ffffff", border: "none", borderRadius: "6px", padding: m ? "14px 0" : "6px 0", fontSize: m ? "15px" : "11px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px", boxShadow: "0 2px 6px rgba(0,0,0,0.4)" }}>
+<button className="gas-scale-hover" onClick={iniciarSessao} style={{ width: "100%", background: corDinamicaPopup, color: tempoLimite > 30 && tempoLimite <= 45 ? PRECEPTORIA.fundo : PRECEPTORIA.texto, border: "none", borderRadius: "6px", padding: m ? "14px 0" : "6px 0", fontSize: m ? "15px" : "11px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px", boxShadow: "0 2px 6px rgba(0,0,0,0.4)" }}>
                                             <span>▶</span> iniciar
                                         </button>
                                     </div>
@@ -811,7 +828,6 @@ const Preceptoria = forwardRef<PreceptoriaActions>(function Preceptoria(_props, 
                     ))}
                 </div>
             </div>
-
 
         </div>
     )

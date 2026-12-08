@@ -23,9 +23,10 @@ export default function PlasmicLoaderPage(props: {
 
   React.useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    setIsDarkMode(mediaQuery.matches);
 
-    const listener = (e: MediaQueryListEvent) => setIsDarkMode(e.matches);
+    React.startTransition(() => setIsDarkMode(mediaQuery.matches));
+    const listener = (e: MediaQueryListEvent) => React.startTransition(() => setIsDarkMode(e.matches));
+
     mediaQuery.addEventListener('change', listener);
     return () => mediaQuery.removeEventListener('change', listener);
   }, []);

@@ -1,4 +1,5 @@
 import { compositarDadosBase, parseDadosBase } from "./dados-base"
+import { SECAO } from "./paletas"
 
 /* ── Estrutura da nota ────────────────────────────────────────────────
    Modelo do documento e as funções puras de parse/merge. Ficam fora do
@@ -14,12 +15,12 @@ export interface Section {
 }
 
 export const SECTION_META: { id: string; title: string; label: string; letter: string; color: string; bg: string; border: string; optional: boolean; formulario: "dados_base" | "lista_problemas" | "subjetivo" | "objetivo" | null; coluna: "esquerda" | "direita" }[] = [
-    { id: "dados_base", title: "Dados base", label: "Dados base", letter: "D", color: "#8b5cf6", bg: "rgba(139,92,246,0.06)", border: "rgba(139,92,246,0.18)", optional: false, formulario: "dados_base", coluna: "esquerda" },
-    { id: "lista_problemas", title: "Lista de Problemas/Condições", label: "Lista de Problemas/Condições", letter: "L", color: "#6366f1", bg: "rgba(99,102,241,0.06)", border: "rgba(99,102,241,0.18)", optional: false, formulario: "lista_problemas", coluna: "esquerda" },
-    { id: "subjetivo", title: "Subjetivo", label: "Subjetivo", letter: "S", color: "#3b82f6", bg: "rgba(59,130,246,0.06)", border: "rgba(59,130,246,0.18)", optional: false, formulario: "subjetivo", coluna: "direita" },
-    { id: "objetivo", title: "Objetivo", label: "Objetivo", letter: "O", color: "#22c55e", bg: "rgba(34,197,94,0.06)", border: "rgba(34,197,94,0.18)", optional: true, formulario: "objetivo", coluna: "direita" },
-    { id: "avaliacao", title: "Avaliação", label: "Avaliação", letter: "A", color: "#eab308", bg: "rgba(234,179,8,0.06)", border: "rgba(234,179,8,0.18)", optional: false, formulario: null, coluna: "direita" },
-    { id: "plano", title: "Plano", label: "Plano", letter: "P", color: "#f97316", bg: "rgba(249,115,22,0.06)", border: "rgba(249,115,22,0.18)", optional: false, formulario: null, coluna: "direita" },
+    { id: "dados_base", title: "Dados base", label: "Dados base", letter: "D", color: SECAO.dadosBase.cor, bg: SECAO.dadosBase.suave, border: SECAO.dadosBase.linha, optional: false, formulario: "dados_base", coluna: "esquerda" },
+    { id: "lista_problemas", title: "Lista de Problemas/Condições", label: "Lista de Problemas/Condições", letter: "L", color: SECAO.listaProblemas.cor, bg: SECAO.listaProblemas.suave, border: SECAO.listaProblemas.linha, optional: false, formulario: "lista_problemas", coluna: "esquerda" },
+    { id: "subjetivo", title: "Subjetivo", label: "Subjetivo", letter: "S", color: SECAO.subjetivo.cor, bg: SECAO.subjetivo.suave, border: SECAO.subjetivo.linha, optional: false, formulario: "subjetivo", coluna: "direita" },
+    { id: "objetivo", title: "Objetivo", label: "Objetivo", letter: "O", color: SECAO.objetivo.cor, bg: SECAO.objetivo.suave, border: SECAO.objetivo.linha, optional: true, formulario: "objetivo", coluna: "direita" },
+    { id: "avaliacao", title: "Avaliação", label: "Avaliação", letter: "A", color: SECAO.avaliacao.cor, bg: SECAO.avaliacao.suave, border: SECAO.avaliacao.linha, optional: false, formulario: null, coluna: "direita" },
+    { id: "plano", title: "Plano", label: "Plano", letter: "P", color: SECAO.plano.cor, bg: SECAO.plano.suave, border: SECAO.plano.linha, optional: false, formulario: null, coluna: "direita" },
 ]
 
 /* ── Parse / Merge ───────────────────────────────────────────────── */

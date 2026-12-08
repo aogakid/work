@@ -8,42 +8,20 @@ const EXAMES_PREFIX = "exames"
 
 const injectStyles = `
   .${EXAMES_PREFIX}-root {
-    --${EXAMES_PREFIX}-bg: #ffffff;
-    --${EXAMES_PREFIX}-text: #1a1916;
-    --${EXAMES_PREFIX}-text-muted: #6b6760;
-    --${EXAMES_PREFIX}-input-bg: rgba(120,120,120,0.08);
-    --${EXAMES_PREFIX}-border: rgba(120,120,120,0.15);
-    --${EXAMES_PREFIX}-ok: #007a30;
-    --${EXAMES_PREFIX}-ok-bg: rgba(0,184,73,0.06);
-    --${EXAMES_PREFIX}-ok-border: rgba(0,184,73,0.3);
-    --${EXAMES_PREFIX}-warn: #b56100;
-    --${EXAMES_PREFIX}-warn-bg: rgba(242,143,0,0.06);
-    --${EXAMES_PREFIX}-warn-border: rgba(242,143,0,0.35);
-    --${EXAMES_PREFIX}-danger: #ba120a;
-    --${EXAMES_PREFIX}-danger-bg: rgba(245,49,39,0.06);
-    --${EXAMES_PREFIX}-danger-border: rgba(245,49,39,0.3);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .${EXAMES_PREFIX}-root {
-      --${EXAMES_PREFIX}-bg: #1c1917;
-      --${EXAMES_PREFIX}-text: #f5f5f4;
-      --${EXAMES_PREFIX}-text-muted: #78716c;
-      --${EXAMES_PREFIX}-input-bg: #2e2b29;
-      --${EXAMES_PREFIX}-border: rgba(255,255,255,0.15);
-      --${EXAMES_PREFIX}-ok: #4ade80;
-      --${EXAMES_PREFIX}-ok-bg: rgba(34,197,94,0.14);
-      --${EXAMES_PREFIX}-ok-border: rgba(34,197,94,0.35);
-      --${EXAMES_PREFIX}-warn: #fbbf24;
-      --${EXAMES_PREFIX}-warn-bg: rgba(251,191,36,0.14);
-      --${EXAMES_PREFIX}-warn-border: rgba(251,191,36,0.35);
-      --${EXAMES_PREFIX}-danger: #f87171;
-      --${EXAMES_PREFIX}-danger-bg: rgba(248,113,113,0.14);
-      --${EXAMES_PREFIX}-danger-border: rgba(248,113,113,0.35);
-    }
-  }
-
-  .${EXAMES_PREFIX}-root {
+    --${EXAMES_PREFIX}-bg: var(--surface);
+    --${EXAMES_PREFIX}-text: var(--text);
+    --${EXAMES_PREFIX}-text-muted: var(--text-muted);
+    --${EXAMES_PREFIX}-input-bg: var(--field-bg);
+    --${EXAMES_PREFIX}-border: var(--border-subtle);
+    --${EXAMES_PREFIX}-ok: var(--ok);
+    --${EXAMES_PREFIX}-ok-bg: var(--ok-soft);
+    --${EXAMES_PREFIX}-ok-border: var(--ok);
+    --${EXAMES_PREFIX}-warn: var(--warn);
+    --${EXAMES_PREFIX}-warn-bg: var(--warn-soft);
+    --${EXAMES_PREFIX}-warn-border: var(--warn-line);
+    --${EXAMES_PREFIX}-danger: var(--danger);
+    --${EXAMES_PREFIX}-danger-bg: var(--danger-soft);
+    --${EXAMES_PREFIX}-danger-border: var(--danger-line);
     display: grid;
     grid-template-columns: 1fr;
     gap: 16px;
@@ -98,8 +76,15 @@ const injectStyles = `
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    position: sticky;
-    top: 48px;
+  }
+
+  @media (min-width: 900px) {
+    .${EXAMES_PREFIX}-right {
+      position: sticky;
+      top: 48px;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+    }
   }
 
   .${EXAMES_PREFIX}-md-wrap {
@@ -131,7 +116,7 @@ const injectStyles = `
     padding: 0;
     cursor: pointer;
     color: var(--${EXAMES_PREFIX}-text-muted);
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     z-index: 1;
   }
 
@@ -159,26 +144,18 @@ const injectStyles = `
     flex-shrink: 0;
     text-decoration: none;
     user-select: none;
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .${EXAMES_PREFIX}-atalho-btn:hover {
-    color: #2563eb;
-    border-color: rgba(37, 99, 235, 0.5);
-    background: rgba(37, 99, 235, 0.08);
+    color: var(--accent-strong);
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
   }
 
   .${EXAMES_PREFIX}-atalho-btn:active {
     cursor: grabbing;
-    background: rgba(37, 99, 235, 0.14);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .${EXAMES_PREFIX}-atalho-btn:hover {
-      color: #93c5fd;
-      border-color: rgba(96, 165, 250, 0.55);
-      background: rgba(59, 130, 246, 0.15);
-    }
+    background: var(--accent-soft);
   }
 `
 
@@ -190,7 +167,7 @@ function buildStyles() {
     container: {
       background: `var(--${EXAMES_PREFIX}-bg)`,
       color: `var(--${EXAMES_PREFIX}-text)`,
-      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      fontFamily: "var(--font-sans)",
       padding: "24px",
       borderRadius: "16px",
       width: "100%",
@@ -237,7 +214,7 @@ function buildStyles() {
       boxSizing: "border-box" as const,
       width: "100%",
       textAlign: "center" as const,
-      transition: "all 0.2s ease",
+      transition: "var(--transition-feedback)",
     },
     inputCalc: {
       background: `var(--${EXAMES_PREFIX}-input-bg)`,
@@ -252,7 +229,7 @@ function buildStyles() {
       boxSizing: "border-box" as const,
       width: "100%",
       textAlign: "center" as const,
-      transition: "all 0.2s ease",
+      transition: "var(--transition-feedback)",
       cursor: "default",
     },
     markdownOutput: {
@@ -263,7 +240,7 @@ function buildStyles() {
       paddingRight: "48px",
       color: `var(--${EXAMES_PREFIX}-text)`,
       fontSize: "13px",
-      fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
+      fontFamily: "var(--font-mono)",
       whiteSpace: "pre-wrap" as const,
       overflowX: "auto" as const,
       maxHeight: "200px",
@@ -468,7 +445,6 @@ function IconeBookmark() {
 
 const FASTMEDIC_BOOKMARKLET_HREF =
   "javascript:(function(){var U='https://raw.githubusercontent.com/aogakid/work/main/public/fastmedic-exames.js',K='fastmedic_exames:sessao',G='FastMedicExames';var j=window[G];if(j&&j.rodando){if(j.executar)j.executar();return;}function r(c){var s=document.createElement('script');s.textContent=c;document.documentElement.appendChild(s);s.parentNode.removeChild(s);}function g(c){try{sessionStorage.setItem(K,JSON.stringify({url:U,codigo:c,em:Date.now()}));}catch(e){}}var v=null;try{v=JSON.parse(sessionStorage.getItem(K)||'null');}catch(e){}fetch(U+'?t='+Date.now(),{credentials:'omit'}).then(function(x){if(!x.ok)throw new Error('HTTP '+x.status);return x.text();}).then(function(t){if(!t.trim())throw new Error('o arquivo veio vazio');g(t);r(t);}).catch(function(e){if(v&&v.codigo){g(v.codigo);r(v.codigo);}else{alert('FastMedic Exames: nao consegui carregar o script. '+e.message);}});})();"
-
 
 type PeriodoAmpa = "dia" | "noite"
 
@@ -714,7 +690,6 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
   const fileRef = useRef<HTMLInputElement | null>(null)
   const syncRef = useRef(false)
   const touchedRef = useRef(false)
-  const [escuro, setEscuro] = useState(false)
   const [activeTab, setActiveTab] = useState<"exames" | "ampa" | "glicemia">("exames")
 
   const [ampaStart, setAmpaStart] = useState(() => {
@@ -758,14 +733,6 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
   const [glicemiaRows, setGlicemiaRows] = useState<number[]>(GLICEMIA_DAY_INDEXES)
   const nextGlicemiaRowId = useRef(GLICEMIA_DAY_INDEXES.length)
   const [hoverGlicemiaRow, setHoverGlicemiaRow] = useState<number | null>(null)
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)")
-    const atualizar = () => setEscuro(mq.matches)
-    atualizar()
-    mq.addEventListener("change", atualizar)
-    return () => mq.removeEventListener("change", atualizar)
-  }, [])
 
   useEffect(() => {
     const snap = getFieldSyncSnapshot()
@@ -982,7 +949,6 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
       if (fileRef.current) fileRef.current.value = ""
     }
   }, [])
-
 
   const handleAmpaChange = useCallback((key: string, val: string) => {
     setAmpaMeasures((prev) => ({ ...prev, [key]: maskAmpa(val) }))
@@ -1286,10 +1252,6 @@ setGlicemiaMeasures(() => {
 
   const s = useMemo(buildStyles, [])
 
-  const tema = escuro
-    ? { "--exames-bg": "#1c1917", "--exames-text": "#f5f5f4", "--exames-text-muted": "#78716c", "--exames-input-bg": "#2e2b29", "--exames-border": "rgba(255,255,255,0.15)", "--exames-ok": "#4ade80", "--exames-ok-bg": "rgba(34,197,94,0.14)", "--exames-ok-border": "rgba(34,197,94,0.35)", "--exames-warn": "#fbbf24", "--exames-warn-bg": "rgba(251,191,36,0.14)", "--exames-warn-border": "rgba(251,191,36,0.35)", "--exames-danger": "#f87171", "--exames-danger-bg": "rgba(248,113,113,0.14)", "--exames-danger-border": "rgba(248,113,113,0.35)" } as React.CSSProperties
-    : { "--exames-ok": "#007a30", "--exames-ok-bg": "rgba(0,184,73,0.06)", "--exames-ok-border": "rgba(0,184,73,0.3)", "--exames-warn": "#b56100", "--exames-warn-bg": "rgba(242,143,0,0.06)", "--exames-warn-border": "rgba(242,143,0,0.35)", "--exames-danger": "#ba120a", "--exames-danger-bg": "rgba(245,49,39,0.06)", "--exames-danger-border": "rgba(245,49,39,0.3)" } as React.CSSProperties
-
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
@@ -1318,8 +1280,7 @@ setGlicemiaMeasures(() => {
               display: "flex",
               flexDirection: "column",
               gap: "16px",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
-              ...tema,
+              boxShadow: "var(--shadow-xl)",
             } as React.CSSProperties}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
@@ -1353,7 +1314,7 @@ setGlicemiaMeasures(() => {
                     fontSize: "12px",
                     cursor: "pointer",
                     opacity: exam.selected ? 1 : 0.6,
-                    transition: "all 0.12s ease",
+                    transition: "var(--transition-feedback)",
                   }}
                 >
                   <input type="checkbox" checked={exam.selected} onChange={() => togglePdfPending(exam.id)} style={{ flexShrink: 0 }} />
@@ -1387,8 +1348,8 @@ setGlicemiaMeasures(() => {
                 style={{
                   padding: "9px 18px",
                   borderRadius: "8px",
-                  border: "1px solid rgba(0,184,73,0.4)",
-                  background: "rgba(0,184,73,0.1)",
+                  border: "1px solid var(--ok-line)",
+                  background: "var(--ok-soft)",
                   color: "var(--exames-ok, #007a30)",
                   fontSize: "13px",
                   fontWeight: 700,
@@ -1403,7 +1364,7 @@ setGlicemiaMeasures(() => {
       )}
       <div
         className={`${EXAMES_PREFIX}-root`}
-        style={{ ...s.container, ...tema, ...style }}
+        style={{ ...s.container, ...style }}
         onFocus={() => { touchedRef.current = true }}
       >
         <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "start", justifyContent: "space-between" }}>
@@ -1451,13 +1412,13 @@ setGlicemiaMeasures(() => {
                 fontWeight: 600,
                 flexShrink: 0,
                 opacity: importando ? 0.7 : 1,
-                transition: "all 0.15s ease",
+                transition: "var(--transition-feedback)",
               }}
               onMouseEnter={(e) => {
                 if (importando) return
-                e.currentTarget.style.color = "#00b849"
-                e.currentTarget.style.borderColor = "rgba(0,184,73,0.35)"
-                e.currentTarget.style.background = "rgba(0,184,73,0.06)"
+                e.currentTarget.style.color = "var(--ok)"
+                e.currentTarget.style.borderColor = "var(--ok-line)"
+                e.currentTarget.style.background = "var(--ok-soft)"
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "var(--exames-text-muted)"
@@ -1490,12 +1451,12 @@ setGlicemiaMeasures(() => {
               fontSize: "12px",
               fontWeight: 600,
               flexShrink: 0,
-              transition: "all 0.15s ease",
+              transition: "var(--transition-feedback)",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.color = "#ef4444"
-              e.currentTarget.style.borderColor = "rgba(239,68,68,0.3)"
-              e.currentTarget.style.background = "rgba(239,68,68,0.06)"
+              e.currentTarget.style.color = "var(--danger)"
+              e.currentTarget.style.borderColor = "var(--danger-line)"
+              e.currentTarget.style.background = "var(--danger-soft)"
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.color = "var(--exames-text-muted)"
@@ -1527,26 +1488,17 @@ setGlicemiaMeasures(() => {
           </div>
         )}
 
-        <div style={{ gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "16px" }}>
+        <div className="ui-tabs" role="group" aria-label="Seções de exames e medições" style={{ gridColumn: "1 / -1" }}>
           {EXAMES_TABS.map((tab) => (
-            <div
+            <button
               key={tab.id}
+              type="button"
+              className="ui-tab"
+              aria-pressed={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              style={{
-                padding: "6px 16px",
-                borderRadius: "20px",
-                fontSize: "13px",
-                fontWeight: activeTab === tab.id ? 600 : 400,
-                cursor: "pointer",
-                userSelect: "none",
-                background: activeTab === tab.id ? "rgba(0, 184, 73, 0.12)" : "var(--exames-input-bg)",
-                border: `1px solid ${activeTab === tab.id ? "#00cc52" : "var(--exames-border)"}`,
-                color: activeTab === tab.id ? "#00b849" : "var(--exames-text-muted)",
-                transition: "all 0.15s ease",
-              }}
             >
               {tab.label}
-            </div>
+            </button>
           ))}
         </div>
 
@@ -1685,10 +1637,10 @@ setGlicemiaMeasures(() => {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      background: ampaSlotCount === n ? "rgba(0, 184, 73, 0.12)" : "var(--exames-input-bg)",
-                      border: `1px solid ${ampaSlotCount === n ? "#00cc52" : "var(--exames-border)"}`,
-                      color: ampaSlotCount === n ? "#00b849" : "var(--exames-text-muted)",
-                      transition: "all 0.15s ease",
+                      background: ampaSlotCount === n ? "var(--accent-soft)" : "var(--exames-input-bg)",
+                      border: `1px solid ${ampaSlotCount === n ? "var(--accent)" : "var(--exames-border)"}`,
+                      color: ampaSlotCount === n ? "var(--accent-strong)" : "var(--exames-text-muted)",
+                      transition: "var(--transition-feedback)",
                     }}
                   >
                     {n}
@@ -1968,7 +1920,7 @@ setGlicemiaMeasures(() => {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  transition: "all 0.15s ease",
+                  transition: "var(--transition-feedback)",
                 }}
               >
                 +
@@ -2022,8 +1974,8 @@ setGlicemiaMeasures(() => {
         ) : null}
 
         <div style={{ display: activeTab === "ampa" || activeTab === "glicemia" ? "none" : undefined }}>
-        <div style={{ position: "sticky" as const, top: "48px", minWidth: 0 }}>
-          <div className={`${EXAMES_PREFIX}-right`} style={{ maxHeight: "calc(100vh - 80px)", overflowY: "auto" }}>
+        <div style={{ minWidth: 0 }}>
+          <div className={`${EXAMES_PREFIX}-right`}>
           {Object.entries(values).some(([k, v]) => k !== "idade" && k !== "sexo" && v.trim() !== "") && (
             <div style={{ ...s.inputGroup, width: "100%" }}>
               <span style={s.label}>Outros</span>

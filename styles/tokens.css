@@ -1,0 +1,316 @@
+/* ── tokens.css ────────────────────────────────────────────────────────
+   Fonte única dos valores visuais do app. Carregado uma vez em _app.tsx;
+   os componentes consomem via var(--nome-do-token) nas suas folhas de estilo.
+
+   Regras:
+   - Neutros quentes como base (creme, pedra), com acento azul.
+   - Todo par texto/fundo abaixo passa AA (>= 4.5:1) no tamanho normal.
+   - Nada de valor solto em componente: se falta um token, adicione aqui.
+   - Media queries não aceitam var(); os breakpoints vivem em lib/tokens.ts.
+   ──────────────────────────────────────────────────────────────────── */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── Tela e superfícies ─────────────────────────────────────────── */
+  --canvas: #fffdf5;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f7f4ee;
+  --surface-input: #ffffff;
+  --field-bg: rgba(120, 113, 108, 0.08);
+  --surface-scrim: rgba(28, 25, 23, 0.5);
+  --overlay-strong: rgba(255, 255, 255, 0.9);
+  --overlay-soft: rgba(255, 255, 255, 0.5);
+  --overlay-hover: rgba(120, 113, 108, 0.1);
+  --surface-glass: rgba(255, 255, 255, 0.62);
+  --surface-glass-hover: rgba(255, 255, 255, 0.78);
+  --fill-subtle: rgba(120, 113, 108, 0.06);
+  --fill-muted: rgba(120, 113, 108, 0.12);
+  --track: rgba(120, 113, 108, 0.12);
+  --track-fill: rgba(26, 25, 22, 0.25);
+  --track-marker: rgba(26, 25, 22, 0.35);
+
+  /* ── Tinta ──────────────────────────────────────────────────────── */
+  --text: #1e1c19;
+  --text-strong: #14120f;
+  --text-muted: #6b6157;
+  --text-placeholder: #7b7166;
+  --text-on-accent: #ffffff;
+
+  /* ── Linhas ─────────────────────────────────────────────────────── */
+  --border: #e2ddd6;
+  --border-strong: #cbc2b6;
+  --border-subtle: rgba(120, 113, 108, 0.15);
+  --border-input: #e2ddd6;
+
+  /* ── Acento azul ─────────────────────────────────────────────────── */
+  --accent: #1d5fa8;
+  --accent-strong: #174a82;
+  --accent-soft: rgba(29, 95, 168, 0.1);
+  --accent-border: rgba(29, 95, 168, 0.35);
+  --accent-contrast: #174a82;
+
+  /* ── Status ─────────────────────────────────────────────────────── */
+  --ok: #0b6b31;
+  --ok-soft: rgba(11, 107, 49, 0.1);
+  --ok-line: rgba(11, 107, 49, 0.35);
+  --warn: #8a6100;
+  --warn-soft: rgba(138, 97, 0, 0.12);
+  --danger: #b4231f;
+  --danger-soft: rgba(180, 35, 31, 0.09);
+  --danger-line: rgba(180, 35, 31, 0.35);
+  --danger-tint: #fdecec;
+  --warn-line: rgba(138, 97, 0, 0.3);
+  --info: #1e5a96;
+  --info-soft: rgba(30, 90, 150, 0.1);
+
+  /* ── Rampa clínica (dados) ──────────────────────────────────────────
+     Uma única escala de gravidade para todos os instrumentos (CDR, GDS,
+     IPSS, PHQ-9, z-score, PPS, ECG…). 0 = melhor, 5 = pior. `-on` é a
+     tinta legível sobre a cor cheia. */
+  --nivel-0: #0b6b31;
+  --nivel-0-on: #ffffff;
+  --nivel-1: #5c7a00;
+  --nivel-1-on: #ffffff;
+  --nivel-2: #8a6100;
+  --nivel-2-on: #ffffff;
+  --nivel-3: #b45309;
+  --nivel-3-on: #ffffff;
+  --nivel-4: #b4231f;
+  --nivel-4-on: #ffffff;
+  --nivel-5: #7f1d1d;
+  --nivel-5-on: #ffffff;
+
+  /* ── Categorias de dado (não são gravidade) ─────────────────────── */
+  --dado-verde: #0b6b31;
+  --dado-azul: #1e5a96;
+  --dado-roxo: #6d28d9;
+  --dado-rosa: #be185d;
+  --dado-turquesa: #0f766e;
+  --dado-ambar: #8a6100;
+  --dado-vermelho: #b4231f;
+
+  /* ── Seções da nota (S/O/A/P + D/L) ─────────────────────────────── */
+  --sec-dados-base: #6d28d9;
+  --sec-lista-problemas: #4338ca;
+  --sec-subjetivo: #1d5fa8;
+  --sec-objetivo: #0b6b31;
+  --sec-avaliacao: #8a6100;
+  --sec-plano: #a8541f;
+
+  /* ── Tipografia ─────────────────────────────────────────────────── */
+  --font-sans: "Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 20px;
+  --text-xl: 26px;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.75;
+
+  /* ── Curvatura ──────────────────────────────────────────────────── */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* ── Espaçamento (grade de 4px) ─────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+
+  /* ── Altura de controles ────────────────────────────────────────── */
+  --control-h-sm: 28px;
+  --control-h: 36px;
+  --control-h-lg: 40px;
+
+  /* ── Movimento ──────────────────────────────────────────────────── */
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 0.15s;
+  --duration-base: 0.2s;
+  --duration-slow: 0.3s;
+  --transition-colors: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+  --transition-feedback: background-color var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+  --transition-transform: transform var(--duration-base) var(--ease-out);
+
+  /* ── Camadas ────────────────────────────────────────────────────── */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-dropdown: 100;
+  --z-scrim: 1000;
+  --z-modal: 9999;
+  --z-toast: 10001;
+
+  /* ── Profundidade ───────────────────────────────────────────────── */
+  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
+  --shadow-md: 0 1px 4px rgba(28, 25, 23, 0.06), 0 4px 16px rgba(28, 25, 23, 0.06);
+  --shadow-lg: 0 8px 24px rgba(28, 25, 23, 0.12);
+  --shadow-xl: 0 25px 60px rgba(28, 25, 23, 0.28);
+
+  /* ── Editor / meta (contrato compartilhado por blocos e companions) */
+  --editor-bg: var(--surface);
+  --editor-text: var(--text);
+  --editor-border: var(--border-subtle);
+  --editor-placeholder: var(--text-placeholder);
+  --editor-shadow: none;
+  --meta-text: var(--text-muted);
+  --meta-bg: var(--fill-subtle);
+  --meta-border: var(--border-subtle);
+
+  /* ── Foco ───────────────────────────────────────────────────────── */
+  --focus-outline: 2px solid var(--text-strong);
+}
+
+html body :is(button, input, textarea, select, a, [role="button"], [role="tab"], [role="switch"]):focus-visible {
+  outline: var(--focus-outline) !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+.ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.ui-tab {
+  padding: 6px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  background: var(--field-bg);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: inherit;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  appearance: none;
+  transition: var(--transition-feedback);
+}
+
+.ui-tab[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0d0c0b;
+    --surface: #1c1917;
+    --surface-raised: #26231f;
+    --surface-sunken: #14120f;
+    --surface-input: #2e2a24;
+    --field-bg: #2e2a24;
+    --surface-scrim: rgba(0, 0, 0, 0.6);
+    --overlay-strong: rgba(28, 25, 23, 0.9);
+    --overlay-soft: rgba(28, 25, 23, 0.5);
+    --overlay-hover: rgba(255, 255, 255, 0.1);
+    --surface-glass: rgba(28, 25, 23, 0.64);
+    --surface-glass-hover: rgba(28, 25, 23, 0.82);
+    --fill-subtle: rgba(255, 255, 255, 0.06);
+    --fill-muted: rgba(255, 255, 255, 0.12);
+    --track: rgba(255, 255, 255, 0.12);
+    --track-fill: rgba(245, 245, 244, 0.25);
+    --track-marker: rgba(245, 245, 244, 0.35);
+
+    --text: #f5f5f4;
+    --text-strong: #ffffff;
+    --text-muted: #b8afa4;
+    --text-placeholder: #9c9287;
+    --text-on-accent: #1c1917;
+
+    --border: #2e2a24;
+    --border-strong: #453f37;
+    --border-subtle: rgba(255, 255, 255, 0.15);
+    --border-input: #2e2a24;
+
+    --accent: #60a5fa;
+    --accent-strong: #93c5fd;
+    --accent-soft: rgba(96, 165, 250, 0.14);
+    --accent-border: rgba(96, 165, 250, 0.4);
+    --accent-contrast: #93c5fd;
+
+    --ok: #4ade80;
+    --ok-soft: rgba(74, 222, 128, 0.14);
+    --ok-line: rgba(74, 222, 128, 0.4);
+    --warn: #f5c14e;
+    --warn-soft: rgba(245, 193, 78, 0.14);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --danger-line: rgba(248, 113, 113, 0.4);
+    --danger-tint: #3a1515;
+    --warn-line: rgba(245, 193, 78, 0.35);
+    --info: #93c5fd;
+    --info-soft: rgba(147, 197, 253, 0.14);
+
+    --nivel-0: #4ade80;
+    --nivel-0-on: #1c1917;
+    --nivel-1: #a3e635;
+    --nivel-1-on: #1c1917;
+    --nivel-2: #f5c14e;
+    --nivel-2-on: #1c1917;
+    --nivel-3: #fb923c;
+    --nivel-3-on: #1c1917;
+    --nivel-4: #f87171;
+    --nivel-4-on: #1c1917;
+    --nivel-5: #fca5a5;
+    --nivel-5-on: #1c1917;
+
+    --dado-verde: #4ade80;
+    --dado-azul: #93c5fd;
+    --dado-roxo: #c4b5fd;
+    --dado-rosa: #f9a8d4;
+    --dado-turquesa: #5eead4;
+    --dado-ambar: #f5c14e;
+    --dado-vermelho: #f87171;
+
+    --sec-dados-base: #c4b5fd;
+    --sec-lista-problemas: #a5b4fc;
+    --sec-subjetivo: #93c5fd;
+    --sec-objetivo: #6ee7a0;
+    --sec-avaliacao: #f5c14e;
+    --sec-plano: #f09055;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 1px 4px rgba(0, 0, 0, 0.25), 0 4px 16px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.4);
+    --shadow-xl: 0 25px 60px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Breakpoints documentados (media queries não leem var()):
+   --bp-compact  640px  → coluna única
+   --bp-wide     900px  → duas colunas (padrão do app)
+   --bp-full    1200px  → três colunas / densidade de desktop
+   Espelho em JS: lib/tokens.ts */

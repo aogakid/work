@@ -94,6 +94,7 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
 
     return (
         <div
+            className="framer-encaminha-out-root"
             style={{
                 position: "relative",
                 width: "100%",
@@ -102,28 +103,15 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
             }}
         >
             <style>{`
-                :root {
-                    --encaminha-out-bg: #ffffff;
-                    --encaminha-out-border: #e2ddd6;
-                    --encaminha-out-shadow: 0 1px 4px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.03);
-                    --encaminha-out-text: #1e1c19;
-                    --encaminha-out-placeholder: #a89e90;
-                    --encaminha-out-streaming: #c96a2a;
-                    --encaminha-out-counter-bg: rgba(255, 255, 255, 0.9);
-                    --encaminha-out-counter-text: #a89e90;
-                }
-
-                @media (prefers-color-scheme: dark) {
-                    :root {
-                        --encaminha-out-bg: #1c1917;
-                        --encaminha-out-border: #2e2a24;
-                        --encaminha-out-shadow: 0 1px 4px rgba(0,0,0,.2), 0 4px 16px rgba(0,0,0,.3);
-                        --encaminha-out-text: #f5f5f4;
-                        --encaminha-out-placeholder: #57534e;
-                        --encaminha-out-streaming: #e07a3b;
-                        --encaminha-out-counter-bg: rgba(28, 25, 23, 0.9);
-                        --encaminha-out-counter-text: #78716c;
-                    }
+                .framer-encaminha-out-root {
+                    --encaminha-out-bg: var(--surface);
+                    --encaminha-out-border: var(--border);
+                    --encaminha-out-shadow: var(--shadow-md);
+                    --encaminha-out-text: var(--text);
+                    --encaminha-out-placeholder: var(--text-placeholder);
+                    --encaminha-out-streaming: var(--accent);
+                    --encaminha-out-counter-bg: var(--overlay-strong);
+                    --encaminha-out-counter-text: var(--text-muted);
                 }
 
                 .framer-encaminha-plain-output {
@@ -131,33 +119,33 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
                     height: 100% !important;
                     background: var(--encaminha-out-bg) !important;
                     border: 1px solid var(--encaminha-out-border) !important;
-                    border-radius: 10px !important;
+                    border-radius: var(--radius-lg) !important;
                     padding: 16px !important;
-                    font-size: 14px !important;
-                    line-height: 1.85 !important;
+                    font-size: var(--text-md) !important;
+                    line-height: var(--leading-relaxed) !important;
                     color: var(--encaminha-out-text) !important;
                     box-sizing: border-box !important;
-                    font-family: "Google Sans", sans-serif !important;
+                    font-family: var(--font-sans) !important;
                     white-space: pre-wrap !important;
                     overflow-y: auto !important;
                     box-shadow: var(--encaminha-out-shadow) !important;
-                    transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s;
+                    transition: var(--transition-colors), box-shadow var(--duration-fast) var(--ease-out);
                 }
-                .framer-encaminha-out-counter {
+                .framer-encaminha-out-root .framer-encaminha-out-counter {
                     position: absolute !important;
                     bottom: 12px !important;
                     right: 14px !important;
-                    font-size: 10px !important;
+                    font-size: var(--text-2xs) !important;
                     color: var(--encaminha-out-counter-text) !important;
                     background: var(--encaminha-out-counter-bg) !important;
                     padding: 2px 6px !important;
-                    border-radius: 4px !important;
+                    border-radius: var(--radius-sm) !important;
                     pointer-events: none !important;
-                    z-index: 5 !important;
-                    font-family: "Google Sans", sans-serif !important;
-                    transition: background-color .2s, color .2s;
+                    z-index: var(--z-sticky) !important;
+                    font-family: var(--font-sans) !important;
+                    transition: var(--transition-colors);
                 }
-                .streaming-border { border-color: var(--encaminha-out-streaming) !important; }
+                .framer-encaminha-out-root .streaming-border { border-color: var(--encaminha-out-streaming) !important; }
             `}</style>
 
             <div

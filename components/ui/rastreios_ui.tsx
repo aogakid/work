@@ -2,6 +2,7 @@ import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
+import { DADO, alfa, type CorCategoria } from "../../lib/paletas"
 import { formatarCodigoConsiderado, INDICADORES_GUIA, type FatoresRastreio, type IndicadorGuia } from "../../lib/indicadores-guia"
 
 interface FatoresRisco {
@@ -24,26 +25,18 @@ interface RastreioItem {
 
 // --- INJEÇÃO DE CSS AVANÇADO (FOCO CIRÚRGICO, EXPANSAO NO HOVER E RESPONSIVIDADE EM 3 NÍVEIS) ---
 const injectStyles = `
-  :root {
-    --rastreio-bg: #ffffff;
-    --rastreio-text: #1a1916;
-    --rastreio-text-muted: #6b6760;
-    --rastreio-input-bg: rgba(0,0,0,0.03);
-    --rastreio-border: #e2ddd6;
+  .rastreios-root {
+    --rastreio-bg: var(--surface);
+    --rastreio-text: var(--text);
+    --rastreio-text-muted: var(--text-muted);
+    --rastreio-input-bg: var(--field-bg);
+    --rastreio-border: var(--border);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --rastreio-bg: #1c1917;
-      --rastreio-text: #f5f5f4;
-      --rastreio-text-muted: #78716c;
-      --rastreio-input-bg: #2e2b29;
-      --rastreio-border: #2e2a24;
-    }
-  }
+
 
   /* Checkbox styling for both light and dark modes */
-  input[type="checkbox"] {
+  .rastreios-root input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
     width: 18px;
@@ -53,19 +46,19 @@ const injectStyles = `
     background: var(--rastreio-input-bg);
     cursor: pointer;
     position: relative;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
-  input[type="checkbox"]:hover {
+  .rastreios-root input[type="checkbox"]:hover {
     border-color: var(--rastreio-text);
   }
 
-  input[type="checkbox"]:checked {
+  .rastreios-root input[type="checkbox"]:checked {
     background: var(--rastreio-text);
     border-color: var(--rastreio-text);
   }
 
-  input[type="checkbox"]:checked::after {
+  .rastreios-root input[type="checkbox"]:checked::after {
     content: "✓";
     position: absolute;
     top: 50%;
@@ -90,7 +83,7 @@ const injectStyles = `
     gap: 8px;
     width: 100%;
   }
-  
+
   /* Estado inicial padrão e limpo de todos os cards */
   .rastreios-card-individual {
     opacity: 1;
@@ -102,7 +95,7 @@ const injectStyles = `
   .rastreios-grid-container:has(.rastreios-card-individual:hover) .rastreios-card-individual {
     opacity: 0.4;
   }
-  
+
   /* Mantém o card ativo sob o ponteiro com opacidade total */
   .rastreios-grid-container .rastreios-card-individual:hover {
     opacity: 1 !important;
@@ -134,7 +127,7 @@ const injectStyles = `
   }
 
   /* NOVO BREAKPOINT - Telas Grandes (Monitores, etc): 3 colunas */
-  @media (min-width: 1024px) {
+  @media (min-width: 1200px) {
     .rastreios-grid-container {
       grid-template-columns: repeat(3, 1fr);
     }
@@ -147,7 +140,7 @@ const styles = {
         background: "var(--rastreio-bg)",
         color: "var(--rastreio-text)",
         fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+            "var(--font-sans)",
         padding: "24px",
         borderRadius: "16px",
         width: "100%",
@@ -216,17 +209,21 @@ const styles = {
     chip: (active: boolean) =>
         ({
             padding: "8px 16px",
+            minHeight: "40px",
             borderRadius: "20px",
             fontSize: "13px",
+            fontFamily: "inherit",
+            textAlign: "center" as const,
+            appearance: "none" as const,
             cursor: "pointer",
             userSelect: "none" as const,
             background: active
-                ? "rgba(224, 36, 36, 0.15)"
+                ? "var(--accent-soft)"
                 : "var(--rastreio-input-bg)",
-            border: `1px solid ${active ? "#e02424" : "var(--rastreio-border)"}`,
-            color: active ? "#e02424" : "var(--rastreio-text-muted)",
+            border: `1px solid ${active ? "var(--accent)" : "var(--rastreio-border)"}`,
+            color: active ? "var(--accent-strong)" : "var(--rastreio-text-muted)",
             fontWeight: active ? 600 : 400,
-            transition: "all 0.15s ease",
+            transition: "var(--transition-feedback)",
         }) as React.CSSProperties,
     metaInfo: {
         borderBottom: "1px solid var(--rastreio-border)",
@@ -258,15 +255,15 @@ const styles = {
     } as React.CSSProperties,
     badge: (cat: string) => {
         const colors: Record<string, { bg: string; t: string }> = {
-            Cardiovascular: { bg: "rgba(0, 119, 255, 0.18)", t: "#0066ff" },
-            Oncologia: { bg: "rgba(235, 12, 116, 0.15)", t: "#eb0c74" },
-            "Saúde mental": { bg: "rgba(110, 44, 242, 0.15)", t: "#6e2cf2" },
-            Infectologia: { bg: "rgba(242, 143, 0, 0.18)", t: "#d47200" },
-            Neurológico: { bg: "rgba(0, 168, 150, 0.15)", t: "#008a7b" },
-            Rotina: { bg: "rgba(0, 184, 73, 0.15)", t: "#00a340" },
-            Endócrino: { bg: "rgba(245, 49, 39, 0.15)", t: "#e01b10" },
+            Cardiovascular: { bg: DADO.azul.suave, t: DADO.azul.cor },
+            Oncologia: { bg: DADO.rosa.suave, t: DADO.rosa.cor },
+            "Saúde mental": { bg: DADO.roxo.suave, t: DADO.roxo.cor },
+            Infectologia: { bg: DADO.ambar.suave, t: DADO.ambar.cor },
+            Neurológico: { bg: DADO.turquesa.suave, t: DADO.turquesa.cor },
+            Rotina: { bg: DADO.verde.suave, t: DADO.verde.cor },
+            Endócrino: { bg: DADO.vermelho.suave, t: DADO.vermelho.cor },
         }
-        const set = colors[cat] || { bg: "rgba(0,0,0,0.05)", t: "inherit" }
+        const set = colors[cat] || { bg: "var(--fill-subtle)", t: "inherit" }
         return {
             fontSize: "10.5px",
             fontWeight: 700,
@@ -287,7 +284,7 @@ const styles = {
             textAlign: "left" as const,
             textDecoration: ticked ? "line-through" : "none",
             opacity: ticked ? 0.5 : 1,
-            transition: "all 0.2s ease",
+            transition: "var(--transition-feedback)",
         }) as React.CSSProperties,
     // Estado inicial padrão (Oculto). Ele só abre via CSS se hover for true e ticked for false.
     contentArea: (ticked: boolean) =>
@@ -296,7 +293,7 @@ const styles = {
             overflow: "hidden",
             opacity: 0,
             marginTop: "0px",
-            transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+            transition: "max-height 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
             // Se estiver ticked (marcado como feito), força o fechamento absoluto mesmo sob hover
             ...(ticked && {
                 maxHeight: "0px !important",
@@ -331,52 +328,24 @@ const styles = {
 }
 
 // --- CONFIGURAÇÃO DE CORES VIBRANTES POR CATEGORIA ---
+const categoriaCores = (dado: CorCategoria, bg: number, bgVivo: number) => ({
+    bg: alfa(dado.cor, bg),
+    border: dado.linha,
+    bgVivo: alfa(dado.cor, bgVivo),
+    borderVivo: alfa(dado.cor, 70),
+})
+
 const CORES_CATEGORIAS: Record<
     string,
     { bg: string; border: string; bgVivo: string; borderVivo: string }
 > = {
-    Cardiovascular: {
-        bg: "rgba(0, 119, 255, 0.06)",
-        border: "rgba(0, 119, 255, 0.25)",
-        bgVivo: "rgba(0, 119, 255, 0.16)",
-        borderVivo: "rgba(0, 119, 255, 0.7)",
-    },
-    Oncologia: {
-        bg: "rgba(235, 12, 116, 0.05)",
-        border: "rgba(235, 12, 116, 0.25)",
-        bgVivo: "rgba(235, 12, 116, 0.14)",
-        borderVivo: "rgba(235, 12, 116, 0.7)",
-    },
-    "Saúde mental": {
-        bg: "rgba(110, 44, 242, 0.05)",
-        border: "rgba(110, 44, 242, 0.25)",
-        bgVivo: "rgba(110, 44, 242, 0.14)",
-        borderVivo: "rgba(110, 44, 242, 0.7)",
-    },
-    Infectologia: {
-        bg: "rgba(242, 143, 0, 0.06)",
-        border: "rgba(242, 143, 0, 0.25)",
-        bgVivo: "rgba(242, 143, 0, 0.16)",
-        borderVivo: "rgba(242, 143, 0, 0.7)",
-    },
-    Neurológico: {
-        bg: "rgba(0, 168, 150, 0.05)",
-        border: "rgba(0, 168, 150, 0.25)",
-        bgVivo: "rgba(0, 168, 150, 0.14)",
-        borderVivo: "rgba(0, 168, 150, 0.7)",
-    },
-    Rotina: {
-        bg: "rgba(0, 184, 73, 0.05)",
-        border: "rgba(0, 184, 73, 0.25)",
-        bgVivo: "rgba(0, 184, 73, 0.14)",
-        borderVivo: "rgba(0, 184, 73, 0.7)",
-    },
-    Endócrino: {
-        bg: "rgba(245, 49, 39, 0.05)",
-        border: "rgba(245, 49, 39, 0.25)",
-        bgVivo: "rgba(245, 49, 39, 0.14)",
-        borderVivo: "rgba(245, 49, 39, 0.7)",
-    },
+    Cardiovascular: categoriaCores(DADO.azul, 6, 16),
+    Oncologia: categoriaCores(DADO.rosa, 5, 14),
+    "Saúde mental": categoriaCores(DADO.roxo, 5, 14),
+    Infectologia: categoriaCores(DADO.ambar, 6, 16),
+    Neurológico: categoriaCores(DADO.turquesa, 5, 14),
+    Rotina: categoriaCores(DADO.verde, 5, 14),
+    Endócrino: categoriaCores(DADO.vermelho, 5, 14),
 }
 
 interface CardAnimadoProps {
@@ -796,7 +765,7 @@ export default forwardRef<CompanionActions, Props>(function RastreiosPreventivos
     }
 
     return (
-        <div style={{ ...styles.container, ...style }} onFocus={() => { touchedRef.current = true }}>
+        <div className="rastreios-root" style={{ ...styles.container, ...style }} onFocus={() => { touchedRef.current = true }}>
             <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
             <div style={styles.topGrid}>
@@ -828,31 +797,31 @@ export default forwardRef<CompanionActions, Props>(function RastreiosPreventivos
                 <div style={styles.riskBlock}>
                     <label style={styles.label}>Fatores de Risco</label>
                     <div style={styles.chipsGrid}>
-                        <div
+                        <button type="button" aria-pressed={tabagista}
                             style={styles.chip(tabagista)}
                             onClick={() => setTabagista(!tabagista)}
                         >
                             Tabagista ativo
-                        </div>
-                        <div style={styles.chip(dm)} onClick={() => setDm(!dm)}>
+                        </button>
+                        <button type="button" aria-pressed={dm} style={styles.chip(dm)} onClick={() => setDm(!dm)}>
                             Diabetes
-                        </div>
-                        <div style={styles.chip(has)} onClick={() => setHas(!has)}>
+                        </button>
+                        <button type="button" aria-pressed={has} style={styles.chip(has)} onClick={() => setHas(!has)}>
                             Hipertenso
-                        </div>
-                        <div
+                        </button>
+                        <button type="button" aria-pressed={hiv}
                             style={styles.chip(hiv)}
                             onClick={() => setHiv(!hiv)}
                         >
                             PVHIV
-                        </div>
+                        </button>
                         {sexo === "F" && (
-                            <div
+                            <button type="button" aria-pressed={gestante}
                                 style={styles.chip(gestante)}
                                 onClick={() => setGestante(!gestante)}
                             >
                                 Gestante / Puérpera
-                            </div>
+                            </button>
                         )}
                     </div>
                 </div>
@@ -869,24 +838,24 @@ export default forwardRef<CompanionActions, Props>(function RastreiosPreventivos
 
             {porIndicador.length > 0 && (
                 <div style={{ marginBottom: "16px" }}>
-                    <div style={{ ...styles.sectionHeader, color: "#8b5cf6", margin: "0 0 10px 0" }}>Indicadores da APS</div>
+                    <div style={{ ...styles.sectionHeader, color: "var(--accent)", margin: "0 0 10px 0" }}>Indicadores da APS</div>
                     <div className="rastreios-grid-container">
                         {porIndicador.map(card => (
-                            <div key={card.codigo} className="rastreios-card-individual gas-aps-card" style={{ background: "rgba(139,92,246,0.06)", border: "1px solid rgba(139,92,246,0.3)", borderRadius: "12px", padding: "16px 18px" }}>
+                            <div key={card.codigo} className="rastreios-card-individual gas-aps-card" style={{ background: "var(--surface-sunken)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "16px 18px" }}>
                                 <div className="rastreios-card-header">
                                     <div style={styles.leftHeader}>
                                         <span style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--rastreio-text)" }}>{card.codigo} · {card.nome}</span>
                                     </div>
-                                    <span style={{ fontSize: "10.5px", fontWeight: 700, textTransform: "uppercase", padding: "4px 10px", borderRadius: "6px", background: "rgba(139,92,246,0.16)", color: "#7c3aed", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{card.itens.length} boa{card.itens.length !== 1 ? "s" : ""} prática{card.itens.length !== 1 ? "s" : ""}</span>
+                                    <span style={{ fontSize: "10.5px", fontWeight: 700, textTransform: "uppercase", padding: "4px 10px", borderRadius: "6px", background: "var(--accent-soft)", color: "var(--accent-strong)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{card.itens.length} boa{card.itens.length !== 1 ? "s" : ""} prática{card.itens.length !== 1 ? "s" : ""}</span>
                                 </div>
                                 <div className="rastreios-conteudo-dinamico" style={{ ...styles.contentArea(false), overflowY: "auto" }}>
                                     {card.itens.map(it => (
-                                        <div key={it.codigo} style={{ display: "flex", flexDirection: "column", gap: "3px", padding: "7px 0", borderTop: "1px solid rgba(139,92,246,0.16)" }}>
+                                        <div key={it.codigo} style={{ display: "flex", flexDirection: "column", gap: "3px", padding: "7px 0", borderTop: "1px solid var(--accent-border)" }}>
                                             <div style={{ fontSize: "12.5px", lineHeight: 1.5, color: "var(--rastreio-text)" }}>
                                                 <b>{it.codigo}</b> — {it.metodo}
                                             </div>
                                             {it.codigoLinhas.length > 0 ? (
-                                                <div style={{ fontSize: "11px", fontFamily: "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace", color: "#7c3aed", lineHeight: 1.45, wordBreak: "break-word" }}>
+                                                <div style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--accent-strong)", lineHeight: 1.45, wordBreak: "break-word" }}>
                                                     {it.codigoLinhas.map((linha, idx) => (
                                                         <div key={idx}>{linha}</div>
                                                     ))}

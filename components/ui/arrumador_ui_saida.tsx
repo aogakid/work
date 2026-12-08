@@ -281,6 +281,7 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
 
     return (
         <div
+            className="framer-arrumador-saida"
             style={{
                 position: "relative",
                 width: "100%",
@@ -289,26 +290,14 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
             }}
         >
             <style>{`
-                :root {
-                    --output-bg: #ffffff;
-                    --output-border: #e2ddd6;
-                    --output-text: #1e1c19;
-                    --output-placeholder: #a89e90;
-                    --output-streaming-focus: #c96a2a;
-                    --counter-bg: rgba(255, 255, 255, 0.9);
-                    --counter-text: #a89e90;
-                }
-
-                @media (prefers-color-scheme: dark) {
-                    :root {
-                        --output-bg: #1c1917;
-                        --output-border: #2e2a24;
-                        --output-text: #f5f5f4;
-                        --output-placeholder: #57534e;
-                        --output-streaming-focus: #e07a3b;
-                        --counter-bg: rgba(28, 25, 23, 0.9);
-                        --counter-text: #78716c;
-                    }
+                .framer-arrumador-saida {
+                    --output-bg: var(--surface);
+                    --output-border: var(--border);
+                    --output-text: var(--text);
+                    --output-placeholder: var(--text-placeholder);
+                    --output-streaming-focus: var(--accent);
+                    --counter-bg: var(--overlay-strong);
+                    --counter-text: var(--text-muted);
                 }
 
                 .framer-custom-plain-output {
@@ -316,32 +305,32 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
                     height: 100% !important;
                     background: var(--output-bg) !important;
                     border: 1px solid var(--output-border) !important;
-                    border-radius: 10px !important;
+                    border-radius: var(--radius-lg) !important;
                     padding: 16px !important;
-                    font-size: 14px !important;
-                    line-height: 1.75 !important;
+                    font-size: var(--text-md) !important;
+                    line-height: var(--leading-relaxed) !important;
                     color: var(--output-text) !important;
                     box-sizing: border-box !important;
-                    font-family: "Google Sans", sans-serif !important;
+                    font-family: var(--font-sans) !important;
                     white-space: pre-wrap !important;
                     overflow-y: auto !important;
-                    transition: background-color .2s, color .2s, border-color .2s;
+                    transition: var(--transition-colors);
                 }
-                .framer-counter-tag {
+                .framer-arrumador-saida .framer-counter-tag {
                     position: absolute !important;
                     bottom: 12px !important;
                     right: 14px !important;
-                    font-size: 10px !important;
+                    font-size: var(--text-2xs) !important;
                     color: var(--counter-text) !important;
                     background: var(--counter-bg) !important;
                     padding: 2px 6px !important;
-                    border-radius: 4px !important;
+                    border-radius: var(--radius-sm) !important;
                     pointer-events: none !important;
-                    z-index: 5 !important;
-                    font-family: "Google Sans", sans-serif !important;
-                    transition: background-color .2s, color .2s;
+                    z-index: var(--z-sticky) !important;
+                    font-family: var(--font-sans) !important;
+                    transition: var(--transition-colors);
                 }
-                .streaming-border { border-color: var(--output-streaming-focus) !important; }
+                .framer-arrumador-saida .streaming-border { border-color: var(--output-streaming-focus) !important; }
             `}</style>
 
             <div

@@ -3,28 +3,18 @@ import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "re
 import type { CompanionActions } from "../companions/registry"
 import { gerarLeads, gerarBeatUnico, DURACAO_MS, PASSO_MS } from "./ecg_strip"
 import type { EcgState, BeatPreviewSpec, LeadsTraco } from "./ecg_strip"
+import { NIVEL, type CorNivel } from "../../lib/paletas"
 
 const injectStyles = `
-  :root {
-    --ecg-bg: #ffffff;
-    --ecg-text: #1a1916;
-    --ecg-text-muted: #6b6760;
-    --ecg-input-bg: rgba(120,120,120,0.08);
-    --ecg-border: rgba(120,120,120,0.15);
-    --ecg-card-bg: rgba(120,120,120,0.06);
-    --ecg-accent: #d64545;
-    --ecg-accent-soft: rgba(214, 69, 69, 0.12);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --ecg-bg: #1c1917;
-      --ecg-text: #f5f5f4;
-      --ecg-text-muted: #78716c;
-      --ecg-input-bg: #2e2b29;
-      --ecg-border: rgba(255,255,255,0.15);
-      --ecg-card-bg: rgba(255,255,255,0.06);
-    }
+  .ecg-container {
+    --ecg-bg: var(--surface);
+    --ecg-text: var(--text);
+    --ecg-text-muted: var(--text-muted);
+    --ecg-input-bg: var(--field-bg);
+    --ecg-border: var(--border-subtle);
+    --ecg-card-bg: var(--fill-subtle);
+    --ecg-accent: var(--danger);
+    --ecg-accent-soft: var(--danger-soft);
   }
 
   .ecg-root {
@@ -61,8 +51,23 @@ const injectStyles = `
     box-sizing: border-box;
     transition: background 0.3s ease, border 0.3s ease;
     min-width: 0;
-    position: sticky;
-    top: 48px;
+  }
+
+  @media (min-width: 900px) {
+    .ecg-result-card {
+      position: sticky;
+      top: 48px;
+    }
+    .ecg-result-stack {
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+    }
+  }
+
+  .ecg-result-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .ecg-badge {
@@ -92,7 +97,7 @@ const styles = {
   container: {
     background: "var(--ecg-bg)",
     color: "var(--ecg-text)",
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: "var(--font-sans)",
     padding: "24px",
     borderRadius: "16px",
     width: "100%",
@@ -112,7 +117,7 @@ const styles = {
   },
   stepCard: {
     gridColumn: "1 / -1",
-    background: "rgba(120, 120, 120, 0.04)",
+    background: "var(--field-bg)",
     padding: "14px",
     borderRadius: "12px",
     border: "1px dashed var(--ecg-border)",
@@ -146,7 +151,7 @@ const styles = {
   },
   resultBadge: {
     background: "var(--ecg-accent)",
-    color: "#ffffff",
+    color: "var(--text-on-accent)",
   },
   resultTitle: {
     fontWeight: 700,
@@ -194,7 +199,7 @@ const styles = {
     background: "var(--ecg-input-bg)",
     border: "1px solid var(--ecg-border)",
     color: "var(--ecg-text-muted)",
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
     marginLeft: "auto",
   },
 }
@@ -268,17 +273,16 @@ interface GrupoSobrecarga {
 }
 
 interface GravidadeMeta {
-  color: string
-  bg: string
+  nivel: CorNivel
   rank: number
 }
 
 const GRAVIDADE_META: Record<string, GravidadeMeta> = {
-  "Benigno": { color: "#00b849", bg: "rgba(0, 184, 73, 0.10)", rank: 0 },
-  "Eletivo": { color: "#ca8a04", bg: "rgba(234, 179, 8, 0.10)", rank: 1 },
-  "Urgência": { color: "#ea580c", bg: "rgba(234, 88, 12, 0.10)", rank: 2 },
-  "Emergência": { color: "#e02424", bg: "rgba(224, 36, 36, 0.10)", rank: 3 },
-  "Emergência extrema": { color: "#7c2d12", bg: "rgba(124, 45, 18, 0.10)", rank: 4 },
+  "Benigno": { nivel: NIVEL.ok, rank: 0 },
+  "Eletivo": { nivel: NIVEL.leve, rank: 1 },
+  "Urgência": { nivel: NIVEL.grave, rank: 2 },
+  "Emergência": { nivel: NIVEL.critico, rank: 3 },
+  "Emergência extrema": { nivel: NIVEL.extremo, rank: 4 },
 }
 
 const PERGUNTA_ORDEM = ["estabilidade_clinica", "fc", "qrs", "rr", "onda_p", "st_t", "sobrecarga_morfologia"]
@@ -296,15 +300,6 @@ const RESPOSTA_BOA: Record<string, string[]> = {
 function ehRespostaBoa(perguntaId: string, valor: string): boolean {
   const boas = RESPOSTA_BOA[perguntaId]
   return !!boas && boas.indexOf(valor) >= 0
-}
-
-function legivelSobre(hex: string): string {
-  const h = hex.replace("#", "")
-  const r = parseInt(h.slice(0, 2), 16) / 255
-  const g = parseInt(h.slice(2, 4), 16) / 255
-  const b = parseInt(h.slice(4, 6), 16) / 255
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return lum > 0.42 ? "#161513" : "#ffffff"
 }
 
 function gravidadeRank(g: string): number {
@@ -397,9 +392,9 @@ function samplesCriterio(id: string, presente: boolean): number[] | null {
 const PX_MS = 0.2
 const PX_MV = 80
 const JANELA_BEAT_MS = 1100
-const COR_TRACO = "var(--ecg-accent, #c0392b)"
-const COR_GRID = "rgba(120,120,120,0.16)"
-const COR_GRID_FORTE = "rgba(120,120,120,0.4)"
+const COR_TRACO = "var(--ecg-accent)"
+const COR_GRID = "var(--border-subtle)"
+const COR_GRID_FORTE = "var(--track-marker)"
 
 const BASE_MAIN = 160
 const ALTURA_MAIN = 344
@@ -538,7 +533,7 @@ function BeatPreview(props: { samples: number[]; destaque?: boolean }) {
   const path = paraPath(props.samples, BASE_PREV)
   const vert = linhasVerticais(JANELA_BEAT_MS)
   const hori = linhasHorizontais(ALTURA_PREV, BASE_PREV)
-  const cor = props.destaque ? COR_TRACO : "#5f6064"
+  const cor = props.destaque ? COR_TRACO : "var(--ecg-text-muted)"
   return (
     <div style={{ flexShrink: 0, flex: "0 1 200px", minWidth: "150px", maxWidth: "220px", width: "100%" }}>
       <svg
@@ -634,7 +629,7 @@ function Eixo12Derivacoes({ deviado }: { deviado: boolean }) {
         {EIXO_LIMB_ORDER.map(function (lead) {
           const s = mapa[lead] || "iso"
           const simbolo = s === "up" ? "▲" : s === "down" ? "▼" : "–"
-          const cor = s === "up" ? COR_TRACO : s === "down" ? "#8f8f8f" : "#c3c3c3"
+          const cor = s === "up" ? COR_TRACO : s === "down" ? "var(--text-placeholder)" : "var(--border-strong)"
           return (
             <div
               key={lead}
@@ -700,15 +695,19 @@ function SobrecargaWizard(props: {
 
   const chipSim = (ativo: boolean, red?: boolean) => ({
     padding: "8px 14px",
+    minHeight: "40px",
     borderRadius: "20px",
     fontSize: "13px",
+    fontFamily: "inherit",
+    textAlign: "center" as const,
+    appearance: "none" as const,
     cursor: "pointer",
     userSelect: "none" as const,
-    background: ativo ? (red ? "rgba(224, 36, 36, 0.12)" : "rgba(0, 184, 73, 0.12)") : "var(--ecg-input-bg)",
-    border: `1px solid ${ativo ? (red ? "#e02424" : "#00cc52") : "var(--ecg-border)"}`,
-    color: ativo ? (red ? "#e02424" : "#00b849") : "var(--ecg-text-muted)",
+    background: ativo ? (red ? NIVEL.critico.suave : NIVEL.ok.suave) : "var(--ecg-input-bg)",
+    border: `1px solid ${ativo ? (red ? NIVEL.critico.cor : NIVEL.ok.cor) : "var(--ecg-border)"}`,
+    color: ativo ? (red ? NIVEL.critico.cor : NIVEL.ok.cor) : "var(--ecg-text-muted)",
     fontWeight: ativo ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   })
 
   const flat: CriterioPessoa[] = []
@@ -758,7 +757,7 @@ function SobrecargaWizard(props: {
               </span>
             </div>
             <div style={{ fontSize: "12px", color: "var(--ecg-text-muted)", lineHeight: 1.5 }}>
-              {c.formula && <span style={{ fontFamily: "'Monaco', 'Menlo', monospace" }}>{c.formula}</span>}
+              {c.formula && <span style={{ fontFamily: "var(--font-mono)" }}>{c.formula}</span>}
               {c.derivacoes && c.derivacoes.length > 0 && (
                 <span> · derivações: {c.derivacoes.join(", ")}</span>
               )}
@@ -773,12 +772,12 @@ function SobrecargaWizard(props: {
                 : <BeatPreview samples={previewSamples || []} destaque={presente} />}
             </div>
             <div className="ecg-chips" style={{ marginTop: "8px" }}>
-              <div style={chipSim(presente, true)} onClick={() => onCriterio(id, "sim")}>
+              <button type="button" aria-pressed={presente} style={chipSim(presente, true)} onClick={() => onCriterio(id, "sim")}>
                 {c.apresenta || "presente"}
-              </div>
-              <div style={chipSim(ausente)} onClick={() => onCriterio(id, "não")}>
+              </button>
+              <button type="button" aria-pressed={ausente} style={chipSim(ausente)} onClick={() => onCriterio(id, "não")}>
                 {c.ausencia || "ausente"}
-              </div>
+              </button>
             </div>
           </div>
         )
@@ -792,14 +791,14 @@ function SobrecargaWizard(props: {
 
       {overload === "Nenhuma" && (
         <div style={styles.stepCard}>
-          <span className="ecg-mini-badge" style={{ background: "rgba(0, 184, 73, 0.12)", color: "#00b849" }}>
+          <span className="ecg-mini-badge" style={{ background: NIVEL.ok.suave, color: NIVEL.ok.cor }}>
             Nenhum critério de sobrecarga presente
           </span>
         </div>
       )}
       {overload && overload !== "Nenhuma" && (
         <div style={styles.stepCard}>
-          <span className="ecg-mini-badge" style={{ background: "rgba(224, 36, 36, 0.12)", color: "#e02424" }}>
+          <span className="ecg-mini-badge" style={{ background: NIVEL.critico.suave, color: NIVEL.critico.cor }}>
             {overload} — critério(s) presente(s)
           </span>
         </div>
@@ -934,7 +933,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
   const matched = data ? matchDiagnosticos(data.diagnosticos, selecoesCompleto) : []
   const answeredCount = Object.keys(selecoesCompleto).length
   const worst = matched.length > 0 ? GRAVIDADE_META[matched[0].gravidade] : null
-  const badgeColor = worst ? worst.color : "var(--ecg-accent)"
+  const badgeColor = worst ? worst.nivel.cor : "var(--ecg-accent)"
   const instavel = selecoes["estabilidade_clinica"] === "instavel"
 
   const estadoEcg: EcgState = {
@@ -959,15 +958,19 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
 
   const chipStyle = (ativo: boolean, color = "var(--ecg-accent)", bg = "var(--ecg-accent-soft)") => ({
     padding: "8px 14px",
+    minHeight: "40px",
     borderRadius: "20px",
     fontSize: "13px",
+    fontFamily: "inherit",
+    textAlign: "center" as const,
+    appearance: "none" as const,
     cursor: "pointer",
     userSelect: "none" as const,
     background: ativo ? bg : "var(--ecg-input-bg)",
     border: `1px solid ${ativo ? color : "var(--ecg-border)"}`,
     color: ativo ? color : "var(--ecg-text-muted)",
     fontWeight: ativo ? 600 : 400,
-    transition: "all 0.15s ease",
+    transition: "var(--transition-feedback)",
   })
 
   const perguntasVisiveis = data
@@ -977,7 +980,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
     : []
 
   return (
-    <div style={{ ...styles.container, ...style }}>
+    <div className="ecg-container" style={{ ...styles.container, ...style }}>
       <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
       <div style={{ display: "flex", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
@@ -986,7 +989,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
           <div style={styles.subtitle}>interpretação de ECG — ritmo, isquemia e sobrecarga</div>
         </div>
         {answeredCount > 0 && (
-          <div style={styles.resetChip} onClick={handleResetTree}>limpar</div>
+          <button type="button" style={{ ...styles.resetChip, fontFamily: "inherit", border: "1px solid var(--ecg-border)", appearance: "none" }} onClick={handleResetTree}>limpar</button>
         )}
       </div>
 
@@ -1012,7 +1015,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
                     return (
                       <div
                         key={opt.valor}
-                        style={chipStyle(ativo, boa ? "#00cc52" : "var(--ecg-accent)", boa ? "rgba(0, 184, 73, 0.12)" : "var(--ecg-accent-soft)")}
+                        style={chipStyle(ativo, boa ? NIVEL.ok.cor : "var(--ecg-accent)", boa ? NIVEL.ok.suave : "var(--ecg-accent-soft)")}
                         onClick={() => handlePick(p.id, opt.valor)}
                       >
                         {opt.label}
@@ -1039,16 +1042,16 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
           )}
         </div>
 
-        <div style={{ position: "sticky" as const, top: "48px", minWidth: 0 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxHeight: "calc(100vh - 80px)", overflowY: "auto" }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="ecg-result-stack">
             <div
               className="ecg-result-card"
               style={{
-                background: worst ? worst.bg : "var(--ecg-card-bg)",
-                border: `1px solid ${worst ? worst.color + "55" : "var(--ecg-border)"}`,
+                background: worst ? worst.nivel.suave : "var(--ecg-card-bg)",
+                border: `1px solid ${worst ? worst.nivel.linha : "var(--ecg-border)"}`,
               }}
             >
-              <div className="ecg-badge" style={{ background: badgeColor, color: legivelSobre(badgeColor) }}>
+              <div className="ecg-badge" style={{ background: badgeColor, color: worst ? worst.nivel.texto : "var(--text-on-accent)" }}>
                 ECG
               </div>
 
@@ -1074,19 +1077,19 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
                     {matched.map(function (d) {
                       const meta = GRAVIDADE_META[d.gravidade] || GRAVIDADE_META["Eletivo"]
                       return (
-                        <div key={d.id} style={{ padding: "12px", borderRadius: "10px", background: "var(--ecg-card-bg)", border: "1px solid " + meta.color + "44" }}>
+                        <div key={d.id} style={{ padding: "12px", borderRadius: "10px", background: "var(--ecg-card-bg)", border: "1px solid " + meta.nivel.linha }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
-                            <span className="ecg-mini-badge" style={{ background: meta.color, color: legivelSobre(meta.color) }}>
+                            <span className="ecg-mini-badge" style={{ background: meta.nivel.cor, color: meta.nivel.texto }}>
                               {d.gravidade}
                             </span>
                             <span style={styles.diagMeta}>{d.categoria}</span>
                           </div>
-                          <div style={{ fontWeight: 700, fontSize: "14px", color: meta.color, lineHeight: 1.3 }}>{d.arritmia}</div>
+                          <div style={{ fontWeight: 700, fontSize: "14px", color: meta.nivel.cor, lineHeight: 1.3 }}>{d.arritmia}</div>
                           <div style={styles.bodyText}>Origem: {d.origem}</div>
                           <div style={styles.bodyText}>Achado: {d.achado_chave}</div>
                           {d.diferencial && <div style={styles.bodyMuted}>Diferencial: {d.diferencial}</div>}
                           <div style={styles.conduta}>
-                            <div className="ecg-mini-badge" style={{ background: meta.bg, color: meta.color, marginBottom: "6px" }}>
+                            <div className="ecg-mini-badge" style={{ background: meta.nivel.suave, color: meta.nivel.cor, marginBottom: "6px" }}>
                               Conduta ({instavel ? "instável" : "estável"})
                             </div>
                             <div style={styles.bodyText}>

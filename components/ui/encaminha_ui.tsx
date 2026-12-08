@@ -8,51 +8,39 @@ const WORKER_URL = "https://typesafe.aogakid.workers.dev"
 
 const injectStyles = `
   .${ENC_PREFIX}-root {
-    --${ENC_PREFIX}-bg: #ffffff;
-    --${ENC_PREFIX}-text: #1a1916;
-    --${ENC_PREFIX}-text-muted: #6b6760;
-    --${ENC_PREFIX}-input-bg: rgba(120,120,120,0.08);
-    --${ENC_PREFIX}-border: rgba(120,120,120,0.15);
-    --${ENC_PREFIX}-accent: #3b82f6;
-    --${ENC_PREFIX}-accent-soft: rgba(59,130,246,0.08);
+    --${ENC_PREFIX}-bg: var(--surface);
+    --${ENC_PREFIX}-text: var(--text);
+    --${ENC_PREFIX}-text-muted: var(--text-muted);
+    --${ENC_PREFIX}-input-bg: var(--field-bg);
+    --${ENC_PREFIX}-border: var(--border-subtle);
+    --${ENC_PREFIX}-accent: var(--accent);
+    --${ENC_PREFIX}-accent-soft: var(--accent-soft);
     display: flex;
     flex-direction: column;
-    gap: 14px;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .${ENC_PREFIX}-root {
-      --${ENC_PREFIX}-bg: #1c1917;
-      --${ENC_PREFIX}-text: #f5f5f4;
-      --${ENC_PREFIX}-text-muted: #78716c;
-      --${ENC_PREFIX}-input-bg: #2e2b29;
-      --${ENC_PREFIX}-border: rgba(255,255,255,0.15);
-      --${ENC_PREFIX}-accent: #60a5fa;
-      --${ENC_PREFIX}-accent-soft: rgba(96,165,250,0.12);
-    }
+    gap: var(--space-3);
   }
 
   .${ENC_PREFIX}-select {
     width: 100%;
-    height: 42px;
+    height: var(--control-h-lg);
     padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--${ENC_PREFIX}-input-bg);
     border: 1px solid var(--${ENC_PREFIX}-border);
     color: var(--${ENC_PREFIX}-text);
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-md);
+    font-weight: var(--fw-semibold);
     outline: none;
     cursor: pointer;
     appearance: none;
     -webkit-appearance: none;
     box-sizing: border-box;
-    transition: border-color 0.15s ease;
+    transition: var(--transition-colors);
   }
 
   .${ENC_PREFIX}-select:focus {
-    border-color: var(--${ENC_PREFIX}-accent);
+    border-color: var(--text-strong);
   }
 
   .${ENC_PREFIX}-textarea {
@@ -61,19 +49,19 @@ const injectStyles = `
     resize: vertical;
     box-sizing: border-box;
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: var(--${ENC_PREFIX}-input-bg);
     border: 1px solid var(--${ENC_PREFIX}-border);
     color: var(--${ENC_PREFIX}-text);
     font-family: inherit;
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: var(--text-md);
+    line-height: var(--leading-normal);
     outline: none;
-    transition: border-color 0.15s ease;
+    transition: var(--transition-colors);
   }
 
   .${ENC_PREFIX}-textarea:focus {
-    border-color: var(--${ENC_PREFIX}-accent);
+    border-color: var(--text-strong);
   }
 
   .${ENC_PREFIX}-wrapper {
@@ -96,12 +84,12 @@ const injectStyles = `
   .${ENC_PREFIX}-chip {
     flex-shrink: 0;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--${ENC_PREFIX}-accent-soft);
     border: 1px solid var(--${ENC_PREFIX}-accent);
     color: var(--${ENC_PREFIX}-accent);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: var(--fw-semibold);
     white-space: nowrap;
   }
 
@@ -109,12 +97,12 @@ const injectStyles = `
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-height: 28px;
+    min-height: var(--control-h-sm);
   }
 
   .${ENC_PREFIX}-status {
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: var(--fw-semibold);
     color: var(--${ENC_PREFIX}-text-muted);
   }
 
@@ -123,15 +111,15 @@ const injectStyles = `
     padding: 12px;
     background: var(--${ENC_PREFIX}-input-bg);
     border: 1px solid var(--${ENC_PREFIX}-border);
-    border-radius: 8px;
-    font-size: 11px;
-    font-family: monospace;
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    font-family: var(--font-mono);
     overflow: auto;
     max-height: 200px;
   }
   .${ENC_PREFIX}-debug summary {
     cursor: pointer;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--${ENC_PREFIX}-text-muted);
     margin-bottom: 8px;
   }
@@ -146,20 +134,20 @@ const styles = {
     container: {
         background: "var(--encaminha-bg)",
         color: "var(--encaminha-text)",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        fontFamily: "var(--font-sans)",
         padding: "24px",
-        borderRadius: "16px",
+        borderRadius: "var(--radius-lg)",
         width: "100%",
         boxSizing: "border-box" as const,
     },
     title: {
-        fontSize: "20px",
+        fontSize: "var(--text-lg)",
         fontWeight: 700,
         marginBottom: "4px",
         color: "var(--encaminha-text)",
     },
     subtitle: {
-        fontSize: "13px",
+        fontSize: "var(--text-base)",
         color: "var(--encaminha-text-muted)",
         marginBottom: "4px",
     },
@@ -170,7 +158,7 @@ const styles = {
         minWidth: 0,
     },
     label: {
-        fontSize: "11px",
+        fontSize: "var(--text-xs)",
         textTransform: "uppercase" as const,
         letterSpacing: "0.05em",
         color: "var(--encaminha-text-muted)",

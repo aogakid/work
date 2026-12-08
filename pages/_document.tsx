@@ -2,16 +2,16 @@ import { Html, Head, Main, NextScript } from 'next/document';
 
 export default function Document() {
   return (
-    <Html lang="en">
+    <Html lang="pt-BR">
       <Head>
         <meta name="theme-color" content="#FFFDF5" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0C0B" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link 
-          href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Playfair+Display:wght@900&display=swap" 
+          href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" 
           rel="stylesheet" 
         />
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
@@ -22,7 +22,8 @@ export default function Document() {
         <link rel="manifest" href="/site.webmanifest" />
         <style>{`
           html, body {
-            background-color: #FFFDF5 !important;
+            background-color: var(--canvas, #FFFDF5) !important;
+            color: var(--text, #1E1C19);
             margin: 0;
             padding: 0;
             overscroll-behavior-y: none;
@@ -30,7 +31,8 @@ export default function Document() {
           }
           @media (prefers-color-scheme: dark) {
             html, body {
-              background-color: #000000 !important;
+              background-color: var(--canvas, #0D0C0B) !important;
+              color: var(--text, #F5F5F4);
             }
           }
           .plasmic-default__svg * {

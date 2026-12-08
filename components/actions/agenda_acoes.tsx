@@ -62,13 +62,13 @@ export function withGoogleSheetsSubmit<P extends { style?: CSSProperties; childr
                         cx="12"
                         cy="12"
                         r="10"
-                        stroke="rgba(255, 255, 255, 0.2)"
+                        stroke="color-mix(in srgb, var(--text-on-accent) 20%, transparent)"
                         strokeWidth="3"
                         fill="none"
                     />
                     <path
                         d="M12 2a10 10 0 0 1 10 10"
-                        stroke="#ffffff"
+                        stroke="var(--text-on-accent)"
                         strokeWidth="3"
                         strokeLinecap="round"
                         fill="none"

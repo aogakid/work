@@ -27,6 +27,7 @@ import {
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { CaixaParagrafos, dadosCampo } from "./caixa_paragrafos"
 import { INSERCOES_NEGA_DADOS_BASE, NEGA } from "../../lib/negas"
+import { DADO } from "../../lib/paletas"
 
 /* ── Identificação fields (owned by Dados base, stored as the "- Id:" line) ── */
 
@@ -52,13 +53,13 @@ const estiloRotuloCampo: React.CSSProperties = {
     fontWeight: 600,
     letterSpacing: "0.01em",
     color: "var(--editor-text)",
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
 }
 
 const estiloCampo = {
     fontSize: "15px",
     fontWeight: 400,
-    fontFamily: '"Google Sans Flex", sans-serif',
+    fontFamily: 'var(--font-sans)',
     color: "var(--editor-text)",
     background: "var(--editor-bg)",
     border: "1px solid var(--editor-border)",
@@ -68,9 +69,9 @@ const estiloCampo = {
     boxSizing: "border-box",
 } as React.CSSProperties
 
-const COR_IDENTIFICACAO = "#ec4899"
-const COR_ANTECEDENTES = "#8b5cf6"
-const COR_HABITOS = "#0ea5e9"
+const COR_IDENTIFICACAO = DADO.rosa.cor
+const COR_ANTECEDENTES = DADO.roxo.cor
+const COR_HABITOS = DADO.azul.cor
 
 function idadeEmAnos(campos: IdentificacaoCampos): string {
     const idade = Number.parseInt(campos.idade.trim(), 10)
@@ -126,12 +127,12 @@ function Bloco({ rotulo, cor, children, sempreVisivelChildren, colapsavel = fals
                     type="button"
                     onClick={alternar}
                     aria-expanded={aberto}
-                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: '"Google Sans Flex", sans-serif' }}
+                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}
                 >
                     {cabecalho}
                 </button>
             ) : (
-                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: '"Google Sans Flex", sans-serif' }}>
+                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}>
                     {cabecalho}
                 </span>
             )}
@@ -144,7 +145,7 @@ function Bloco({ rotulo, cor, children, sempreVisivelChildren, colapsavel = fals
 function SubGrupo({ rotulo, children }: CampoRotuloProps) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", paddingLeft: "10px", borderLeft: "2px solid var(--editor-border)" }}>
-            <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--meta-text)", fontFamily: '"Google Sans Flex", sans-serif' }}>{rotulo}</span>
+            <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--meta-text)", fontFamily: 'var(--font-sans)' }}>{rotulo}</span>
             {children}
         </div>
     )
@@ -565,7 +566,7 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                 </CampoRotulado>
             </Bloco>
 
-            <Bloco rotulo="Medicamentos" cor="#f59e0b" colapsavel abertoInicial={true}>
+            <Bloco rotulo="Medicamentos" cor={DADO.ambar.cor} colapsavel abertoInicial={true}>
                 {MEDICAMENTOS_CAMPOS.map(campo => {
                     if (!campo.multilinha) {
                         return (
@@ -675,7 +676,7 @@ export function ListaProblemasForm({ value, onChange, onSendToAssessment }: List
                 type="button"
                 onClick={() => onSendToAssessment(campos.texto)}
                 disabled={!campos.texto.trim()}
-                style={{ alignSelf: "flex-end", border: "1px solid rgba(234,179,8,0.3)", borderRadius: "6px", padding: "6px 10px", background: "rgba(234,179,8,0.08)", color: "#ca8a04", fontSize: "12px", fontWeight: 600, cursor: campos.texto.trim() ? "pointer" : "default", opacity: campos.texto.trim() ? 1 : 0.45 }}
+                style={{ alignSelf: "flex-end", border: "1px solid var(--warn-line)", borderRadius: "6px", padding: "6px 10px", background: "var(--warn-soft)", color: "var(--warn)", fontSize: "12px", fontWeight: 600, cursor: campos.texto.trim() ? "pointer" : "default", opacity: campos.texto.trim() ? 1 : 0.45 }}
             >
                 → Avaliação
             </button>
