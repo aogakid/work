@@ -79,11 +79,16 @@ export const getStaticProps: GetStaticProps = async (context) => {
 export const getStaticPaths: GetStaticPaths = async () => {
   const pageModules = await PLASMIC.fetchPages();
   return {
-    paths: pageModules.map((mod) => ({
-      params: {
-        catchall: mod.path.substring(1).split("/"),
-      },
-    })),
+    paths: pageModules
+      .filter((mod) => mod.path !== "/404")
+      .map((mod) => {
+        const segments = mod.path.replace(/^\/+|\/+$/g, "");
+        return {
+          params: {
+            catchall: segments ? segments.split("/") : [],
+          },
+        };
+      }),
     fallback: true,
   };
 }
