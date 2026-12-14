@@ -14,60 +14,56 @@ function resolverUrlPdf(caminho: string): string {
     return new URL(caminho, origem).href
 }
 
-function definirOrigemCrescimento(elemento: HTMLButtonElement) {
-    const preview = elemento.querySelector<HTMLElement>(`.${PREFIXO}-pasta-thumb, .${PREFIXO}-thumb`)
-    if (!preview) return
-    const rect = preview.getBoundingClientRect()
-    const centroX = rect.left + rect.width / 2
-    const centroY = rect.top + rect.height / 2
-    const escalaX = preview.offsetWidth / rect.width
-    const escalaY = preview.offsetHeight / rect.height
-    preview.style.setProperty("--origem-crescimento-x", `${(2 * centroX - window.innerWidth / 2 - rect.left) * escalaX}px`)
-    preview.style.setProperty("--origem-crescimento-y", `${(2 * centroY - window.innerHeight / 2 - rect.top) * escalaY}px`)
-}
 
 const ESTILOS = `
 .${PREFIXO}-root { color-scheme: light dark; display: flex; flex-direction: column; width: 100%; min-width: 0; box-sizing: border-box; gap: 10px; padding: 12px 0 4px 0; color: var(--editor-text); font: var(--text-md) var(--font-sans); }
 
 .${PREFIXO}-linha { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.${PREFIXO}-input { flex: 1 1 220px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); color: var(--editor-text); font: var(--text-md) var(--font-sans); outline: none; }
+.${PREFIXO}-input { flex: 1 1 220px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); color: var(--editor-text); font: var(--text-md) var(--font-sans); outline: none; transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
 .${PREFIXO}-input::placeholder { color: var(--meta-text); }
-.${PREFIXO}-input:focus { border-color: var(--text-strong); }
+.${PREFIXO}-input:focus-visible { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-.${PREFIXO}-grade { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; padding-top: 2px; }
+.${PREFIXO}-navegacao { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; color: var(--meta-text); font: var(--text-md) var(--font-sans); min-height: 30px; }
+.${PREFIXO}-trilha { padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--meta-text); font: var(--fw-medium) var(--text-md) var(--font-sans); cursor: pointer; transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.${PREFIXO}-trilha:hover { color: var(--accent-strong); background: var(--accent-soft); }
+.${PREFIXO}-trilha:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 1px; }
+.${PREFIXO}-trilha-atual { color: var(--editor-text); font-weight: var(--fw-semibold); }
+.${PREFIXO}-trilha-sep { color: var(--meta-text); opacity: 0.7; padding: 0 2px; }
 
-.${PREFIXO}-navegacao { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--meta-text); font: var(--text-md) var(--font-sans); }
-.${PREFIXO}-trilha { padding: 3px 2px; border: 0; background: transparent; color: var(--accent-strong); font: var(--fw-semibold) var(--text-md) var(--font-sans); cursor: pointer; }
-.${PREFIXO}-card-pasta { position: relative; }
-.${PREFIXO}-pasta-thumb { position: relative; width: max-content; max-width: 100%; }
-.${PREFIXO}-pasta-icone { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); background: var(--accent-strong); color: var(--text-on-accent); pointer-events: none; }
-.${PREFIXO}-pasta-icone svg { width: 42px; height: 42px; filter: drop-shadow(0 2px 5px var(--surface-scrim)); }
+.${PREFIXO}-secao { display: flex; flex-direction: column; gap: 8px; }
+.${PREFIXO}-secao-titulo { font: var(--fw-semibold) var(--text-xs) var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--meta-text); padding: 2px 2px 0 2px; }
 
-.${PREFIXO}-card { position: relative; display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 8px; box-sizing: border-box; width: 150px; max-width: 100%; padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--editor-border); background: var(--surface-glass); color: var(--editor-text); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-family: var(--font-sans); font-size: var(--text-md); text-align: left; cursor: pointer; transform: scale(1); transform-origin: center center; transition: transform var(--duration-base) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
-.${PREFIXO}-card:has(.${PREFIXO}-thumb-horizontal) { width: 204px; }
+.${PREFIXO}-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding-top: 2px; align-items: start; }
+.${PREFIXO}-grade-pastas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 
-.${PREFIXO}-card:focus { border-color: var(--text-strong); }
-.${PREFIXO}-card:hover { z-index: 2; transform: scale(1.08); background: var(--surface-glass-hover); border-color: var(--accent-border); }
+.${PREFIXO}-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0; padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--editor-border); background: var(--surface-glass); color: var(--editor-text); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-family: var(--font-sans); font-size: var(--text-md); text-align: left; cursor: pointer; transform: translateY(0); transform-origin: center center; transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.${PREFIXO}-card:hover { z-index: 2; transform: translateY(-2px); background: var(--surface-glass-hover); border-color: var(--accent-border); box-shadow: var(--shadow-sm); }
+.${PREFIXO}-card:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 2px; border-color: var(--accent-border); }
+.${PREFIXO}-card:active { transform: translateY(0); }
 
-.${PREFIXO}-card:not(.${PREFIXO}-card-pasta) .${PREFIXO}-thumb { transform: scale(1); transform-origin: var(--origem-crescimento-x, center) var(--origem-crescimento-y, top); transition: transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out); }
-.${PREFIXO}-card:hover:not(.${PREFIXO}-card-pasta) .${PREFIXO}-thumb { position: relative; z-index: 3; transform: scale(1.64); box-shadow: var(--shadow-lg); transition-delay: 2s; }
-.${PREFIXO}-pasta-thumb { transform: scale(1); transform-origin: var(--origem-crescimento-x, center) var(--origem-crescimento-y, top); transition: transform 0.25s ease; }
-.${PREFIXO}-card:hover > .${PREFIXO}-pasta-thumb { z-index: 3; transform: scale(1.64); transition-delay: 2s; }
-
-.${PREFIXO}-thumb { position: relative; box-sizing: border-box; width: 132px; aspect-ratio: auto; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.${PREFIXO}-thumb-horizontal { width: 186px; }
+.${PREFIXO}-thumb { position: relative; box-sizing: border-box; width: 100%; aspect-ratio: 210 / 297; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 8px)); border: 1px solid var(--editor-border); background: var(--editor-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.${PREFIXO}-thumb-horizontal { aspect-ratio: 297 / 210; }
 
 .${PREFIXO}-thumb-canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 @media (prefers-color-scheme: dark) { .${PREFIXO}-thumb-canvas { filter: invert(1) hue-rotate(180deg); } }
 
-.${PREFIXO}-thumb-fallback { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--meta-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--text-2xs); text-align: center; padding: 0 6px; }
-.${PREFIXO}-thumb-docx { width: 132px; height: 186px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: var(--accent-strong); background: linear-gradient(145deg, var(--accent-soft), transparent 70%); }
+.${PREFIXO}-thumb-fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--meta-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--text-2xs); text-align: center; padding: 8px; width: 100%; height: 100%; box-sizing: border-box; }
+.${PREFIXO}-thumb-docx { aspect-ratio: 210 / 297; color: var(--accent-strong); background: linear-gradient(145deg, var(--accent-soft), transparent 70%); }
+
+.${PREFIXO}-card-pasta { border-color: color-mix(in srgb, var(--accent-border) 55%, var(--editor-border)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-glass)); }
+.${PREFIXO}-card-pasta:hover { background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface-glass-hover)); border-color: var(--accent-border); }
+.${PREFIXO}-pasta-thumb { position: relative; width: 100%; }
+.${PREFIXO}-pasta-preview { opacity: 0.92; }
+.${PREFIXO}-pasta-preview::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 35%, transparent), color-mix(in srgb, var(--accent-soft) 65%, transparent)); pointer-events: none; }
+.${PREFIXO}-pasta-badge { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent-border) 70%, transparent); background: color-mix(in srgb, var(--editor-bg) 72%, var(--accent-soft)); color: var(--accent-strong); font: var(--fw-semibold) var(--text-xs) var(--font-sans); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: var(--shadow-xs, 0 1px 2px rgba(0,0,0,0.06)); pointer-events: none; }
+.${PREFIXO}-pasta-badge svg { width: 14px; height: 14px; flex: 0 0 auto; }
 
 .${PREFIXO}-md-preview { width: 100%; height: 100%; box-sizing: border-box; padding: 8px 8px 10px 8px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; background: radial-gradient(ellipse at top, var(--accent-soft), transparent 70%); font-family: var(--font-sans); }
 
 .${PREFIXO}-md-linha { font-family: var(--font-sans); font-size: 7px; line-height: 1.45; color: var(--editor-text); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.${PREFIXO}-titulo { display: block; flex: 0 0 auto; width: 100%; min-width: 0; box-sizing: border-box; margin-top: auto; font-size: var(--text-md); line-height: 1.4; color: var(--editor-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.${PREFIXO}-titulo { display: -webkit-box; width: 100%; min-width: 0; box-sizing: border-box; margin-top: auto; font-size: var(--text-sm); line-height: 1.35; color: var(--editor-text); overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: calc(1.35em * 2); }
+.${PREFIXO}-titulo-pasta { font-weight: var(--fw-semibold); color: var(--accent-strong); }
 
 .${PREFIXO}-erro { font-family: var(--font-sans); font-size: var(--text-md); font-weight: 600; color: var(--danger); }
 
@@ -77,7 +73,7 @@ const ESTILOS = `
 
 .${PREFIXO}-modal-cabecalho { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
 .${PREFIXO}-modal-titulo { font-weight: var(--fw-semibold); font-size: var(--text-md); font-family: var(--font-sans); }
-.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 12px)); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .${PREFIXO}-modal-copiar:hover { background: var(--accent-border); }
 
 .${PREFIXO}-modal-corpo { flex: 1 1 auto; overflow: auto; padding: 16px; }
@@ -230,47 +226,60 @@ const ImpressosUI = forwardRef<CompanionActions, Props>(function ImpressosUI({ s
 
             {!buscaAtiva ? (
                 <div className={`${PREFIXO}-navegacao`} aria-label="Pastas de impressos">
-                    <button type="button" className={`${PREFIXO}-trilha`} onClick={() => navegarPara(0)}>Ferramentas</button>
+                    <button type="button" className={`${PREFIXO}-trilha${pastaAtual.length === 0 ? ` ${PREFIXO}-trilha-atual` : ""}`} onClick={() => navegarPara(0)} aria-current={pastaAtual.length === 0 ? "page" : undefined}>Ferramentas</button>
                     {pastaAtual.map((pasta, indice) => (
                         <React.Fragment key={`${pasta}-${indice}`}>
-                            <span>/</span>
-                            <button type="button" className={`${PREFIXO}-trilha`} onClick={() => navegarPara(indice + 1)}>{pasta}</button>
+                            <span className={`${PREFIXO}-trilha-sep`} aria-hidden="true">/</span>
+                            <button type="button" className={`${PREFIXO}-trilha${indice === pastaAtual.length - 1 ? ` ${PREFIXO}-trilha-atual` : ""}`} onClick={() => navegarPara(indice + 1)} aria-current={indice === pastaAtual.length - 1 ? "page" : undefined}>{pasta}</button>
                         </React.Fragment>
                     ))}
                 </div>
             ) : null}
 
-            <div className={`${PREFIXO}-grade`}>
-                {pastasVisiveis.map((pasta) => (
-                    <button key={pasta.nome} type="button" className={`${PREFIXO}-card ${PREFIXO}-card-pasta`} onPointerEnter={(event) => definirOrigemCrescimento(event.currentTarget)} onClick={() => abrirPasta(pasta.nome)} aria-label={`Abrir pasta ${pasta.nome}`}>
-                        <div className={`${PREFIXO}-pasta-thumb`}>
-                            <MiniaturaArquivo url={pasta.primeiro.arquivo} />
-                            <span className={`${PREFIXO}-pasta-icone`} aria-hidden="true">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /></svg>
-                            </span>
-                        </div>
-                        <div className={`${PREFIXO}-titulo`}>{pasta.nome}</div>
-                    </button>
-                ))}
-                {arquivosVisiveis.map((impresso) => (
-                    <button
-                        key={impresso.id}
-                        type="button"
-                        className={`${PREFIXO}-card`}
-                        onPointerEnter={(event) => definirOrigemCrescimento(event.currentTarget)}
-                        onClick={() => abrirImpresso(impresso)}
-                        title={`Abrir ${impresso.titulo}`}
-                        aria-label={`Abrir arquivo: ${impresso.titulo}`}
-                    >
-                        <MiniaturaArquivo url={impresso.arquivo} />
-                        <div className={`${PREFIXO}-titulo`}>{tituloVisivel(impresso)}</div>
-                    </button>
-                ))}
-                {pastasVisiveis.length === 0 && arquivosVisiveis.length === 0 ? (
-                    <div style={{ gridColumn: "1 / -1", padding: "12px 0", color: "var(--meta-text)", fontSize: "var(--text-sm)" }}>
-                        Nenhum impresso encontrado
+            {!buscaAtiva && pastasVisiveis.length > 0 ? (
+                <div className={`${PREFIXO}-secao`} aria-label="Pastas">
+                    <div className={`${PREFIXO}-secao-titulo`}>Pastas</div>
+                    <div className={`${PREFIXO}-grade ${PREFIXO}-grade-pastas`}>
+                        {pastasVisiveis.map((pasta) => (
+                            <button key={pasta.nome} type="button" className={`${PREFIXO}-card ${PREFIXO}-card-pasta`} onClick={() => abrirPasta(pasta.nome)} aria-label={`Abrir pasta ${pasta.nome}`}>
+                                <div className={`${PREFIXO}-pasta-thumb`}>
+                                    <div className={`${PREFIXO}-pasta-preview`}>
+                                        <MiniaturaArquivo url={pasta.primeiro.arquivo} />
+                                    </div>
+                                    <span className={`${PREFIXO}-pasta-badge`} aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /></svg>
+                                        <span>Pasta</span>
+                                    </span>
+                                </div>
+                                <div className={`${PREFIXO}-titulo ${PREFIXO}-titulo-pasta`} title={pasta.nome}>{pasta.nome}</div>
+                            </button>
+                        ))}
                     </div>
-                ) : null}
+                </div>
+            ) : null}
+
+            <div className={`${PREFIXO}-secao`} aria-label={buscaAtiva ? "Resultados" : "Arquivos"}>
+                {!buscaAtiva && pastasVisiveis.length > 0 ? <div className={`${PREFIXO}-secao-titulo`}>Arquivos</div> : null}
+                <div className={`${PREFIXO}-grade`}>
+                    {arquivosVisiveis.map((impresso) => (
+                        <button
+                            key={impresso.id}
+                            type="button"
+                            className={`${PREFIXO}-card`}
+                            onClick={() => abrirImpresso(impresso)}
+                            title={`Abrir ${impresso.titulo}`}
+                            aria-label={`Abrir arquivo: ${impresso.titulo}`}
+                        >
+                            <MiniaturaArquivo url={impresso.arquivo} />
+                            <div className={`${PREFIXO}-titulo`}>{tituloVisivel(impresso)}</div>
+                        </button>
+                    ))}
+                    {pastasVisiveis.length === 0 && arquivosVisiveis.length === 0 ? (
+                        <div style={{ gridColumn: "1 / -1", padding: "12px 0", color: "var(--meta-text)", fontSize: "var(--text-sm)" }}>
+                            Nenhum impresso encontrado
+                        </div>
+                    ) : null}
+                </div>
             </div>
             {erro ? <div className={`${PREFIXO}-erro`}>{erro}</div> : null}
         </div>

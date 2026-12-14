@@ -23,48 +23,34 @@ function resolverUrlPublica(caminho: string): string {
     return new URL(caminho, origem).href
 }
 
-function definirOrigemCrescimento(elemento: HTMLButtonElement) {
-    const preview = elemento.querySelector<HTMLElement>(`.${PREFIXO}-thumb`)
-    if (!preview) return
-    const rect = preview.getBoundingClientRect()
-    const centroX = rect.left + rect.width / 2
-    const centroY = rect.top + rect.height / 2
-    const escalaX = preview.offsetWidth / rect.width
-    const escalaY = preview.offsetHeight / rect.height
-    preview.style.setProperty("--origem-crescimento-x", `${(2 * centroX - window.innerWidth / 2 - rect.left) * escalaX}px`)
-    preview.style.setProperty("--origem-crescimento-y", `${(2 * centroY - window.innerHeight / 2 - rect.top) * escalaY}px`)
-}
 
 const ESTILOS = `
 .${PREFIXO}-root { color-scheme: light dark; display: flex; flex-direction: column; width: 100%; min-width: 0; box-sizing: border-box; gap: 10px; padding: 12px 0 4px 0; color: var(--editor-text); font: var(--text-md) var(--font-sans); }
 
 .${PREFIXO}-linha { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.${PREFIXO}-input { flex: 1 1 220px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); color: var(--editor-text); font: var(--text-md) var(--font-sans); outline: none; }
+.${PREFIXO}-input { flex: 1 1 220px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); color: var(--editor-text); font: var(--text-md) var(--font-sans); outline: none; transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
 .${PREFIXO}-input::placeholder { color: var(--meta-text); }
-.${PREFIXO}-input:focus { border-color: var(--text-strong); }
+.${PREFIXO}-input:focus-visible { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-.${PREFIXO}-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; padding-top: 2px; }
+.${PREFIXO}-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding-top: 2px; align-items: start; }
 
-.${PREFIXO}-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--editor-border); background: var(--surface-glass); color: var(--editor-text); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-family: var(--font-sans); font-size: var(--text-md); text-align: left; cursor: pointer; transform: scale(1); transform-origin: center center; transition: transform var(--duration-base) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.${PREFIXO}-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; min-width: 0; padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--editor-border); background: var(--surface-glass); color: var(--editor-text); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-family: var(--font-sans); font-size: var(--text-md); text-align: left; cursor: pointer; transform: translateY(0); transform-origin: center center; transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.${PREFIXO}-card:hover { z-index: 2; transform: translateY(-2px); background: var(--surface-glass-hover); border-color: var(--accent-border); box-shadow: var(--shadow-sm); }
+.${PREFIXO}-card:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 2px; border-color: var(--accent-border); }
+.${PREFIXO}-card:active { transform: translateY(0); }
 
-.${PREFIXO}-card:focus { border-color: var(--text-strong); }
-.${PREFIXO}-card:hover { z-index: 2; transform: scale(1.08); background: var(--surface-glass-hover); border-color: var(--accent-border); }
-
-.${PREFIXO}-card .${PREFIXO}-thumb { transform: scale(1); transform-origin: var(--origem-crescimento-x, center) var(--origem-crescimento-y, top); transition: transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out); }
-.${PREFIXO}-card:hover .${PREFIXO}-thumb { position: relative; z-index: 3; transform: scale(1.64); box-shadow: var(--shadow-lg); transition-delay: 2s; }
-
-.${PREFIXO}-thumb { position: relative; width: 100%; aspect-ratio: 210 / 148.5; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.${PREFIXO}-thumb { position: relative; width: 100%; aspect-ratio: 210 / 148.5; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 8px)); border: 1px solid var(--editor-border); background: var(--editor-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; }
 
 .${PREFIXO}-thumb-canvas { position: absolute; top: 0; left: 0; width: 100%; height: auto; display: block; object-fit: contain; }
 @media (prefers-color-scheme: dark) { .${PREFIXO}-thumb-canvas { filter: invert(1) hue-rotate(180deg); } }
 
-.${PREFIXO}-thumb-fallback { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--meta-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--text-2xs); text-align: center; padding: 0 6px; }
+.${PREFIXO}-thumb-fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--meta-text); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--text-2xs); text-align: center; padding: 8px; width: 100%; height: 100%; box-sizing: border-box; }
 
 .${PREFIXO}-md-preview { width: 100%; height: 100%; box-sizing: border-box; padding: 8px 8px 10px 8px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; background: radial-gradient(ellipse at top, var(--accent-soft), transparent 70%); font-family: var(--font-sans); }
 
 .${PREFIXO}-md-linha { font-family: var(--font-sans); font-size: 7px; line-height: 1.45; color: var(--editor-text); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.${PREFIXO}-titulo { margin-top: auto; font-size: var(--text-md); line-height: 1.4; color: var(--editor-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.${PREFIXO}-titulo { display: -webkit-box; margin-top: auto; font-size: var(--text-sm); line-height: 1.35; color: var(--editor-text); overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: calc(1.35em * 2); }
 
 .${PREFIXO}-erro { font-family: var(--font-sans); font-size: var(--text-md); font-weight: 600; color: var(--danger); }
 
@@ -74,9 +60,9 @@ const ESTILOS = `
 
 .${PREFIXO}-modal-cabecalho { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
 .${PREFIXO}-modal-titulo { font-weight: var(--fw-semibold); font-size: var(--text-md); font-family: var(--font-sans); }
-.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 12px)); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .${PREFIXO}-modal-copiar:hover { background: var(--accent-border); }
-.${PREFIXO}-modal-fechar { width: 34px; height: 34px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.${PREFIXO}-modal-fechar { width: 34px; height: 34px; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 12px)); border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 
 .${PREFIXO}-modal-corpo { flex: 1 1 auto; overflow: auto; padding: 16px; }
 .${PREFIXO}-modal-texto { margin: 0; color: var(--editor-text); font: var(--text-md)/var(--leading-relaxed) var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -273,7 +259,6 @@ const OrientacoesUI = forwardRef<CompanionActions, Props>(function OrientacoesUI
                             key={o.id}
                             type="button"
                             className={`${PREFIXO}-card`}
-                            onPointerEnter={(event) => definirOrigemCrescimento(event.currentTarget)}
                             onClick={() => aoClicarCard(o)}
                             onKeyDown={aoTeclarCard(o)}
                             title={o.titulo}

@@ -121,7 +121,8 @@
   --leading-normal: 1.5;
   --leading-relaxed: 1.75;
 
-  /* ── Curvatura ──────────────────────────────────────────────────── */
+  /* ── Curvatura ────────────────────────────────────────────────────
+     Regra: inner = outer - padding - border; mínimo = outer/2. */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;

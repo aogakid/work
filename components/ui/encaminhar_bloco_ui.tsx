@@ -21,13 +21,13 @@ const ESTILOS = `
 
 .${PREFIXO}-rotulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--meta-text); white-space: nowrap; }
 
-.${PREFIXO}-input { flex: 1 1 220px; min-width: 0; height: 38px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid var(--editor-border); background: var(--editor-bg); color: var(--editor-text); font-family: var(--font-sans); font-size: 14px; outline: none; transition: border-color 0.15s ease; }
+.${PREFIXO}-input { flex: 1 1 220px; min-width: 0; height: 38px; box-sizing: border-box; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--editor-border); background: var(--editor-bg); color: var(--editor-text); font-family: var(--font-sans); font-size: 14px; outline: none; transition: border-color 0.15s ease; }
 .${PREFIXO}-input::placeholder { color: var(--meta-text); }
 .${PREFIXO}-input:focus { border-color: var(--text-strong); }
 .${PREFIXO}-input:disabled { opacity: 0.6; }
 
 /* Os três botões (encaminhar, copiar, limpar) são irmãos: mesma caixa roxa. */
-.${PREFIXO}-botao { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; min-width: 38px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid var(--${PREFIXO}-borda); background: var(--${PREFIXO}-accent-suave); color: var(--${PREFIXO}-accent); font-family: var(--font-sans); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; }
+.${PREFIXO}-botao { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; min-width: 38px; box-sizing: border-box; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--${PREFIXO}-borda); background: var(--${PREFIXO}-accent-suave); color: var(--${PREFIXO}-accent); font-family: var(--font-sans); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; }
 .${PREFIXO}-botao:disabled { opacity: 0.4; cursor: not-allowed; }
 .${PREFIXO}-botao:hover:enabled { background: var(--accent-border); }
 
@@ -40,7 +40,7 @@ const ESTILOS = `
 .${PREFIXO}-girar { animation: ${PREFIXO}-giro 0.8s linear infinite; transform-origin: 50% 50%; }
 @keyframes ${PREFIXO}-giro { to { transform: rotate(360deg); } }
 
-.${PREFIXO}-saida { width: 100%; min-height: 150px; box-sizing: border-box; padding: 14px; border-radius: 10px; border: 1px solid var(--${PREFIXO}-borda); background: var(--editor-bg); color: var(--editor-text); font-family: var(--font-sans); font-size: 14px; line-height: 1.85; white-space: pre-wrap; overflow-y: auto; }
+.${PREFIXO}-saida { width: 100%; min-height: 150px; box-sizing: border-box; padding: 14px; border-radius: var(--radius-lg); border: 1px solid var(--${PREFIXO}-borda); background: var(--editor-bg); color: var(--editor-text); font-family: var(--font-sans); font-size: 14px; line-height: 1.85; white-space: pre-wrap; overflow-y: auto; }
 
 .${PREFIXO}-erro { font-size: 12px; font-weight: 600; color: var(--danger); }
 `

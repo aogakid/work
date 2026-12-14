@@ -1,7 +1,6 @@
 import { initPlasmicLoader } from "@plasmicapp/loader-nextjs";
 
 // UI components
-import GoogleSheetsInput from "./components/ui/agenda_ui";
 import FormularioInput from "./components/ui/arrumador_ui_entrada";
 import FormularioOutput from "./components/ui/arrumador_ui_saida";
 import Bloco from "./components/ui/bloco_ui";
@@ -23,10 +22,6 @@ import CalendarUI from "./components/ui/calendar_ui";
 import ImplanonUI from "./components/ui/implanon_ui";
 
 // Action HOCs (code overrides)
-import {
-  withGoogleSheetsSubmit,
-  withGoogleSheetsPaste,
-} from "./components/actions/agenda_acoes";
 import {
   comBotaoDisparar,
   comBotaoCopiar as comBotaoCopiarArrumador,
@@ -53,17 +48,6 @@ export const PLASMIC = initPlasmicLoader({
 // ---------------------------------------------------------------------------
 // UI Components
 // ---------------------------------------------------------------------------
-
-PLASMIC.registerComponent(GoogleSheetsInput, {
-  name: "GoogleSheetsInput",
-  props: {},
-  refActions: {
-    enviarParaPlanilha: {
-      description: "Send content to Google Sheets",
-      argTypes: [],
-    },
-  },
-});
 
 PLASMIC.registerComponent(FormularioInput, {
   name: "FormularioInput",
@@ -271,8 +255,6 @@ PLASMIC.registerComponent(ImpressosUI, {
 
 // Agenda
 export {
-  withGoogleSheetsSubmit,
-  withGoogleSheetsPaste,
 };
 
 // Arrumador
