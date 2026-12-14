@@ -6,7 +6,6 @@
    ──────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useState } from "react"
-import { ACERVO_DEMO, OPCOES_DEMO } from "./dados-demo"
 import {
     atribuirAlocacaoSupabase,
     atualizarMesSupabase,
@@ -23,7 +22,6 @@ import {
     registrarAuditoriaSupabase,
     removerAlocacaoSupabase,
     salvarCatalogoSupabase,
-    temConfiguracaoSupabase,
 } from "./supabase"
 import { avisosDeAlocacao, ocupacaoDoMes } from "./consultas"
 import type {
@@ -56,12 +54,12 @@ function agora(): string {
 }
 
 function lerOpcoes(): OpcaoSalva[] {
-    if (typeof window === "undefined") return OPCOES_DEMO
+    if (typeof window === "undefined") return []
     try {
         const bruto = window.localStorage.getItem(CHAVE_OPCOES)
-        if (!bruto) return OPCOES_DEMO
+        if (!bruto) return []
         const dados: unknown = JSON.parse(bruto)
-        if (!Array.isArray(dados)) return OPCOES_DEMO
+        if (!Array.isArray(dados)) return []
         return dados.filter((item): item is OpcaoSalva => {
             if (!item || typeof item !== "object") return false
             const registro = item as Record<string, unknown>
@@ -70,7 +68,7 @@ function lerOpcoes(): OpcaoSalva[] {
                 && typeof registro.mesId === "string"
         })
     } catch {
-        return OPCOES_DEMO
+        return []
     }
 }
 
@@ -184,24 +182,39 @@ function substituirStatus(
 }
 
 export function useEscala(): EstadoEscala {
-    const [acervo, setAcervo] = useState<AcervoEscala>(ACERVO_DEMO)
+    const [acervo, setAcervo] = useState<AcervoEscala>({
+        fonte: "supabase",
+        residentes: [],
+        meses: [],
+        slots: [],
+        slotsMes: [],
+        servicos: [],
+        locais: [],
+        alocacoes: [],
+        residentesMes: [],
+        requisitos: [],
+        pedidos: [],
+        auditoria: [],
+    })
     const [opcoes, setOpcoes] = useState<OpcaoSalva[]>(lerOpcoes)
-    const [carregandoFonte, setCarregandoFonte] = useState(temConfiguracaoSupabase())
+    const [carregandoFonte, setCarregandoFonte] = useState(true)
     const [avisoFonte, setAvisoFonte] = useState<string | null>(null)
 
     const recarregar = () => {
-        if (!temConfiguracaoSupabase()) return
         setCarregandoFonte(true)
+        setAvisoFonte(null)
         carregarAcervoSupabase().then((carregado) => {
             if (carregado) {
                 setAcervo(carregado)
-                setAvisoFonte(null)
+            } else {
+                setAvisoFonte("Não foi possível carregar a escala do Supabase. Verifique a conexão e as permissões do schema escala.")
             }
+        }).catch(() => {
+            setAvisoFonte("Não foi possível carregar a escala do Supabase. Verifique a conexão e as permissões do schema escala.")
         }).finally(() => setCarregandoFonte(false))
     }
 
     useEffect(() => {
-        if (!temConfiguracaoSupabase()) return
         let ativo = true
         carregarAcervoSupabase().then((carregado) => {
             if (!ativo) return
@@ -209,8 +222,10 @@ export function useEscala(): EstadoEscala {
                 setAcervo(carregado)
                 setAvisoFonte(null)
             } else {
-                setAvisoFonte("Não foi possível ler o Supabase; seguindo com os dados de demonstração.")
+                setAvisoFonte("Não foi possível carregar a escala do Supabase. Verifique a conexão e as permissões do schema escala.")
             }
+        }).catch(() => {
+            if (ativo) setAvisoFonte("Não foi possível carregar a escala do Supabase. Verifique a conexão e as permissões do schema escala.")
         }).finally(() => {
             if (ativo) setCarregandoFonte(false)
         })
@@ -224,6 +239,7 @@ export function useEscala(): EstadoEscala {
     }, [opcoes])
 
     useEffect(() => {
+        if (carregandoFonte || avisoFonte) return
         const residentes = new Set(acervo.residentes.map((residente) => residente.id))
         const slots = new Set(acervo.slots.map((slot) => slot.id))
         const meses = new Set(acervo.meses.map((mes) => mes.id))
@@ -233,7 +249,7 @@ export function useEscala(): EstadoEscala {
             ))
             return validas.length === atuais.length ? atuais : validas
         })
-    }, [acervo])
+    }, [acervo, carregandoFonte, avisoFonte])
 
     const alternarOpcao = (residenteId: string, slotId: string, mesId: string) => {
         setOpcoes((atuais) => {

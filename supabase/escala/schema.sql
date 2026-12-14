@@ -1,5 +1,5 @@
 -- MFC-CE residency schedule — Supabase/Postgres schema
--- Run first, then seed.sql. Safe to re-run on an empty project; drops are NOT included.
+-- Apply to create the escala schema and tables. Safe to re-run on an empty project; drops are NOT included.
 --
 -- Everything lives in a dedicated `escala` schema so this app can share an existing
 -- Supabase project with another app: nothing is created in `public`. After running:

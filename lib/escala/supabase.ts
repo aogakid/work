@@ -2,12 +2,12 @@
    Leitura do acervo real no Supabase. O schema e o seed estão em
    supabase/escala/ e vivem no schema `escala` do projeto do calendário
    (não no `public`), seguindo o mesmo padrão de lib/calendar-supabase.ts:
-   variável de ambiente opcional, com a URL e a publishable key públicas
-   como fallback, para funcionar também no preview isolado.
+   variável de ambiente opcional; em preview isolado, usa a URL e a chave
+   publishable públicas do mesmo projeto Supabase.
 
-   A leitura é pública (RLS de select para dados de escala). Escritas
-   continuam na sessão até a fase de mutações autenticadas; se o projeto
-   estiver inacessível, o painel segue com lib/escala/dados-demo.ts.
+   A leitura é pública (RLS de select para dados de escala). O Supabase é a
+   única fonte do acervo: falhas de conexão são exibidas no painel, sem
+   substituir o conteúdo por dados empacotados no cliente.
    ──────────────────────────────────────────────────────────────────── */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"

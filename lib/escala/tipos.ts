@@ -144,7 +144,7 @@ export interface RegistroAuditoria {
 }
 
 export interface AcervoEscala {
-    fonte: "demo" | "supabase"
+    fonte: "supabase"
     residentes: Residente[]
     meses: Mes[]
     slots: Slot[]

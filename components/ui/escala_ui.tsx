@@ -157,7 +157,7 @@ export default function EscalaUI() {
                 : aba.rotulo,
     }))
 
-    const semDados = meses.length === 0
+    const semDados = !carregandoFonte && meses.length === 0
 
     return (
         <div className="escala-app">
@@ -185,17 +185,23 @@ export default function EscalaUI() {
                 </div>
             </header>
 
-            {carregandoFonte ? null : null}
             {avisoFonte ? <Aviso tom="erro">{avisoFonte}</Aviso> : null}
 
-            {semDados ? (
-                <Vazio
-                    titulo="Nenhum mês no acervo"
-                    texto="Nenhum mês está disponível para esta escala."
-                />
+            {carregandoFonte ? (
+                <Vazio titulo="Carregando escala" texto="Buscando os dados no Supabase..." />
             ) : null}
 
-            {!semDados && papel === "residente" ? (
+            {semDados ? (
+                <section>
+                    <Vazio
+                        titulo={avisoFonte ? "Escala indisponível" : "Nenhum mês no Supabase"}
+                        texto={avisoFonte ? "Tente novamente quando a conexão com o Supabase estiver disponível." : "Nenhum mês está disponível no banco de dados."}
+                    />
+                    {avisoFonte ? <button type="button" className="escala-botao escala-botao-primario" onClick={recarregar}>Tentar novamente</button> : null}
+                </section>
+            ) : null}
+
+            {!carregandoFonte && !semDados && papel === "residente" ? (
                 <>
                     <nav className="ui-tabs" aria-label="Seções do residente">
                         {ABAS_RESIDENTE.map((aba) => (
@@ -223,11 +229,11 @@ export default function EscalaUI() {
                 </>
             ) : null}
 
-            {!semDados && papel === "coordenacao" && !acessoLiberado ? (
+            {!carregandoFonte && !semDados && papel === "coordenacao" && !acessoLiberado ? (
                 <AcessoCoordenacao onLiberar={liberarAcesso} />
             ) : null}
 
-            {!semDados && papel === "coordenacao" && acessoLiberado ? (
+            {!carregandoFonte && !semDados && papel === "coordenacao" && acessoLiberado ? (
                 <>
                     <nav className="ui-tabs" aria-label="Seções da coordenação">
                         {abasCoordenacao.map((aba) => (
