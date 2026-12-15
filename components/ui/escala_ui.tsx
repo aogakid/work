@@ -2,7 +2,7 @@ import * as React from "react"
 import { useEffect, useState } from "react"
 import { useEscala } from "../../lib/escala/estado"
 import { inconsistenciasGlobais } from "../../lib/escala/consultas"
-import { anoResidencia, compararMeses, mesNaJanela, nomeResidenteLista } from "../../lib/escala/tipos"
+import { compararMeses, nomeResidenteLista } from "../../lib/escala/tipos"
 import { entrarComUsuario, perfilAtual, sairEscala, type PerfilEscala } from "../../lib/escala/supabase"
 import { ESTILOS_ESCALA } from "../escala/estilos"
 import { Aviso, Vazio } from "../escala/comum"
@@ -85,7 +85,6 @@ function AcessoCoordenacao({ onLiberar, onVoltar }: { onLiberar: () => void; onV
     const [senha, setSenha] = useState("")
     const [erro, setErro] = useState("")
     const [carregando, setCarregando] = useState(false)
-    const [podeAssumir, setPodeAssumir] = useState(false)
 
     const podeEnviar = Boolean(usuario.trim() && senha.trim()) && !carregando
 
@@ -105,12 +104,7 @@ function AcessoCoordenacao({ onLiberar, onVoltar }: { onLiberar: () => void; onV
                 onLiberar()
                 return
             }
-            const assumiu = await reivindicarCoordenacao()
             setCarregando(false)
-            if (assumiu) {
-                onLiberar()
-                return
-            }
             setErro("Esta conta não tem acesso de coordenação.")
         } catch {
             setCarregando(false)
@@ -118,14 +112,6 @@ function AcessoCoordenacao({ onLiberar, onVoltar }: { onLiberar: () => void; onV
         }
     }
 
-    async function assumir() {
-        setCarregando(true)
-        const assumiu = await reivindicarCoordenacao()
-        setCarregando(false)
-        if (assumiu) { onLiberar(); return }
-        setPodeAssumir(false)
-        setErro("Não foi possível assumir a coordenação com esta conta.")
-    }
 
     function aoEnviar(evento: React.FormEvent<HTMLFormElement>) {
         evento.preventDefault()
@@ -148,6 +134,7 @@ function AcessoCoordenacao({ onLiberar, onVoltar }: { onLiberar: () => void; onV
                 <button type="submit" className="escala-botao escala-botao-primario" disabled={!podeEnviar}>
                     {carregando ? "Entrando..." : "Entrar"}
                 </button>
+                <button type="button" className="escala-botao escala-botao-fantasma" onClick={onVoltar}>Voltar</button>
             </form>
         </section>
     )
@@ -165,7 +152,10 @@ export default function EscalaUI() {
     const [abaCoordenacao, setAbaCoordenacao] = useState<AbaCoordUi>("pendencias")
 
     const meses = acervo.meses.slice().sort(compararMeses)
-    const mesPadrao = meses.find((mes) => mes.ano === 2026 && mes.mes === 12) || meses[0]
+    const agora = new Date()
+    const mesPadrao = meses.find((mes) => mes.ano === agora.getFullYear() && mes.mes === agora.getMonth() + 1)
+        || meses.find((mes) => mes.ano > agora.getFullYear() || (mes.ano === agora.getFullYear() && mes.mes > agora.getMonth() + 1))
+        || meses[meses.length - 1]
     const mesEfetivo = acervo.meses.find((mes) => mes.id === mesId)?.id || (mesPadrao ? mesPadrao.id : "")
 
     const residenteEfetivo = acervo.residentes.find((residente) => residente.id === residenteId)?.id || ""
@@ -173,10 +163,10 @@ export default function EscalaUI() {
     useEffect(() => {
         const params = new URLSearchParams(window.location.search)
         const papelUrl = params.get("papel")
-        if (papelUrl === "coordenacao" || papelUrl === "residente") setPapel(papelUrl)
+        if (papelUrl === "coordenacao" || papelUrl === "residente") setModo(papelUrl)
         const abaR = params.get("aba")
         if (ABAS_RESIDENTE.some((a) => a.id === abaR)) setAbaResidente(abaR as AbaResidente)
-        if (ABAS_COORDENACAO.some((a) => a.id === abaR)) setAbaCoordenacao(abaR as AbaCoordenacao)
+        if (ABAS_COORDENACAO.some((a) => a.id === abaR)) setAbaCoordenacao(abaR as AbaCoordUi)
         const mesUrl = params.get("mes"); if (mesUrl) setMesId(mesUrl)
         const residenteUrl = params.get("residente") || window.localStorage.getItem("escala-residente") || ""
         if (residenteUrl) setResidenteId(residenteUrl)
@@ -184,12 +174,12 @@ export default function EscalaUI() {
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search)
-        params.set("papel", papel)
-        params.set("aba", papel === "residente" ? abaResidente : abaCoordenacao)
+        if (modo) params.set("papel", modo); else params.delete("papel")
+        params.set("aba", modo === "coordenacao" ? abaCoordenacao : abaResidente)
         if (mesEfetivo) params.set("mes", mesEfetivo)
         if (residenteEfetivo) { params.set("residente", residenteEfetivo); window.localStorage.setItem("escala-residente", residenteEfetivo) }
         window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`)
-    }, [papel, abaResidente, abaCoordenacao, mesEfetivo, residenteEfetivo])
+    }, [modo, abaResidente, abaCoordenacao, mesEfetivo, residenteEfetivo])
 
     useEffect(() => {
         let ativo = true
@@ -283,11 +273,8 @@ export default function EscalaUI() {
                         <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={sairResidente}>
                             Trocar perfil
                         </button>
-                        <button type="button" className="escala-papel-botao" aria-pressed={papel === "coordenacao"} onClick={comoCoordenacao}>
-                            Coordenação
-                        </button>
-                    </div>
-                    {coordenador ? (
+                    ) : null}
+                    {coordenador && modo === "coordenacao" ? (
                         <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={sair}>
                             Sair
                         </button>
