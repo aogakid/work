@@ -34,6 +34,7 @@ import type {
 
 interface LinhaResidente {
     id: string
+    codigo: string | null
     full_name: string
     cohort: Cohort
     variant: Variante
@@ -568,6 +569,7 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
 
         const residentesMapeados: Residente[] = ((residentes.data || []) as unknown as LinhaResidente[]).map((linha) => ({
             id: linha.id,
+            codigo: linha.codigo || null,
             nomeCompleto: linha.full_name,
             cohort: linha.cohort,
             variante: linha.variant === "taua"

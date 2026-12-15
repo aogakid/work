@@ -176,7 +176,7 @@ export default function EscalaUI() {
         const mes = acervo.meses.find((item) => item.id === mesUrl || `${item.ano}-${String(item.mes).padStart(2, "0")}` === mesUrl)
         if (mes) setMesId(mes.id)
         const residenteUrl = params.get("r") || params.get("residente") || window.localStorage.getItem("escala-residente") || ""
-        const residente = acervo.residentes.find((item) => item.id === residenteUrl || slugResidente(item.nomeCompleto) === residenteUrl)
+        const residente = acervo.residentes.find((item) => item.id === residenteUrl || item.codigo === residenteUrl || slugResidente(item.nomeCompleto) === residenteUrl)
         if (residente) setResidenteId(residente.id)
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [acervo.meses.length, acervo.residentes.length])
@@ -188,7 +188,7 @@ export default function EscalaUI() {
         const mes = acervo.meses.find((item) => item.id === mesEfetivo)
         if (mes) params.set("m", `${mes.ano}-${String(mes.mes).padStart(2, "0")}`)
         const residente = acervo.residentes.find((item) => item.id === residenteEfetivo)
-        if (residente) { params.set("r", slugResidente(residente.nomeCompleto)); window.localStorage.setItem("escala-residente", residente.id) }
+        if (residente) { params.set("r", residente.codigo || slugResidente(residente.nomeCompleto)); window.localStorage.setItem("escala-residente", residente.id) }
         window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`)
     }, [modo, abaResidente, abaCoordenacao, mesEfetivo, residenteEfetivo, acervo.meses, acervo.residentes])
 

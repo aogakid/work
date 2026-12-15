@@ -28,6 +28,7 @@ export type StatusResidente =
 
 export interface Residente {
     id: string
+    codigo: string | null
     nomeCompleto: string
     cohort: Cohort
     variante: Variante

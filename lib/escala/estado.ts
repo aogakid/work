@@ -745,6 +745,7 @@ export function useEscala(): EstadoEscala {
     const adicionarResidente = (dados: DadosNovoResidente) => {
         const residente: Residente = {
             id: novoId(),
+            codigo: null,
             nomeCompleto: dados.nomeCompleto.trim(),
             cohort: dados.cohort,
             variante: dados.variante,
