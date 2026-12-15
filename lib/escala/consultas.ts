@@ -442,12 +442,96 @@ export function textoResumoOpcoes(acervo: AcervoEscala, opcoes: OpcaoSalva[], re
 
 /* ── Requisitos e contadores ─────────────────────────────────────────── */
 
+const AREA_CANONICA: Record<string, string> = {
+    "cardio": "Cardiologia",
+    "dermato": "Dermatologia",
+    "endocrino": "Endocrinologia",
+    "gineco": "Ginecologia",
+    "hansen": "Hanseníase",
+    "orto": "Ortopedia",
+    "reumato": "Reumatologia",
+    "sm g": "Saúde Mental Geral",
+    "sm geral": "Saúde Mental Geral",
+    "tele": "Telessaúde",
+    "telessaude": "Telessaúde",
+    "sm inf": "Saúde Mental Infantil",
+    "sm infantil": "Saúde Mental Infantil",
+    "sm ad": "Saúde Mental AD",
+    "paliativos": "Cuidados Paliativos",
+    "cuidados paliativos": "Cuidados Paliativos",
+    "pics+cx": "PICS+Cx",
+    "pics e cirurgia": "PICS+Cx",
+    "ferias": "FÉRIAS",
+    "férias": "FÉRIAS",
+    "psiqui": "Psiquiatria",
+    "psiquiatria": "Psiquiatria",
+    "regu": "Regulação",
+    "regulacao": "Regulação",
+    "geri": "Geriatria",
+    "geriatria": "Geriatria",
+    "dor": "Dor Crônica",
+    "dor cronica": "Dor Crônica",
+}
+
+function normalizarTextoArea(valor: string): string {
+    return valor
+        .trim()
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+}
+
+function chaveArea(valor: string): string {
+    const normalizada = normalizarTextoArea(valor)
+    const canonica = AREA_CANONICA[normalizada]
+    return normalizarTextoArea(canonica || valor)
+}
+
+function areaCorresponde(areaDoMes: string, areaRequisito: string): boolean {
+    const mes = chaveArea(areaDoMes)
+    const req = chaveArea(areaRequisito)
+    if (mes === req) return true
+    // Conta subtipos do mesmo serviço (ex.: "Endocrinologia - DM1" para requisito Endocrinologia).
+    const reqCanonica = normalizarTextoArea(AREA_CANONICA[normalizarTextoArea(areaRequisito)] || areaRequisito)
+    const mesNormalizada = normalizarTextoArea(areaDoMes)
+    return reqCanonica.length > 0 && (mesNormalizada === reqCanonica || mesNormalizada.startsWith(`${reqCanonica} -`))
+}
+
+function servicoEhElegivel(acervo: AcervoEscala, servicoNome: string): boolean {
+    const catalogo = acervo.servicos.find((item) => item.nome.trim().toLowerCase() === servicoNome.trim().toLowerCase())
+    if (!catalogo) return true
+    if (catalogo.obrigatorio === false) return false
+    if (catalogo.obrigatorio === true) return true
+    // Subserviço sem marcação explícita herda do serviço pai.
+    if (catalogo.parentId) {
+        const pai = acervo.servicos.find((item) => item.id === catalogo.parentId)
+        if (pai?.obrigatorio === false) return false
+        if (pai?.obrigatorio === true) return true
+    }
+    return true
+}
+
+function requisitosParaResidente(acervo: AcervoEscala, residente: Residente): Requisito[] {
+    return acervo.requisitos
+        .slice()
+        .sort((a, b) => a.ordem - b.ordem)
+        .map((requisito) => {
+            if (requisito.chave === "regulation_tele") {
+                const area = residente.variante === "caucaia" ? "Telessaúde" : "Regulação"
+                return { ...requisito, rotulo: residente.variante === "caucaia" ? "Telessaúde" : "Regulação", areas: [area] }
+            }
+            return requisito
+        })
+        .filter((requisito) => requisito.chave !== "pics_surgery" && requisito.chave !== "vacation" && requisito.chave !== "palliative")
+}
+
 function areasDoMes(acervo: AcervoEscala, residenteId: string, mesId: string, slots: Map<string, Slot>): string[] {
     const areas: string[] = []
     acervo.alocacoes.forEach((alocacao) => {
         if (alocacao.residenteId !== residenteId || alocacao.mesId !== mesId) return
         const slot = slots.get(alocacao.slotId)
-        if (slot) areas.push(slot.servico)
+        if (slot && servicoEhElegivel(acervo, slot.servico)) areas.push(slot.servico)
     })
     const status = statusDoResidenteNoMes(acervo, residenteId, mesId)
     if (status) {
@@ -461,14 +545,14 @@ function areasDoMes(acervo: AcervoEscala, residenteId: string, mesId: string, sl
 export function requisitosDoResidente(acervo: AcervoEscala, residenteId: string): RequisitoDoResidente[] {
     const slots = slotPorId(acervo)
     const meses = acervo.meses.filter(mesNaJanela)
-    return acervo.requisitos
-        .slice()
-        .sort((a, b) => a.ordem - b.ordem)
+    const residente = acervo.residentes.find((item) => item.id === residenteId)
+    const requisitos = residente ? requisitosParaResidente(acervo, residente) : acervo.requisitos.slice().sort((a, b) => a.ordem - b.ordem)
+    return requisitos
         .map((requisito) => {
             let feitos = 0
             meses.forEach((mes) => {
                 const areas = areasDoMes(acervo, residenteId, mes.id, slots)
-                if (areas.some((area) => requisito.areas.includes(area))) feitos += 1
+                if (areas.some((area) => requisito.areas.some((areaRequisito) => areaCorresponde(area, areaRequisito)))) feitos += 1
             })
             const pendentes = Math.max(requisito.meta - feitos, 0)
             return {

@@ -121,6 +121,9 @@ interface LinhaCatalogo {
     name: string
     color: string
     active: boolean
+    parent_id: string | null
+    mandatory: boolean | null
+    counts_for_requirement: boolean
 }
 
 interface LinhaAuditoria {
@@ -203,13 +206,8 @@ export async function entrarComUsuario(usuario: string, senha: string): Promise<
     const email = emailDeUsuario(nome)
     const entrada = await banco.auth.signInWithPassword({ email, password: senha })
     if (!entrada.error) return null
-    if (!entrada.error.message.includes("Invalid login credentials")) return traduzirErroAuth(entrada.error.message)
-    const criacao = await banco.schema("escala").rpc("criar_usuario_escala", { p_usuario: nome, p_senha: senha })
-    if (criacao.error) return criacao.error.message || "Não foi possível criar a conta."
-    if (criacao.data === false) return "Senha incorreta."
-    const repeticao = await banco.auth.signInWithPassword({ email, password: senha })
-    if (repeticao.error) return traduzirErroAuth(repeticao.error.message)
-    return null
+    if (entrada.error.message.includes("Invalid login credentials")) return "Usuário ou senha incorretos."
+    return traduzirErroAuth(entrada.error.message)
 }
 
 export async function sairEscala(): Promise<void> {
@@ -229,13 +227,6 @@ export async function perfilAtual(): Promise<PerfilEscala | null> {
         role: consulta.data.role,
         nomeExibicao: consulta.data.display_name || sessao.data.user.email?.split("@")[0] || null,
     }
-}
-
-export async function reivindicarCoordenacao(): Promise<boolean> {
-    const banco = cliente()
-    if (!banco) return false
-    const resultado = await banco.schema("escala").rpc("claim_coordinator")
-    return !resultado.error
 }
 
 export async function criarResidenteSupabase(id: string, dados: DadosEscritaResidente): Promise<boolean> {
@@ -420,6 +411,34 @@ export async function atualizarTrocaSupabase(id: string, estado: "approved" | "r
         decision_note: nota,
         decided_by: session?.user?.id ?? null,
         decided_at: new Date().toISOString(),
+    }).eq("id", id)
+    return !result.error
+}
+
+export async function criarServicoCatalogoSupabase(dados: { id: string; nome: string; cor: string; parentId: string | null; obrigatorio: boolean | null; contaRequisito: boolean }): Promise<boolean> {
+    const banco = cliente()
+    if (!banco) return false
+    const resultado = await banco.schema("escala").from("services").insert({
+        id: dados.id,
+        name: dados.nome,
+        color: dados.cor,
+        active: true,
+        parent_id: dados.parentId,
+        mandatory: dados.obrigatorio,
+        counts_for_requirement: dados.contaRequisito,
+    })
+    return !resultado.error
+}
+
+export async function editarServicoCatalogoSupabase(id: string, dados: { nome: string; cor: string; parentId: string | null; obrigatorio: boolean | null; contaRequisito: boolean }): Promise<boolean> {
+    const banco = cliente()
+    if (!banco) return false
+    const result = await banco.schema("escala").from("services").update({
+        name: dados.nome,
+        color: dados.cor,
+        parent_id: dados.parentId,
+        mandatory: dados.obrigatorio,
+        counts_for_requirement: dados.contaRequisito,
     }).eq("id", id)
     return !result.error
 }
@@ -614,12 +633,18 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             nome: linha.name,
             cor: linha.color,
             ativo: linha.active,
+            parentId: linha.parent_id,
+            obrigatorio: linha.mandatory,
+            contaRequisito: linha.counts_for_requirement,
         }))
         const locaisMapeados = ((locais.data || []) as unknown as LinhaCatalogo[]).map((linha) => ({
             id: linha.id,
             nome: linha.name,
             cor: linha.color,
             ativo: linha.active,
+            parentId: null,
+            obrigatorio: null,
+            contaRequisito: true,
         }))
 
         const pedidosMapeados: PedidoTroca[] = pedidos.error

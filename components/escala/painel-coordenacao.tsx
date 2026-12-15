@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useState } from "react"
 import { escreverClipboard } from "../../lib/clipboard"
-import type { AcervoEscala, CatalogoItem, Cohort, Mes, PedidoTroca, Residente, Slot, StatusResidente, TipoServico } from "../../lib/escala/tipos"
+import type { AcervoEscala, CatalogoItem, Cohort, Mes, PedidoTroca, Residente, Slot, TipoServico } from "../../lib/escala/tipos"
 import {
     COHORT_ROTULO,
     STATUS_ROTULO,
@@ -9,12 +9,13 @@ import {
     TROCA_ROTULO,
     anoResidencia,
     compararMeses,
+    mesNaJanela,
     nomeCurto,
     nomeResidenteLista,
     rotuloDiaSemana,
     rotuloTurno,
 } from "../../lib/escala/tipos"
-import type { AcoesEscala, DadosNovoResidente, DadosNovoSlot } from "../../lib/escala/estado"
+import type { AcoesEscala, DadosNovoResidente, DadosNovoSlot, FalhaGravacao } from "../../lib/escala/estado"
 import type { InconsistenciaNome, LinhaNaoAlocado, OcupacaoSlot, PendenciaRequisito } from "../../lib/escala/consultas"
 import {
     avisosDeAlocacao,
@@ -44,7 +45,7 @@ import {
     Vazio,
 } from "./comum"
 
-export type AbaCoordenacao = "nao-alocados" | "inconsistencias" | "trocas" | "ambulatorios" | "externos" | "catalogo" | "registro" | "controle" | "auditoria"
+export type AbaCoordenacao = "pendencias" | "nao-alocados" | "inconsistencias" | "trocas" | "ambulatorios" | "catalogo" | "registro" | "controle" | "auditoria"
 
 interface PropsPainelCoordenacao {
     acervo: AcervoEscala
@@ -53,6 +54,8 @@ interface PropsPainelCoordenacao {
     aba: AbaCoordenacao
     setAba: (aba: AbaCoordenacao) => void
     acoes: AcoesEscala
+    falhas: FalhaGravacao[]
+    onVerResidente: (residenteId: string) => void
 }
 
 const PALETA_LOCAL = [
@@ -86,25 +89,72 @@ function nomeResidenteSemTurma(residente: Residente, residentes: Residente[]): s
     return nomeResidenteLista(residente, residentes).replace(/ \([^)]*\)$/, "")
 }
 
-function avisoBloqueante(aviso: string): boolean {
-    return aviso.startsWith("O mês está fechado")
-        || aviso.startsWith("O ambulatório está indisponível")
-        || aviso === "O ambulatório está inativo."
-}
-
 function semFiltro(chave: string): void {
     void chave
 }
 
+/* ── Pendências ──────────────────────────────────────────────────────── */
+
+function Pendencias({ acervo, mesId, falhas, setAba }: {
+    acervo: AcervoEscala
+    mesId: string
+    falhas: FalhaGravacao[]
+    setAba: (aba: AbaCoordenacao) => void
+}) {
+    const mes = acervo.meses.find((item) => item.id === mesId) || mesesDaJanela(acervo)[0]
+    const trocas = acervo.pedidos.filter((pedido) => pedido.estado === "pending").length
+    const inconsistencias = inconsistenciasGlobais(acervo).total
+    const semAlocacao = mes ? naoAlocadosNoMes(acervo, mes.id).total : 0
+    const controle = resumoControle(acervo)
+    const mesesFechados = acervo.meses.filter((item) => mesNaJanela(item) && item.estado === "closed").length
+    const slotsFechados = acervo.slotsMes.filter((item) => item.estado === "closed").length
+
+    const itens: { chave: string; rotulo: string; valor: number; detalhe: string; alvo: AbaCoordenacao }[] = [
+        { chave: "trocas", rotulo: "Trocas aguardando decisão", valor: trocas, detalhe: "todos os meses", alvo: "trocas" },
+        { chave: "nao-alocados", rotulo: `Sem ambulatório em ${mes ? mes.rotulo.toLowerCase() : "mês atual"}`, valor: semAlocacao, detalhe: mes ? mes.rotulo : "", alvo: "nao-alocados" },
+        { chave: "inconsistencias", rotulo: "Inconsistências de cadastro", valor: inconsistencias, detalhe: "todos os meses", alvo: "inconsistencias" },
+        { chave: "controle", rotulo: "Residentes com requisitos pendentes", valor: controle.comPendencia, detalhe: `${controle.total} elegíveis`, alvo: "controle" },
+        { chave: "ambulatorios", rotulo: "Ambulatórios fechados", valor: slotsFechados, detalhe: "todos os meses", alvo: "ambulatorios" },
+        { chave: "registro", rotulo: "Meses fechados", valor: mesesFechados, detalhe: "ano de residência", alvo: "registro" },
+    ]
+
+    return (
+        <div className="escala-conteudo">
+            <section className="escala-secao" aria-label="Pendências da escala">
+                <div className="escala-secao-topo">
+                    <div className="escala-secao-cabecalho">
+                        <h3 className="escala-secao-titulo">O que precisa de decisão</h3>
+                    </div>
+                </div>
+                {falhas.length > 0 ? (
+                    <Aviso tom="erro">{falhas.length} alteraç{falhas.length === 1 ? "ão não foi salva" : "ões não foram salvas"}. Use Recarregar no topo para sincronizar.</Aviso>
+                ) : null}
+                <ul className="escala-lista-limpa">
+                    {itens.map((item) => (
+                        <li key={item.chave} className="escala-linha-pessoa">
+                            <span className="escala-pessoa-nome">{item.rotulo}</span>
+                            <span className="escala-texto-fraco">{item.detalhe}</span>
+                            <Chip tom={item.valor > 0 ? "atencao" : "ok"}>{item.valor}</Chip>
+                            <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno escala-empurra" onClick={() => setAba(item.alvo)}>Abrir</button>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        </div>
+    )
+}
+
 /* ── Não alocados ────────────────────────────────────────────────────── */
 
-function LinhaPessoa({ linha, residentes, onAlocar }: { linha: LinhaNaoAlocado; residentes: Residente[]; onAlocar: (residente: Residente) => void }) {
+function LinhaPessoa({ linha, residentes, onAlocar, onVerFicha }: { linha: LinhaNaoAlocado; residentes: Residente[]; onAlocar: (residente: Residente) => void; onVerFicha: (residente: Residente) => void }) {
     const pedir = () => onAlocar(linha.residente)
+    const verFicha = () => onVerFicha(linha.residente)
     return (
         <li className="escala-linha-pessoa">
             <span className="escala-pessoa-nome">{nomeResidenteSemTurma(linha.residente, residentes)}{linha.residente.variante === "taua" ? " · Tauá" : ""}</span>
             <Chip tom={linha.residente.cohort === "R1" ? "r1" : linha.residente.cohort === "R2" ? "r2" : linha.residente.cohort === "R3" ? "r3" : "neutro"}>{COHORT_ROTULO[linha.residente.cohort]}</Chip>
             {linha.textoOrigem ? <span className="escala-texto-origem">{linha.textoOrigem}</span> : null}
+            <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={verFicha}>Ficha</button>
             <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno escala-empurra" onClick={pedir}>
                 Alocar
             </button>
@@ -112,11 +162,12 @@ function LinhaPessoa({ linha, residentes, onAlocar }: { linha: LinhaNaoAlocado; 
     )
 }
 
-function NaoAlocados({ acervo, mesId, setAba, acoes }: {
+function NaoAlocados({ acervo, mesId, setAba, acoes, onVerResidente }: {
     acervo: AcervoEscala
     mesId: string
     setAba: (aba: AbaCoordenacao) => void
     acoes: AcoesEscala
+    onVerResidente: (residenteId: string) => void
 }) {
     const mes = acervo.meses.find((item) => item.id === mesId) || mesesDaJanela(acervo)[0]
     const resumo = naoAlocadosNoMes(acervo, mes.id)
@@ -126,6 +177,7 @@ function NaoAlocados({ acervo, mesId, setAba, acoes }: {
     const [busca, setBusca] = useState("")
     const [alocar, setAlocar] = useState<Residente | null>(null)
     const [mensagem, setMensagem] = useState("")
+    const [mensagemComFalhas, setMensagemComFalhas] = useState(false)
 
     const combina = (linha: LinhaNaoAlocado) => {
         if (coorte !== "todos" && linha.residente.cohort !== coorte) return false
@@ -142,12 +194,14 @@ function NaoAlocados({ acervo, mesId, setAba, acoes }: {
 
     const abrirAlocacao = (residente: Residente) => {
         setMensagem("")
+        setMensagemComFalhas(false)
         setAlocar(residente)
     }
 
-    const concluirAlocacao = (texto: string) => {
+    const concluirAlocacao = (texto: string, comFalhas: boolean) => {
         setAlocar(null)
         setMensagem(texto)
+        setMensagemComFalhas(comFalhas)
     }
 
     const fecharAlocacao = () => setAlocar(null)
@@ -164,7 +218,7 @@ function NaoAlocados({ acervo, mesId, setAba, acoes }: {
                     <Kpi valor={`${resumo.total} de ${resumo.denominador}`} rotulo="sem ambulatório no mês" tom={resumo.total > 0 ? "atencao" : "ok"} />
                     <Kpi valor={resumo.grupos.reduce((soma, grupo) => soma + grupo.linhas.length, 0)} rotulo="residentes sem registro" />
                 </div>
-                {mensagem ? <Aviso tom="ok">{mensagem}</Aviso> : null}
+                {mensagem ? <Aviso tom={mensagemComFalhas ? "erro" : "ok"}>{mensagem}</Aviso> : null}
                 {pendentes > 0 ? (
                     <div className="escala-linha">
                         <button type="button" className="escala-botao escala-botao-suave escala-botao-pequeno" onClick={irParaTrocas}>
@@ -210,7 +264,7 @@ function NaoAlocados({ acervo, mesId, setAba, acoes }: {
                                 </div>
                                 <ul className="escala-lista-limpa">
                                     {grupo.linhas.map((linha) => (
-                                        <LinhaPessoa key={linha.residente.id} linha={linha} residentes={acervo.residentes} onAlocar={abrirAlocacao} />
+                                        <LinhaPessoa key={linha.residente.id} linha={linha} residentes={acervo.residentes} onAlocar={abrirAlocacao} onVerFicha={(residente) => onVerResidente(residente.id)} />
                                     ))}
                                 </ul>
                             </div>
@@ -247,6 +301,7 @@ interface ContextoTroca {
     slot: Slot
     mes: Mes
     aprovado: boolean
+    motivos: string[]
 }
 
 function FilaTrocas({ acervo, acoes }: {
@@ -264,8 +319,8 @@ function FilaTrocas({ acervo, acoes }: {
     const pendentes = pedidos.filter((pedido) => pedido.estado === "pending")
     const decididos = pedidos.filter((pedido) => pedido.estado !== "pending").slice(0, 8)
 
-    const abrirDecisao = (pedidoId: string, residente: string, slot: Slot, mes: Mes, aprovado: boolean) => {
-        setDecisao({ pedidoId, residente, slot, mes, aprovado })
+    const abrirDecisao = (pedidoId: string, residente: string, slot: Slot, mes: Mes, aprovado: boolean, motivos: string[]) => {
+        setDecisao({ pedidoId, residente, slot, mes, aprovado, motivos })
         setNota("")
         setErro("")
     }
@@ -302,7 +357,14 @@ function FilaTrocas({ acervo, acoes }: {
         const pendencias = requisitosDoResidente(acervo, pedido.residenteId)
             .filter((linha) => !linha.concluido && slot && linha.requisito.areas.includes(slot.servico))
             .map((linha) => linha.requisito.rotulo)
-        return { mes, residente, slot, ocupacao, status, conflito, pendencias }
+        const motivos: string[] = []
+        if (!mes) motivos.push("Mês do pedido não encontrado.")
+        else if (mes.estado === "closed") motivos.push("Mês fechado para alterações.")
+        if (!residente) motivos.push("Residente sem cadastro.")
+        if (!slot) motivos.push("Ambulatório do pedido não encontrado.")
+        if (ocupacao && ocupacao.situacao === "indisponivel") motivos.push("Ambulatório indisponível neste mês.")
+        if (conflito) motivos.push(`Já existe alocação em ${conflito.servico} no mesmo turno.`)
+        return { mes, residente, slot, ocupacao, status, conflito, pendencias, motivos }
     }
 
     return (
@@ -330,15 +392,15 @@ function FilaTrocas({ acervo, acoes }: {
                     <ul className="escala-lista-limpa">
                         {pendentes.map((pedido) => {
                             const dados = contexto(pedido)
-                            const pode = podeAprovarTroca(acervo, pedido)
+                            const pode = podeAprovarTroca(acervo, pedido) && dados.motivos.length === 0
                             const atual = pedido.alocacaoAtualId
                                 ? slots.get(acervo.alocacoes.find((alocacao) => alocacao.id === pedido.alocacaoAtualId)?.slotId || "")
                                 : undefined
                             const solicitarAprovacao = () => {
-                                if (dados.slot && dados.mes) abrirDecisao(pedido.id, dados.residente?.nomeCompleto || "Residente", dados.slot, dados.mes, true)
+                                if (dados.slot && dados.mes) abrirDecisao(pedido.id, dados.residente?.nomeCompleto || "Residente", dados.slot, dados.mes, true, dados.motivos)
                             }
                             const solicitarRecusa = () => {
-                                if (dados.slot && dados.mes) abrirDecisao(pedido.id, dados.residente?.nomeCompleto || "Residente", dados.slot, dados.mes, false)
+                                if (dados.slot && dados.mes) abrirDecisao(pedido.id, dados.residente?.nomeCompleto || "Residente", dados.slot, dados.mes, false, dados.motivos)
                             }
                             return (
                                 <li key={pedido.id} className="escala-pedido">
@@ -368,6 +430,14 @@ function FilaTrocas({ acervo, acoes }: {
                                     {dados.conflito ? (
                                         <p className="escala-texto-mini">Atenção: já existe alocação em {dados.conflito.servico} no mesmo turno.</p>
                                     ) : null}
+                                    {dados.motivos.length > 0 ? (
+                                        <div className="escala-alerta">
+                                            <p className="escala-alerta-titulo"><Icone nome="alerta" tamanho={15} /> Não é possível aprovar</p>
+                                            <ul className="escala-alerta-lista">
+                                                {dados.motivos.map((motivo) => <li key={motivo} className="escala-texto-fraco">{motivo}</li>)}
+                                            </ul>
+                                        </div>
+                                    ) : null}
                                     {dados.pendencias.length > 0 ? (
                                         <div className="escala-linha">
                                             <span className="escala-texto-mini">Cumpre requisito pendente:</span>
@@ -381,7 +451,6 @@ function FilaTrocas({ acervo, acoes }: {
                                         <button type="button" className="escala-botao escala-botao-perigo escala-botao-pequeno" onClick={solicitarRecusa}>
                                             Recusar
                                         </button>
-                                        {!pode ? <span className="escala-texto-mini">A vaga desejada está sem capacidade neste mês.</span> : null}
                                     </div>
                                 </li>
                             )
@@ -393,7 +462,6 @@ function FilaTrocas({ acervo, acoes }: {
             <section className="escala-secao">
                 <div className="escala-secao-cabecalho">
                     <h3 className="escala-secao-titulo">Decisões recentes</h3>
-
                 </div>
                 {decididos.length === 0 ? (
                     <p className="escala-texto-fraco">Nenhuma decisão registrada ainda.</p>
@@ -423,7 +491,6 @@ function FilaTrocas({ acervo, acoes }: {
                     onFechar={fecharDecisao}
                     rodape={(
                         <>
-                            <span className="escala-texto-mini">{decisao.aprovado ? "A alocação muda assim que você confirmar." : "A escala original continua como está."}</span>
                             <button type="button" className="escala-botao" onClick={fecharDecisao}>Cancelar</button>
                             <button type="button" className="escala-botao escala-botao-primario" onClick={confirmar}>
                                 {decisao.aprovado ? "Confirmar aprovação" : "Confirmar recusa"}
@@ -431,6 +498,9 @@ function FilaTrocas({ acervo, acoes }: {
                         </>
                     )}
                 >
+                    {decisao.motivos.length > 0 ? (
+                        <Aviso tom="erro">{decisao.motivos.join(" ")}</Aviso>
+                    ) : null}
                     <Campo rotulo="Nota da decisão (opcional)">
                         <textarea className="escala-campo-area" value={nota} onChange={(evento) => setNota(evento.target.value)} maxLength={400} placeholder="Ex.: ajustado com a preceptoria do serviço" />
                     </Campo>
@@ -450,7 +520,7 @@ interface DialogoAlocarProps {
     slotInicial: Slot | null
     acoes: AcoesEscala
     onFechar: () => void
-    onConcluir: (texto: string) => void
+    onConcluir: (texto: string, comFalhas: boolean) => void
 }
 
 function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFechar, onConcluir }: DialogoAlocarProps) {
@@ -477,11 +547,17 @@ function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFe
     const podeMultiplo = residente?.variante === "taua"
     const slotIdsEfetivos = podeMultiplo ? slotIds : slotIds.slice(0, 1)
     const selecionadas = ocupacoes.filter((ocupacao) => slotIdsEfetivos.includes(ocupacao.slot.id))
-    const selecionada = selecionadas[0]
-    const avisos = residenteId && slotIdsEfetivos.length === 1 && selecionada
-        ? avisosDeAlocacao(acervo, residenteId, selecionada.slot.id, mes.id)
+    const slotsSelecionados = slotIdsEfetivos
+        .map((id) => acervo.slots.find((item) => item.id === id))
+        .filter((item): item is Slot => Boolean(item))
+    const avisosBase = residenteId
+        ? Array.from(new Set(slotIdsEfetivos.flatMap((id) => avisosDeAlocacao(acervo, residenteId, id, mes.id))))
         : []
-    const bloqueado = avisos.some(avisoBloqueante)
+    const conflitoTurno = slotsSelecionados.length > 1 && slotsSelecionados.some((slot, indice) => (
+        slotsSelecionados.slice(indice + 1).some((outro) => outro.diaSemana === slot.diaSemana && outro.turno === slot.turno)
+    ))
+    const avisos = conflitoTurno ? [...avisosBase, "Há dois ambulatórios selecionados no mesmo dia e turno."] : avisosBase
+    const bloqueado = avisos.length > 0
 
     const aoMudarResidente = (evento: React.ChangeEvent<HTMLSelectElement>) => {
         setResidenteId(evento.target.value)
@@ -521,12 +597,16 @@ function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFe
             setErro(falhas[0] || "Não foi possível alocar.")
             return
         }
+        const nomes = selecionadas.map((item) => item.slot.servico).join(", ")
+        const residenteNome = residente?.nomeCompleto || "Residente"
         if (falhas.length > 0) {
-            setErro(`${sucesso} alocação(ões) feita(s). Algumas não foram concluídas: ${falhas[0]}`)
+            onConcluir(
+                `${sucesso} ${sucesso === 1 ? "alocação registrada" : "alocações registradas"} para ${residenteNome}; ${falhas.length} ${falhas.length === 1 ? "falhou" : "falharam"}: ${falhas.join("; ")}. Revise a grade e tente novamente se necessário.`,
+                true,
+            )
             return
         }
-        const nomes = selecionadas.map((item) => item.slot.servico).join(", ")
-        onConcluir(`${residente?.nomeCompleto || "Residente"} alocado em ${nomes || "ambulatório"} · ${mes.rotulo}.`)
+        onConcluir(`${residenteNome} alocado em ${nomes || "ambulatório"} · ${mes.rotulo}.`, false)
     }
 
     return (
@@ -537,7 +617,6 @@ function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFe
             onFechar={onFechar}
             rodape={(
                 <>
-                    <span className="escala-texto-mini">A capacidade e o mesmo-turno são conferidos na hora.</span>
                     <button type="button" className="escala-botao" onClick={onFechar}>Cancelar</button>
                     <button type="button" className="escala-botao escala-botao-primario" onClick={enviar} disabled={bloqueado || !residenteId || slotIdsEfetivos.length === 0}>
                         Alocar
@@ -555,10 +634,10 @@ function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFe
                     ))}
                 </select>
             </Campo>
-            <Campo rotulo="Observação" dica="Opcional; aparece junto ao nome na escala.">
+            <Campo rotulo="Observação">
                 <input className="escala-campo" value={observacao} onChange={(evento) => setObservacao(evento.target.value)} placeholder="Ex.: reposição" />
             </Campo>
-            <Campo rotulo="Buscar ambulatório" dica="Nome do serviço, área ou local.">
+            <Campo rotulo="Buscar ambulatório">
                 <input className="escala-campo" type="search" value={busca} onChange={aoBuscar} placeholder="Ex.: Geriatria, HUWC, saúde mental" />
             </Campo>
             {podeMultiplo ? <Aviso tom="neutro">Residente Tauá: você pode selecionar mais de um ambulatório neste mês.</Aviso> : null}
@@ -602,7 +681,7 @@ function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFe
             ) : null}
             {avisos.length > 0 ? (
                 <div className="escala-alerta">
-                    <p className="escala-alerta-titulo"><Icone nome="alerta" tamanho={15} /> Conferir antes de alocar</p>
+                    <p className="escala-alerta-titulo"><Icone nome="alerta" tamanho={15} /> Impedimento para alocar</p>
                     <ul className="escala-alerta-lista">
                         {avisos.map((aviso) => <li key={aviso} className="escala-texto-fraco">{aviso}</li>)}
                     </ul>
@@ -614,15 +693,41 @@ function DialogoAlocar({ acervo, mes, residenteInicial, slotInicial, acoes, onFe
 }
 
 interface DialogoSlotProps {
+    acervo: AcervoEscala
     onFechar: () => void
     onSalvar: (dados: DadosNovoSlot) => void
 }
 
-function DialogoNovoSlot({ onFechar, onSalvar, slot }: DialogoSlotProps & { slot?: Slot }) {
-    const [servico, setServico] = useState(slot?.servico || "")
+function tipoDoServicoCatalogo(acervo: AcervoEscala, nome: string): TipoServico {
+    const item = acervo.servicos.find((s) => s.nome.trim().toLowerCase() === nome.trim().toLowerCase())
+    if (!item) return "optional"
+    if (item.obrigatorio === true) return "mandatory"
+    if (item.obrigatorio === false) return "optional"
+    if (item.parentId) {
+        const pai = acervo.servicos.find((s) => s.id === item.parentId)
+        if (pai?.obrigatorio === true) return "mandatory"
+        if (pai?.obrigatorio === false) return "optional"
+    }
+    return "optional"
+}
 
+function ChipSeletor({ opcoes, valor, onChange, ariaLabel }: { opcoes: { valor: string; rotulo: string }[]; valor: string; onChange: (valor: string) => void; ariaLabel: string }) {
+    return (
+        <div className="escala-linha" role="radiogroup" aria-label={ariaLabel} style={{ gap: "var(--space-2)", flexWrap: "wrap" }}>
+            {opcoes.map((opcao) => (
+                <button key={opcao.valor} type="button" className={`escala-botao escala-botao-pequeno${valor === opcao.valor ? " escala-botao-primario" : ""}`} aria-pressed={valor === opcao.valor} onClick={() => onChange(opcao.valor)}>
+                    {opcao.rotulo}
+                </button>
+            ))}
+        </div>
+    )
+}
 
-    const [tipo, setTipo] = useState<TipoServico>(slot?.tipo || "mandatory")
+function DialogoNovoSlot({ acervo, onFechar, onSalvar, slot }: DialogoSlotProps & { slot?: Slot }) {
+    const servicos = acervo.servicos.filter((s) => s.ativo).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    const locais = acervo.locais.filter((l) => l.ativo).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    const [servico, setServico] = useState(slot?.servico || servicos[0]?.nome || "")
+    const [tipo, setTipo] = useState<TipoServico>(slot?.tipo || tipoDoServicoCatalogo(acervo, slot?.servico || servicos[0]?.nome || ""))
     const [diaSemana, setDiaSemana] = useState(slot ? String(slot.diaSemana) : "1")
     const [turno, setTurno] = useState<"morning" | "afternoon">(slot?.turno || "morning")
     const [horaInicio, setHoraInicio] = useState(slot?.horaInicio || "")
@@ -631,9 +736,14 @@ function DialogoNovoSlot({ onFechar, onSalvar, slot }: DialogoSlotProps & { slot
     const [capacidade, setCapacidade] = useState(slot ? String(slot.capacidade) : "1")
     const [erro, setErro] = useState("")
 
+    const aoMudarServico = (nome: string) => {
+        setServico(nome)
+        setTipo(tipoDoServicoCatalogo(acervo, nome))
+    }
+
     const salvar = () => {
         if (!servico.trim()) {
-            setErro("Informe o nome do serviço.")
+            setErro("Informe o serviço.")
             return
         }
         const numero = Number(capacidade)
@@ -653,7 +763,6 @@ function DialogoNovoSlot({ onFechar, onSalvar, slot }: DialogoSlotProps & { slot
     return (
         <Dialogo
             titulo={slot ? "Editar ambulatório" : "Novo ambulatório"}
-
             largo
             onFechar={onFechar}
             rodape={(
@@ -665,28 +774,21 @@ function DialogoNovoSlot({ onFechar, onSalvar, slot }: DialogoSlotProps & { slot
         >
             <div className="escala-grade-2">
                 <Campo rotulo="Serviço">
-                    <input className="escala-campo" value={servico} onChange={(evento) => setServico(evento.target.value)} placeholder="Ex.: Endocrinologia" />
-                </Campo>
-                <Campo rotulo="Tipo">
-                    <select className="escala-campo" value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoServico)}>
-                        <option value="mandatory">Obrigatório</option>
-                        <option value="optional">Opcional</option>
+                    <select className="escala-campo" value={servico} onChange={(evento) => aoMudarServico(evento.target.value)}>
+                        <option value="">Selecione</option>
+                        {servicos.map((item) => <option key={item.id} value={item.nome}>{item.nome}</option>)}
                     </select>
+                </Campo>
+                <Campo rotulo="Tipo (do catálogo)">
+                    <div className="escala-linha" style={{ gap: "var(--space-2)", minHeight: "var(--control-h)" }}>
+                        <Chip tom={tipo === "mandatory" ? "acento" : "neutro"}>{TIPO_ROTULO[tipo]}</Chip>
+                    </div>
                 </Campo>
                 <Campo rotulo="Dia da semana">
-                    <select className="escala-campo" value={diaSemana} onChange={(evento) => setDiaSemana(evento.target.value)}>
-                        <option value="1">Segunda</option>
-                        <option value="2">Terça</option>
-                        <option value="3">Quarta</option>
-                        <option value="4">Quinta</option>
-                        <option value="5">Sexta</option>
-                    </select>
+                    <ChipSeletor ariaLabel="Dia da semana" valor={diaSemana} onChange={setDiaSemana} opcoes={[{ valor: "1", rotulo: "Seg" }, { valor: "2", rotulo: "Ter" }, { valor: "3", rotulo: "Qua" }, { valor: "4", rotulo: "Qui" }, { valor: "5", rotulo: "Sex" }]} />
                 </Campo>
                 <Campo rotulo="Turno">
-                    <select className="escala-campo" value={turno} onChange={(evento) => setTurno(evento.target.value as "morning" | "afternoon")}>
-                        <option value="morning">Manhã</option>
-                        <option value="afternoon">Tarde</option>
-                    </select>
+                    <ChipSeletor ariaLabel="Turno" valor={turno} onChange={(v) => setTurno(v === "afternoon" ? "afternoon" : "morning")} opcoes={[{ valor: "morning", rotulo: "Manhã" }, { valor: "afternoon", rotulo: "Tarde" }]} />
                 </Campo>
                 <Campo rotulo="Horário de início">
                     <input className="escala-campo" value={horaInicio} onChange={(evento) => setHoraInicio(evento.target.value)} placeholder="07:30" />
@@ -695,7 +797,10 @@ function DialogoNovoSlot({ onFechar, onSalvar, slot }: DialogoSlotProps & { slot
                     <input className="escala-campo" type="number" min="1" step="1" value={capacidade} onChange={(evento) => setCapacidade(evento.target.value)} />
                 </Campo>
                 <Campo rotulo="Local">
-                    <input className="escala-campo" value={local} onChange={(evento) => setLocal(evento.target.value)} placeholder="Ex.: HUWC · Policlínicas" />
+                    <select className="escala-campo" value={local} onChange={(evento) => setLocal(evento.target.value)}>
+                        <option value="">Selecione</option>
+                        {locais.map((item) => <option key={item.id} value={item.nome}>{item.nome}</option>)}
+                    </select>
                 </Campo>
                 <Campo rotulo="Preceptor">
                     <input className="escala-campo" value={preceptor} onChange={(evento) => setPreceptor(evento.target.value)} placeholder="Nome completo" />
@@ -706,23 +811,21 @@ function DialogoNovoSlot({ onFechar, onSalvar, slot }: DialogoSlotProps & { slot
     )
 }
 
-function TabelaCatalogo({ tipo, itens, corAbertaId, editandoId, aoIniciarEdicao, aoEditar, aoAlternarCor, aoEscolherCor, aoFecharCor }: {
-    tipo: "servico" | "local"
+function TabelaLocaisCatalogo({ itens, corAbertaId, editandoId, aoIniciarEdicao, aoEditar, aoAlternarCor, aoEscolherCor, aoFecharCor }: {
     itens: CatalogoItem[]
     corAbertaId: string | null
     editandoId: string | null
-    aoIniciarEdicao: (tipo: "servico" | "local", id: string) => void
-    aoEditar: (tipo: "servico" | "local", id: string, nome: string, cor: string) => void
-    aoAlternarCor: (tipo: "servico" | "local", id: string) => void
-    aoEscolherCor: (tipo: "servico" | "local", item: CatalogoItem, cor: string) => void
+    aoIniciarEdicao: (id: string) => void
+    aoEditar: (id: string, nome: string, cor: string) => void
+    aoAlternarCor: (id: string) => void
+    aoEscolherCor: (item: CatalogoItem, cor: string) => void
     aoFecharCor: () => void
 }) {
-    const rotulo = tipo === "servico" ? "Serviço" : "Local"
     return (
         <div className="escala-tabela-rolagem">
             <table className="escala-tabela escala-tabela-catalogo">
                 <thead>
-                    <tr><th scope="col">{rotulo}</th>{tipo === "local" ? <th scope="col">Cor</th> : null}</tr>
+                    <tr><th scope="col">Local</th><th scope="col">Cor</th></tr>
                 </thead>
                 <tbody>
                     {itens.map((item) => {
@@ -732,28 +835,28 @@ function TabelaCatalogo({ tipo, itens, corAbertaId, editandoId, aoIniciarEdicao,
                             <tr key={item.id}>
                                 <td className="escala-celula-nome">
                                     {editando ? (
-                                        <input className="escala-campo escala-campo-chip" aria-label={`Nome do ${rotulo.toLowerCase()}`} autoFocus defaultValue={item.nome} onBlur={(evento) => aoEditar(tipo, item.id, evento.target.value, item.cor)} />
+                                        <input className="escala-campo escala-campo-chip" aria-label="Nome do local" autoFocus defaultValue={item.nome} onBlur={(evento) => aoEditar(item.id, evento.target.value, item.cor)} />
                                     ) : (
-                                        <button type="button" className="escala-nome-editavel" onClick={() => aoIniciarEdicao(tipo, item.id)}>{item.nome}</button>
+                                        <button type="button" className="escala-nome-editavel" onClick={() => aoIniciarEdicao(item.id)}>{item.nome}</button>
                                     )}
                                 </td>
-                                {tipo === "local" ? <td>
+                                <td>
                                     <div className="escala-cor-ancora">
-                                        <button type="button" className="escala-paleta-cor-atual" aria-label={`Alterar cor do ${rotulo.toLowerCase()}`} aria-expanded={aberta} style={{ background: item.cor }} onClick={() => aoAlternarCor(tipo, item.id)} />
+                                        <button type="button" className="escala-paleta-cor-atual" aria-label="Alterar cor do local" aria-expanded={aberta} style={{ background: item.cor }} onClick={() => aoAlternarCor(item.id)} />
                                         {aberta ? (
                                             <>
                                                 <div className="escala-popover-fundo" onClick={aoFecharCor} />
                                                 <div className="escala-paleta-popover" role="dialog" aria-label={`Cor de ${item.nome}`}>
                                                     <div className="escala-paleta">
                                                         {PALETA_LOCAL.map((cor) => (
-                                                            <button key={cor.claro} type="button" className="escala-paleta-cor" aria-label={cor.claro} aria-pressed={item.cor === cor.claro || item.cor === cor.escuro} style={{ "--paleta-claro": cor.claro, "--paleta-escuro": cor.escuro, background: "var(--paleta-claro)" } as React.CSSProperties} onClick={() => aoEscolherCor(tipo, item, cor.claro)} />
+                                                            <button key={cor.claro} type="button" className="escala-paleta-cor" aria-label={cor.claro} aria-pressed={item.cor === cor.claro || item.cor === cor.escuro} style={{ "--paleta-claro": cor.claro, "--paleta-escuro": cor.escuro, background: "var(--paleta-claro)" } as React.CSSProperties} onClick={() => aoEscolherCor(item, cor.claro)} />
                                                         ))}
                                                     </div>
                                                 </div>
                                             </>
                                         ) : null}
                                     </div>
-                                </td> : null}
+                                </td>
                             </tr>
                         )
                     })}
@@ -763,55 +866,181 @@ function TabelaCatalogo({ tipo, itens, corAbertaId, editandoId, aoIniciarEdicao,
     )
 }
 
+function obrigatorioServicoTexto(item: CatalogoItem): string {
+    if (item.obrigatorio === true) return "mandatory"
+    if (item.obrigatorio === false) return "optional"
+    return "inherit"
+}
+
 function Catalogo({ acervo, acoes }: { acervo: AcervoEscala; acoes: AcoesEscala }) {
     const [corAberta, setCorAberta] = useState<{ tipo: "servico" | "local"; id: string } | null>(null)
     const [editando, setEditando] = useState<{ tipo: "servico" | "local"; id: string } | null>(null)
+    const [novoServico, setNovoServico] = useState(false)
+    const [novoNome, setNovoNome] = useState("")
+    const [novoPai, setNovoPai] = useState("")
+    const [novoObrigatorio, setNovoObrigatorio] = useState<boolean | null>(null)
     const servicos = acervo.servicos.filter((item) => item.ativo).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
     const locais = acervo.locais.filter((item) => item.ativo).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-    function iniciarEdicao(tipo: "servico" | "local", id: string) {
-        setEditando({ tipo, id })
+    const pais = servicos.filter((item) => !item.parentId)
+    const filhosPorPai = new Map<string, CatalogoItem[]>()
+    servicos.forEach((item) => {
+        if (!item.parentId) return
+        const lista = filhosPorPai.get(item.parentId) || []
+        lista.push(item)
+        filhosPorPai.set(item.parentId, lista)
+    })
+    const linhasServicos: CatalogoItem[] = []
+    pais.forEach((pai) => {
+        linhasServicos.push(pai)
+        const filhos = (filhosPorPai.get(pai.id) || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+        filhos.forEach((filho) => linhasServicos.push(filho))
+    })
+    // órfãos (pai inativo/inexistente)
+    servicos.forEach((item) => {
+        if (item.parentId && !pais.find((p) => p.id === item.parentId)) linhasServicos.push(item)
+    })
+
+    function iniciarEdicaoLocal(id: string) {
+        setEditando({ tipo: "local", id })
     }
-    function editar(tipo: "servico" | "local", id: string, nome: string, cor: string) {
-        acoes.editarCatalogo(tipo, id, nome, cor)
+    function editarLocal(id: string, nome: string, cor: string) {
+        acoes.editarCatalogo("local", id, nome, cor)
         setEditando(null)
     }
-    function alternarCor(tipo: "servico" | "local", id: string) {
-        setCorAberta((atual) => (atual && atual.tipo === tipo && atual.id === id ? null : { tipo, id }))
+    function alternarCorLocal(id: string) {
+        setCorAberta((atual) => (atual && atual.tipo === "local" && atual.id === id ? null : { tipo: "local", id }))
     }
-    function escolherCor(tipo: "servico" | "local", item: CatalogoItem, cor: string) {
-        acoes.editarCatalogo(tipo, item.id, item.nome, cor)
+    function escolherCorLocal(item: CatalogoItem, cor: string) {
+        acoes.editarCatalogo("local", item.id, item.nome, cor)
         setCorAberta(null)
     }
     function fecharCor() {
         setCorAberta(null)
     }
+    function iniciarEdicaoServico(id: string) {
+        setEditando({ tipo: "servico", id })
+    }
+    function salvarNomeServico(item: CatalogoItem, nome: string) {
+        const novo = nome.trim()
+        if (!novo) { setEditando(null); return }
+        acoes.editarServico(item.id, { nome: novo, cor: item.cor, parentId: item.parentId, obrigatorio: item.obrigatorio, contaRequisito: item.contaRequisito })
+        setEditando(null)
+    }
+    function mudarObrigatorioServico(item: CatalogoItem, valor: string) {
+        const obrigatorio = valor === "mandatory" ? true : valor === "optional" ? false : null
+        acoes.editarServico(item.id, { nome: item.nome, cor: item.cor, parentId: item.parentId, obrigatorio, contaRequisito: item.contaRequisito })
+    }
+    function mudarPaiServico(item: CatalogoItem, valor: string) {
+        const parentId = valor || null
+        acoes.editarServico(item.id, { nome: item.nome, cor: item.cor, parentId, obrigatorio: item.obrigatorio, contaRequisito: item.contaRequisito })
+    }
+    function salvarNovoServico() {
+        const nome = novoNome.trim()
+        if (!nome) return
+        acoes.criarServico({ nome, cor: PALETA_LOCAL[0].claro, parentId: novoPai || null, obrigatorio: novoObrigatorio, contaRequisito: true })
+        setNovoServico(false)
+        setNovoNome("")
+        setNovoPai("")
+        setNovoObrigatorio(null)
+    }
+
     return (
         <div className="escala-conteudo">
             <section className="escala-secao">
-                <div className="escala-secao-cabecalho"><h3 className="escala-secao-titulo">Serviços</h3></div>
-                <TabelaCatalogo
-                    tipo="servico"
-                    itens={servicos}
-                    corAbertaId={null}
-                    editandoId={editando?.tipo === "servico" ? editando.id : null}
-                    aoIniciarEdicao={iniciarEdicao}
-                    aoEditar={editar}
-                    aoAlternarCor={() => undefined}
-                    aoEscolherCor={() => undefined}
-                    aoFecharCor={fecharCor}
-                />
+                <div className="escala-secao-topo">
+                    <div className="escala-secao-cabecalho">
+                        <h3 className="escala-secao-titulo">Serviços</h3>
+                    </div>
+                    <button type="button" className="escala-botao escala-botao-suave escala-botao-pequeno" onClick={() => setNovoServico(true)}>
+                        <Icone nome="mais" tamanho={14} /> Novo serviço
+                    </button>
+                </div>
+                <div className="escala-tabela-rolagem">
+                    <table className="escala-tabela escala-tabela-catalogo">
+                        <thead>
+                            <tr>
+                                <th scope="col">Serviço / subserviço</th>
+                                <th scope="col">Obrigatório</th>
+                                <th scope="col">Subserviço de</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {linhasServicos.map((item) => {
+                                const editandoNome = editando?.tipo === "servico" && editando.id === item.id
+                                const ehSub = Boolean(item.parentId)
+                                return (
+                                    <tr key={item.id}>
+                                        <td className="escala-celula-nome">
+                                            <div className="escala-linha" style={{ gap: "var(--space-2)", paddingLeft: ehSub ? "var(--space-4)" : "0px" }}>
+                                                {ehSub ? <span className="escala-texto-mini">↳</span> : null}
+                                                {editandoNome ? (
+                                                    <input className="escala-campo escala-campo-chip" aria-label="Nome do serviço" autoFocus defaultValue={item.nome} onBlur={(evento) => salvarNomeServico(item, evento.target.value)} />
+                                                ) : (
+                                                    <button type="button" className="escala-nome-editavel" onClick={() => iniciarEdicaoServico(item.id)}>{item.nome}</button>
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <select className="escala-campo" aria-label={`Obrigatoriedade de ${item.nome}`} value={obrigatorioServicoTexto(item)} onChange={(evento) => mudarObrigatorioServico(item, evento.target.value)}>
+                                                <option value="mandatory">Obrigatório</option>
+                                                <option value="optional">Opcional</option>
+                                                <option value="inherit">{ehSub ? "Herdar do serviço" : "Não definido"}</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select className="escala-campo" aria-label={`Serviço pai de ${item.nome}`} value={item.parentId || ""} onChange={(evento) => mudarPaiServico(item, evento.target.value)}>
+                                                <option value="">{ehSub ? "(sem pai)" : "— (serviço principal)"}</option>
+                                                {pais.filter((p) => p.id !== item.id).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                                            </select>
+                                        </td>
+                                    </tr>
+                                )
+                            })}
+                        </tbody>
+                    </table>
+                </div>
             </section>
+            {novoServico ? (
+                <Dialogo
+                    titulo="Novo serviço"
+                    onFechar={() => setNovoServico(false)}
+                    rodape={(
+                        <>
+                            <button type="button" className="escala-botao" onClick={() => setNovoServico(false)}>Cancelar</button>
+                            <button type="button" className="escala-botao escala-botao-primario" onClick={salvarNovoServico} disabled={!novoNome.trim()}>Criar serviço</button>
+                        </>
+                    )}
+                >
+                    <div className="escala-grade-2">
+                        <Campo rotulo="Nome">
+                            <input className="escala-campo" value={novoNome} onChange={(evento) => setNovoNome(evento.target.value)} placeholder="Nome do serviço" autoFocus />
+                        </Campo>
+                        <Campo rotulo="Serviço pai">
+                            <select className="escala-campo" value={novoPai} onChange={(evento) => setNovoPai(evento.target.value)}>
+                                <option value="">Serviço principal</option>
+                                {pais.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
+                            </select>
+                        </Campo>
+                        <Campo rotulo="Regra">
+                            <select className="escala-campo" value={novoObrigatorio === true ? "mandatory" : novoObrigatorio === false ? "optional" : "inherit"} onChange={(evento) => setNovoObrigatorio(evento.target.value === "mandatory" ? true : evento.target.value === "optional" ? false : null)}>
+                                <option value="mandatory">Obrigatório</option>
+                                <option value="optional">Opcional</option>
+                                <option value="inherit">Herdar do serviço</option>
+                            </select>
+                        </Campo>
+                    </div>
+                </Dialogo>
+            ) : null}
             <section className="escala-secao">
                 <div className="escala-secao-cabecalho"><h3 className="escala-secao-titulo">Locais</h3></div>
-                <TabelaCatalogo
-                    tipo="local"
+                <TabelaLocaisCatalogo
                     itens={locais}
                     corAbertaId={corAberta?.tipo === "local" ? corAberta.id : null}
                     editandoId={editando?.tipo === "local" ? editando.id : null}
-                    aoIniciarEdicao={iniciarEdicao}
-                    aoEditar={editar}
-                    aoAlternarCor={alternarCor}
-                    aoEscolherCor={escolherCor}
+                    aoIniciarEdicao={iniciarEdicaoLocal}
+                    aoEditar={editarLocal}
+                    aoAlternarCor={alternarCorLocal}
+                    aoEscolherCor={escolherCorLocal}
                     aoFecharCor={fecharCor}
                 />
             </section>
@@ -829,6 +1058,7 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
 }) {
     const slot = ocupacao.slot
     const fechado = ocupacao.estado === "closed"
+    const mesFechado = mes.estado === "closed"
     const [servico, setServico] = useState(slot.servico)
     const [tipo, setTipo] = useState<TipoServico>(slot.tipo)
     const [diaSemana, setDiaSemana] = useState(String(slot.diaSemana))
@@ -851,9 +1081,18 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
         .slice()
         .sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto, "pt-BR"))
 
+    const aoMudarServico = (nome: string) => {
+        setServico(nome)
+        setTipo(tipoDoServicoCatalogo(acervo, nome))
+    }
+
     const salvar = () => {
         if (!servico.trim()) {
             setErro("Informe o serviço.")
+            return
+        }
+        if (mesFechado) {
+            setErro("O mês está fechado para alterações.")
             return
         }
         const numero = Number(capacidade)
@@ -887,6 +1126,10 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
     }
 
     const alternarFechamento = () => {
+        if (mesFechado) {
+            setErro("O mês está fechado para alterações.")
+            return
+        }
         acoes.fecharSlot(slot.id, mes.id, !fechado)
         onMensagem(fechado ? `${slot.servico} reaberto em ${mes.rotulo}.` : `${slot.servico} fechado em ${mes.rotulo}.`)
         onFechar()
@@ -920,37 +1163,29 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
                 <button type="button" className="escala-botao escala-botao-pequeno" onClick={() => setEditandoDados((atual) => !atual)}>
                     {editandoDados ? "Cancelar edição" : "Alterar dados"}
                 </button>
-                <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={alternarFechamento}>
+                <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={alternarFechamento} disabled={mesFechado}>
                     {fechado ? `Reabrir em ${mes.rotulo}` : `Fechar em ${mes.rotulo}`}
                 </button>
             </div>
+            {mesFechado ? <Aviso tom="erro">Mês fechado para alterações.</Aviso> : null}
             {editandoDados ? (
             <div className="escala-grade-2">
                 <Campo rotulo="Serviço">
-                    <select className="escala-campo" value={servico} onChange={(evento) => setServico(evento.target.value)}>
+                    <select className="escala-campo" value={servico} onChange={(evento) => aoMudarServico(evento.target.value)}>
+                        <option value="">Selecione</option>
                         {servicosAtivos.map((item) => <option key={item.id} value={item.nome}>{item.nome}</option>)}
                     </select>
                 </Campo>
-                <Campo rotulo="Tipo">
-                    <select className="escala-campo" value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoServico)}>
-                        <option value="mandatory">Obrigatório</option>
-                        <option value="optional">Opcional</option>
-                    </select>
+                <Campo rotulo="Tipo (do catálogo)">
+                    <div className="escala-linha" style={{ gap: "var(--space-2)", minHeight: "var(--control-h)" }}>
+                        <Chip tom={tipo === "mandatory" ? "acento" : "neutro"}>{TIPO_ROTULO[tipo]}</Chip>
+                    </div>
                 </Campo>
                 <Campo rotulo="Dia da semana">
-                    <select className="escala-campo" value={diaSemana} onChange={(evento) => setDiaSemana(evento.target.value)}>
-                        <option value="1">Segunda</option>
-                        <option value="2">Terça</option>
-                        <option value="3">Quarta</option>
-                        <option value="4">Quinta</option>
-                        <option value="5">Sexta</option>
-                    </select>
+                    <ChipSeletor ariaLabel="Dia da semana" valor={diaSemana} onChange={setDiaSemana} opcoes={[{ valor: "1", rotulo: "Seg" }, { valor: "2", rotulo: "Ter" }, { valor: "3", rotulo: "Qua" }, { valor: "4", rotulo: "Qui" }, { valor: "5", rotulo: "Sex" }]} />
                 </Campo>
                 <Campo rotulo="Turno">
-                    <select className="escala-campo" value={turno} onChange={(evento) => setTurno(evento.target.value as "morning" | "afternoon")}>
-                        <option value="morning">Manhã</option>
-                        <option value="afternoon">Tarde</option>
-                    </select>
+                    <ChipSeletor ariaLabel="Turno" valor={turno} onChange={(v) => setTurno(v === "afternoon" ? "afternoon" : "morning")} opcoes={[{ valor: "morning", rotulo: "Manhã" }, { valor: "afternoon", rotulo: "Tarde" }]} />
                 </Campo>
                 <Campo rotulo="Horário de início">
                     <input className="escala-campo" value={horaInicio} onChange={(evento) => setHoraInicio(evento.target.value)} placeholder="07:30" />
@@ -960,7 +1195,7 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
                 </Campo>
                 <Campo rotulo="Local">
                     <select className="escala-campo" value={local} onChange={(evento) => setLocal(evento.target.value)}>
-                        <option value="">Local não informado</option>
+                        <option value="">Selecione</option>
                         {locaisAtivos.map((item) => <option key={item.id} value={item.nome}>{item.nome}</option>)}
                     </select>
                 </Campo>
@@ -983,7 +1218,7 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
                                     <span className="escala-pessoa-nome">{residente ? nomeResidenteLista(residente, acervo.residentes).replace(/ \([^)]*\)$/, "") : `${alocacao.nomeBruto || "Sem correspondência"} (planilha)`}{alocacao.observacao ? ` (${alocacao.observacao})` : ""}</span>
                                     {residente ? <Chip tom={residente.cohort === "R1" ? "r1" : residente.cohort === "R2" ? "r2" : residente.cohort === "R3" ? "r3" : "neutro"}>{COHORT_ROTULO[residente.cohort]}</Chip> : null}
                                     <span className="escala-empurra">
-                                        <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => acoes.removerAlocacao(alocacao.id)}>
+                                        <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => acoes.removerAlocacao(alocacao.id)} disabled={mesFechado}>
                                             Remover
                                         </button>
                                     </span>
@@ -996,16 +1231,16 @@ function DialogoEditarAmbulatorio({ acervo, mes, ocupacao, acoes, onFechar, onMe
                     </ul>
                 )}
                 <Campo rotulo="Observação da alocação">
-                    <input className="escala-campo" value={observacaoNova} onChange={(evento) => setObservacaoNova(evento.target.value)} placeholder="Ex.: reposição" disabled={fechado} />
+                    <input className="escala-campo" value={observacaoNova} onChange={(evento) => setObservacaoNova(evento.target.value)} placeholder="Ex.: reposição" disabled={fechado || mesFechado} />
                 </Campo>
                 <div className="escala-linha" style={{ gap: "var(--space-2)" }}>
-                    <select className="escala-campo" aria-label="Alocar residente" value={residenteAlocarId} onChange={(evento) => setResidenteAlocarId(evento.target.value)} disabled={fechado}>
+                    <select className="escala-campo" aria-label="Alocar residente" value={residenteAlocarId} onChange={(evento) => setResidenteAlocarId(evento.target.value)} disabled={fechado || mesFechado}>
                         <option value="">Selecionar residente</option>
                         {residentesDisponiveis.map((item) => (
                             <option key={item.id} value={item.id}>{nomeResidenteLista(item, acervo.residentes)}</option>
                         ))}
                     </select>
-                    <button type="button" className="escala-botao escala-botao-suave escala-botao-pequeno" onClick={alocarSelecionado} disabled={fechado || !residenteAlocarId}>
+                    <button type="button" className="escala-botao escala-botao-suave escala-botao-pequeno" onClick={alocarSelecionado} disabled={fechado || mesFechado || !residenteAlocarId}>
                         Alocar
                     </button>
                 </div>
@@ -1026,17 +1261,17 @@ function CalendarioAnualServico({ acervo }: { acervo: AcervoEscala }) {
         .sort((a, b) => a.localeCompare(b, "pt-BR"))
     const [servicoSelecionado, setServicoSelecionado] = useState("")
     const servico = servicos.includes(servicoSelecionado) ? servicoSelecionado : servicos[0] || ""
-    const [slotSelecionado, setSlotSelecionado] = useState("")
+    const [localSelecionado, setLocalSelecionado] = useState("")
     const [copiadoMes, setCopiadoMes] = useState("")
-    const slotsDoServico = acervo.slots.filter((slot) => slot.ativo && slot.servico === servico)
-        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-    const slotId = slotsDoServico.some((slot) => slot.id === slotSelecionado) ? slotSelecionado : ""
+    const locaisDoServico = Array.from(new Set(acervo.slots.filter((slot) => slot.ativo && slot.servico === servico).map((slot) => slot.local).filter((item): item is string => Boolean(item))))
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+    const localFiltro = locaisDoServico.includes(localSelecionado) ? localSelecionado : ""
     const residentes = new Map(acervo.residentes.map((residente) => [residente.id, nomeResidenteLista(residente, acervo.residentes)]))
     const slots = new Map(acervo.slots.map((slot) => [slot.id, slot]))
     const nomesPorMesTurno = new Map<string, string[]>()
     const alocacoesFiltradas = acervo.alocacoes.filter((alocacao) => {
         const slot = slots.get(alocacao.slotId)
-        return slot?.servico === servico && (!slotId || slot.id === slotId)
+        return slot?.servico === servico && (!localFiltro || slot.local === localFiltro)
     })
 
     alocacoesFiltradas.forEach((alocacao) => {
@@ -1052,19 +1287,30 @@ function CalendarioAnualServico({ acervo }: { acervo: AcervoEscala }) {
     })
 
     const copiarMes = async (mes: Mes) => {
-        const linhas = alocacoesFiltradas
+        const grupos = new Map<string, string[]>()
+        alocacoesFiltradas
             .filter((alocacao) => alocacao.mesId === mes.id)
-            .map((alocacao) => {
+            .forEach((alocacao) => {
                 const slot = slots.get(alocacao.slotId)
-                if (!slot) return null
+                if (!slot) return
                 const residente = alocacao.residenteId ? acervo.residentes.find((item) => item.id === alocacao.residenteId) : null
                 const nomeBase = residente ? nomeResidenteLista(residente, acervo.residentes) : `${alocacao.nomeBruto || "Sem correspondência"} (planilha)`
                 const nome = `${nomeBase}${alocacao.observacao ? ` (${alocacao.observacao})` : ""}`
-                return { slot, nome }
+                const chave = `${slot.diaSemana}|${slot.turno}`
+                const nomes = grupos.get(chave) || []
+                nomes.push(nome)
+                grupos.set(chave, nomes)
             })
-            .filter((item): item is { slot: Slot; nome: string } => item !== null)
-            .sort((a, b) => a.slot.diaSemana - b.slot.diaSemana || a.slot.turno.localeCompare(b.slot.turno) || a.slot.nome.localeCompare(b.slot.nome, "pt-BR"))
-        const texto = [mes.rotulo, ...linhas.map((item) => `${rotuloDiaSemana(item.slot.diaSemana)} ${item.slot.turno === "morning" ? "M" : "T"} · ${item.slot.nome} — ${item.nome}`)].join("\n")
+        const linhas = Array.from(grupos.entries()).map((entrada) => {
+            const partes = entrada[0].split("|")
+            const diaSemana = Number(partes[0])
+            const turno = partes[1] === "afternoon" ? "afternoon" : "morning"
+            const nomes = entrada[1]
+            return { diaSemana, turno, nomes }
+        }).sort((a, b) => a.diaSemana - b.diaSemana || a.turno.localeCompare(b.turno))
+        const localTexto = localFiltro || Array.from(new Set(alocacoesFiltradas.filter((a) => a.mesId === mes.id).map((a) => slots.get(a.slotId)?.local).filter((v): v is string => Boolean(v)))).join(", ")
+        const cabecalho = `${servico} - ${mes.rotulo}${localTexto ? ` - ${localTexto}` : ""}`
+        const texto = [cabecalho, ...linhas.map((item) => `${rotuloDiaSemana(item.diaSemana)} ${item.turno === "morning" ? "M" : "T"} · ${item.nomes.join("; ")}`)].join("\n")
         const sucesso = await escreverClipboard(texto)
         setCopiadoMes(sucesso ? mes.id : "")
     }
@@ -1074,20 +1320,19 @@ function CalendarioAnualServico({ acervo }: { acervo: AcervoEscala }) {
             <div className="escala-secao-topo">
                 <div className="escala-secao-cabecalho">
                     <h3 className="escala-secao-titulo">Residentes por serviço ao longo do ano</h3>
-                    <p className="escala-texto-fraco">Cada linha é um mês; as colunas mostram dia e turno da semana.</p>
                 </div>
                 <div className="escala-linha">
                     <div className="escala-campo-grupo escala-calendario-filtro">
                         <label className="escala-campo-rotulo" htmlFor="escala-servico-calendario">Serviço</label>
-                        <select id="escala-servico-calendario" className="escala-campo" value={servico} onChange={(evento) => { setServicoSelecionado(evento.target.value); setSlotSelecionado("") }}>
+                        <select id="escala-servico-calendario" className="escala-campo" value={servico} onChange={(evento) => { setServicoSelecionado(evento.target.value); setLocalSelecionado("") }}>
                             {servicos.map((item) => <option key={item} value={item}>{item}</option>)}
                         </select>
                     </div>
                     <div className="escala-campo-grupo escala-calendario-filtro">
-                        <label className="escala-campo-rotulo" htmlFor="escala-ambulatorio-calendario">Ambulatório</label>
-                        <select id="escala-ambulatorio-calendario" className="escala-campo" value={slotId} onChange={(evento) => setSlotSelecionado(evento.target.value)}>
-                            <option value="">Todos do serviço</option>
-                            {slotsDoServico.map((slot) => <option key={slot.id} value={slot.id}>{slot.nome}</option>)}
+                        <label className="escala-campo-rotulo" htmlFor="escala-local-calendario">Local</label>
+                        <select id="escala-local-calendario" className="escala-campo" value={localFiltro} onChange={(evento) => setLocalSelecionado(evento.target.value)}>
+                            <option value="">Todos os locais</option>
+                            {locaisDoServico.map((item) => <option key={item} value={item}>{item}</option>)}
                         </select>
                     </div>
                 </div>
@@ -1119,7 +1364,7 @@ function CalendarioAnualServico({ acervo }: { acervo: AcervoEscala }) {
                         </tbody>
                     </table>
                 </div>
-            ) : <Vazio titulo="Nenhum serviço cadastrado" texto="Cadastre um serviço para ver as alocações por mês e turno." />}
+            ) : <Vazio titulo="Nenhum serviço cadastrado" texto="" />}
         </section>
     )
 }
@@ -1154,24 +1399,28 @@ function Ambulatorios({ acervo, mesId, acoes }: {
     const [novoSlot, setNovoSlot] = useState(false)
     const [slotModalId, setSlotModalId] = useState<string | null>(null)
     const [mensagem, setMensagem] = useState("")
+    const [mensagemComFalhas, setMensagemComFalhas] = useState(false)
 
     const ocupacaoEditada = slotModalId ? ocupacoes.find((item) => item.slot.id === slotModalId) || null : null
 
     const abrirAlocacao = (residente: Residente | null, slot: Slot | null) => {
         setMensagem("")
+        setMensagemComFalhas(false)
         setAlocar({ residente, slot })
     }
 
     const fecharAlocacao = () => setAlocar(null)
 
-    const concluirAlocacao = (texto: string) => {
+    const concluirAlocacao = (texto: string, comFalhas: boolean) => {
         setAlocar(null)
         setMensagem(texto)
+        setMensagemComFalhas(comFalhas)
     }
 
     const salvarSlot = (dados: DadosNovoSlot) => {
         acoes.adicionarSlot(dados)
         setNovoSlot(false)
+        setMensagemComFalhas(false)
         setMensagem(`Ambulatório criado: ${dados.servico}.`)
     }
 
@@ -1187,7 +1436,7 @@ function Ambulatorios({ acervo, mesId, acoes }: {
                     <Kpi valor={resumo.obrigatoriosLivres} rotulo="obrigatórios ainda com vaga" tom={resumo.obrigatoriosLivres > 0 ? "atencao" : "ok"} />
                     <Kpi valor={`${resumo.ocupadas}/${resumo.vagasTotais}`} rotulo="vagas preenchidas" />
                 </div>
-                {mensagem ? <Aviso tom="ok">{mensagem}</Aviso> : null}
+                {mensagem ? <Aviso tom={mensagemComFalhas ? "erro" : "ok"}>{mensagem}</Aviso> : null}
             </section>
 
             <section className="escala-secao">
@@ -1336,7 +1585,7 @@ function Ambulatorios({ acervo, mesId, acoes }: {
             ) : null}
 
             {novoSlot ? (
-                <DialogoNovoSlot onFechar={() => setNovoSlot(false)} onSalvar={salvarSlot} />
+                <DialogoNovoSlot acervo={acervo} onFechar={() => setNovoSlot(false)} onSalvar={salvarSlot} />
             ) : null}
 
 
@@ -1382,7 +1631,6 @@ function DialogoNovoResidente({ residente, onFechar, onSalvar }: {
     return (
         <Dialogo
             titulo={residente ? "Editar residente" : "Novo residente"}
-            descricao="Use o nome completo. O grupo Tauá pode receber mais de uma alocação no mesmo mês."
             largo
             onFechar={onFechar}
             rodape={(
@@ -1417,10 +1665,11 @@ function DialogoNovoResidente({ residente, onFechar, onSalvar }: {
     )
 }
 
-function Registro({ acervo, mesId, acoes }: {
+function Registro({ acervo, mesId, acoes, onVerResidente }: {
     acervo: AcervoEscala
     mesId: string
     acoes: AcoesEscala
+    onVerResidente: (residenteId: string) => void
 }) {
     const mes = acervo.meses.find((item) => item.id === mesId) || mesesDaJanela(acervo)[0]
     const [busca, setBusca] = useState("")
@@ -1523,12 +1772,13 @@ function Registro({ acervo, mesId, acoes }: {
                                 <th scope="col">Município</th>
                                 <th scope="col">Residente</th>
                                 <th scope="col">Status em {mes.rotulo}</th>
+                                <th scope="col">Ficha</th>
                             </tr>
                         </thead>
                         <tbody>
                             {gruposTurma.map((grupo) => (
                                 <React.Fragment key={grupo.turma}>
-                                    <tr className="escala-tabela-grupo"><td colSpan={4}>{COHORT_ROTULO[grupo.turma]}</td></tr>
+                                    <tr className="escala-tabela-grupo"><td colSpan={5}>{COHORT_ROTULO[grupo.turma]}</td></tr>
                                     {grupo.itens.map((residente) => {
                                         const status = statusDoResidente(acervo, residente.id, mes.id)
                                         const statusTexto = status && status.status !== "rotation"
@@ -1569,6 +1819,7 @@ function Registro({ acervo, mesId, acoes }: {
                                                     </div>
                                                     {status?.textoOrigem ? <span className="escala-texto-mini">{status.textoOrigem}</span> : null}
                                                 </td>
+                                                <td><button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => onVerResidente(residente.id)}>Ver ficha</button></td>
                                             </tr>
                                         )
                                     })}
@@ -1589,7 +1840,7 @@ function Registro({ acervo, mesId, acoes }: {
 
 /* ── Controle ────────────────────────────────────────────────────────── */
 
-function Controle({ acervo }: { acervo: AcervoEscala }) {
+function Controle({ acervo, onVerResidente }: { acervo: AcervoEscala; onVerResidente: (residenteId: string) => void }) {
     const resumo = resumoControle(acervo)
     const pendencias = resumo.pendencias
     const [busca, setBusca] = useState("")
@@ -1697,12 +1948,13 @@ function Controle({ acervo }: { acervo: AcervoEscala }) {
                                 <th scope="col">Turma</th>
                                 <th scope="col">Cumpridos</th>
                                 <th scope="col">Pendentes</th>
+                                <th scope="col">Ficha</th>
                             </tr>
                         </thead>
                         <tbody>
                             {residentes.length === 0 ? (
                                 <tr>
-                                    <td colSpan={4}>
+                                    <td colSpan={5}>
                                         <p className="escala-texto-fraco">Nenhum residente com esses filtros.</p>
                                     </td>
                                 </tr>
@@ -1729,6 +1981,7 @@ function Controle({ acervo }: { acervo: AcervoEscala }) {
                                                 </div>
                                             )}
                                         </td>
+                                        <td><button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => onVerResidente(item.residente.id)}>Ver ficha</button></td>
                                     </tr>
                                 )
                             })}
@@ -1754,9 +2007,6 @@ function Auditoria({ acervo }: { acervo: AcervoEscala }) {
             <section className="escala-secao">
                 <div className="escala-secao-cabecalho">
                     <h3 className="escala-secao-titulo">Registro de alterações</h3>
-                    <p className="escala-secao-descricao">
-
-                    </p>
                 </div>
                 {registros.length === 0 ? (
                     <Vazio titulo="Nenhuma alteração registrada" texto="" />
@@ -1788,6 +2038,7 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
     const [selecionados, setSelecionados] = useState<Record<string, string>>({})
     const [alocarItem, setAlocarItem] = useState<{ residente: Residente; mes: Mes } | null>(null)
     const [mensagem, setMensagem] = useState("")
+    const [mensagemComFalhas, setMensagemComFalhas] = useState(false)
     const [erro, setErro] = useState("")
 
     const residentesOrdenados = acervo.residentes
@@ -1819,6 +2070,7 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
         }
         const pessoa = acervo.residentes.find((item) => item.id === residenteId)
         setErro("")
+        setMensagemComFalhas(false)
         setMensagem(`${nomeBruto} → ${pessoa ? nomeCurto(pessoa.nomeCompleto) : "residente"} atribuído.`)
     }
 
@@ -1834,6 +2086,7 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
             return
         }
         setErro("")
+        setMensagemComFalhas(false)
         setMensagem(`${quantidade} ocorrências de “${nomeBruto}” → ${pessoa ? nomeCurto(pessoa.nomeCompleto) : "residente"}.`)
         setSelecionados((atuais) => {
             const seguintes = { ...atuais }
@@ -1845,12 +2098,14 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
     const removerInconsistencia = (alocacaoId: string, nomeBruto: string) => {
         acoes.removerAlocacao(alocacaoId)
         setErro("")
+        setMensagemComFalhas(false)
         setMensagem(`Entrada removida: ${nomeBruto}.`)
     }
 
-    const concluirAlocacao = (texto: string) => {
+    const concluirAlocacao = (texto: string, comFalhas: boolean) => {
         setAlocarItem(null)
         setMensagem(texto)
+        setMensagemComFalhas(comFalhas)
     }
 
     return (
@@ -1864,7 +2119,7 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
                     <Kpi valor={resumo.divergentes.length} rotulo="divergências de planilha" tom={resumo.divergentes.length > 0 ? "perigo" : "ok"} />
                 </div>
                 {erro ? <Aviso tom="erro">{erro}</Aviso> : null}
-                {mensagem ? <Aviso tom="ok">{mensagem}</Aviso> : null}
+                {mensagem ? <Aviso tom={mensagemComFalhas ? "erro" : "ok"}>{mensagem}</Aviso> : null}
             </section>
 
             <section className="escala-secao">
@@ -2001,71 +2256,9 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
     )
 }
 
-const SERVICOS_EXTERNOS: StatusResidente[] = ["vacation", "pics_surgery", "elective", "leave", "palliative_care"]
-
-function Externos({ acervo, mesId, acoes }: { acervo: AcervoEscala; mesId: string; acoes: AcoesEscala }) {
-    const residentes = acervo.residentes.filter((item) => item.ativo).slice().sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto, "pt-BR"))
-    const mes = acervo.meses.find((item) => item.id === mesId)
-    const statusDoMes = acervo.residentesMes.filter((item) => item.mesId === mesId && SERVICOS_EXTERNOS.includes(item.status))
-    const residentesPorServico = new Map(SERVICOS_EXTERNOS.map((status) => [status, statusDoMes.filter((item) => item.status === status)]))
-    const residentesJaExternos = new Set(statusDoMes.map((item) => item.residenteId))
-    const [selecionados, setSelecionados] = useState<Record<string, string>>({})
-    const [mensagem, setMensagem] = useState("")
-    const [erro, setErro] = useState("")
-
-    const adicionar = (status: StatusResidente) => {
-        const residenteId = selecionados[status]
-        if (!residenteId) return
-        const falha = acoes.definirServicoExterno(residenteId, mesId, status)
-        if (falha) {
-            setErro(falha)
-            return
-        }
-        setSelecionados((atuais) => ({ ...atuais, [status]: "" }))
-        setErro("")
-        setMensagem(`${STATUS_ROTULO[status]} atualizado.`)
-    }
-
-    const remover = (residenteId: string) => {
-        const falha = acoes.definirServicoExterno(residenteId, mesId, null)
-        if (falha) setErro(falha)
-        else setErro("")
-    }
-
-    return (
-        <section className="escala-secao">
-            <div className="escala-secao-cabecalho"><h3 className="escala-secao-titulo">Serviços externos</h3></div>
-            {mes && anoResidencia(mes) ? <p className="escala-texto-fraco">Atribua residentes para {mes.rotulo}.</p> : <Aviso tom="neutro">A gestão começa em março de 2026.</Aviso>}
-            {mensagem ? <Aviso tom="ok">{mensagem}</Aviso> : null}
-            {erro ? <Aviso tom="erro">{erro}</Aviso> : null}
-            {mes && anoResidencia(mes) ? <div className="escala-grupos">
-                {SERVICOS_EXTERNOS.map((status) => (
-                    <section key={status} className="escala-grupo">
-                        <div className="escala-grupo-topo"><h4 className="escala-grupo-titulo">{STATUS_ROTULO[status]}</h4><span className="escala-grupo-contagem">{residentesPorServico.get(status)?.length || 0}</span></div>
-                        <ul className="escala-lista-limpa">
-                            {(residentesPorServico.get(status) || []).map((linha) => {
-                                const residente = residentes.find((item) => item.id === linha.residenteId)
-                                if (!residente) return null
-                                return <li key={linha.residenteId} className="escala-linha-pessoa"><span className="escala-pessoa-nome">{nomeResidenteLista(residente, residentes).replace(/ \([^)]*\)$/, "")}</span><Chip tom={residente.cohort === "R1" ? "r1" : residente.cohort === "R2" ? "r2" : residente.cohort === "R3" ? "r3" : "neutro"}>{COHORT_ROTULO[residente.cohort]}</Chip><span className="escala-empurra"><button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => remover(residente.id)}>Remover</button></span></li>
-                            })}
-                        </ul>
-                        <div className="escala-linha">
-                            <select className="escala-campo" aria-label={`Selecionar residente para ${STATUS_ROTULO[status]}`} value={selecionados[status] || ""} onChange={(evento) => setSelecionados((atuais) => ({ ...atuais, [status]: evento.target.value }))}>
-                                <option value="">Adicionar residente</option>
-                                {residentes.filter((item) => !residentesJaExternos.has(item.id) || statusDoMes.some((linha) => linha.residenteId === item.id && linha.status === status)).map((item) => <option key={item.id} value={item.id}>{nomeResidenteLista(item, residentes)}</option>)}
-                            </select>
-                            <button type="button" className="escala-botao escala-botao-suave escala-botao-pequeno" onClick={() => adicionar(status)} disabled={!selecionados[status]}>Adicionar</button>
-                        </div>
-                    </section>
-                ))}
-            </div> : null}
-        </section>
-    )
-}
-
 /* ── Painel ──────────────────────────────────────────────────────────── */
 
-export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba, acoes }: PropsPainelCoordenacao) {
+export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba, acoes, falhas, onVerResidente }: PropsPainelCoordenacao) {
     const mes = acervo.meses.find((item) => item.id === mesId) || mesesDaJanela(acervo)[0]
     const meses = mesesDaJanela(acervo)
     const indice = mes ? meses.findIndex((item) => item.id === mes.id) : -1
@@ -2076,7 +2269,7 @@ export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba
     return (
         <div className="escala-conteudo">
             {aba !== "inconsistencias" && aba !== "trocas" && aba !== "catalogo" && aba !== "controle" && aba !== "auditoria" && mes ? (
-                <section className="escala-secao escala-secao-plana" aria-label="Mês selecionado">
+                <section className="escala-secao escala-secao-plana escala-sticky-mes" aria-label="Mês selecionado">
                     <NavegadorMes
                         mes={mes}
                         onAnterior={() => navegar(-1)}
@@ -2084,8 +2277,11 @@ export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba
                     />
                 </section>
             ) : null}
+            {aba === "pendencias" ? (
+                <Pendencias acervo={acervo} mesId={mesId} falhas={falhas} setAba={setAba} />
+            ) : null}
             {aba === "nao-alocados" ? (
-                <NaoAlocados acervo={acervo} mesId={mesId} setAba={setAba} acoes={acoes} />
+                <NaoAlocados acervo={acervo} mesId={mesId} setAba={setAba} acoes={acoes} onVerResidente={onVerResidente} />
             ) : null}
             {aba === "inconsistencias" ? (
                 <Inconsistencias acervo={acervo} acoes={acoes} />
@@ -2096,15 +2292,14 @@ export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba
             {aba === "ambulatorios" ? (
                 <Ambulatorios acervo={acervo} mesId={mesId} acoes={acoes} />
             ) : null}
-            {aba === "externos" ? <Externos acervo={acervo} mesId={mesId} acoes={acoes} /> : null}
             {aba === "catalogo" ? (
                 <Catalogo acervo={acervo} acoes={acoes} />
             ) : null}
             {aba === "registro" ? (
-                <Registro acervo={acervo} mesId={mesId} acoes={acoes} />
+                <Registro acervo={acervo} mesId={mesId} acoes={acoes} onVerResidente={onVerResidente} />
             ) : null}
             {aba === "controle" ? (
-                <Controle acervo={acervo} />
+                <Controle acervo={acervo} onVerResidente={onVerResidente} />
             ) : null}
             {aba === "auditoria" ? (
                 <Auditoria acervo={acervo} />

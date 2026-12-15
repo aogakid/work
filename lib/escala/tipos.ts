@@ -79,6 +79,9 @@ export interface CatalogoItem {
     nome: string
     cor: string
     ativo: boolean
+    parentId: string | null
+    obrigatorio: boolean | null
+    contaRequisito: boolean
 }
 
 export interface SlotMes {

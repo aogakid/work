@@ -49,6 +49,12 @@ export const ESTILOS_ESCALA = `
 .escala-secao-descricao { margin: 0; max-width: 72ch; color: var(--text-muted); font-size: var(--text-base); }
 .escala-secao-cabecalho { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .escala-divisor { height: 1px; background: var(--border-subtle); border: 0; margin: 0; }
+.escala-carregando { display: flex; align-items: center; justify-content: center; min-height: 240px; }
+.escala-carregando-inline { min-height: 56px; }
+.escala-carregando-inline span { width: 16px; height: 16px; border-width: 2px; }
+.escala-carregando span { width: 28px; height: 28px; border: 3px solid var(--border-subtle); border-top-color: var(--accent); border-radius: var(--radius-pill); animation: escala-girar 0.8s linear infinite; }
+@keyframes escala-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .escala-carregando span { animation-duration: 2.4s; } }
 .escala-grade-2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .escala-grade-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .escala-grade-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); }
@@ -142,6 +148,8 @@ export const ESTILOS_ESCALA = `
 .escala-navegacao-titulo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .escala-navegacao-mes-nome { margin: 0; color: var(--text-strong); font-size: var(--text-md); font-weight: var(--fw-semibold); }
 .escala-faixa-meses { display: flex; gap: var(--space-2); overflow-x: auto; padding: var(--space-1) var(--space-1) var(--space-2); scrollbar-width: thin; }
+.escala-conteudo:has(.escala-sticky-mes) { --escala-sticky-mes-altura: 60px; }
+.escala-sticky-mes { position: sticky; top: 0; z-index: 20; padding: var(--space-2) 0; background: var(--bg); box-shadow: 0 1px 0 var(--border-subtle); }
 .escala-mes-botao { appearance: none; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 58px; padding: var(--space-2) var(--space-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface); color: var(--text-muted); font: inherit; font-size: var(--text-sm); cursor: pointer; transition: var(--transition-colors); }
 .escala-mes-botao:hover { border-color: var(--border-strong); color: var(--text); }
 .escala-mes-botao[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); font-weight: var(--fw-semibold); }
@@ -264,6 +272,12 @@ export const ESTILOS_ESCALA = `
 .escala-tabela-residentes th:nth-child(2), .escala-tabela-residentes td:nth-child(2) { width: 17%; }
 .escala-tabela-residentes th:nth-child(3), .escala-tabela-residentes td:nth-child(3) { width: 38%; }
 .escala-tabela-ambulatorios th:nth-child(3), .escala-tabela-ambulatorios td:nth-child(3) { min-width: 150px; }
+.escala-tabela-visao-geral { min-width: 1680px; }
+.escala-tabela-visao-geral th[scope="col"]:nth-child(n+5) { min-width: 120px; }
+.escala-tabela-visao-geral td { vertical-align: top; }
+.escala-tabela-visao-geral td .escala-linha { flex-direction: column; align-items: flex-start; }
+.escala-tabela-visao-geral thead th:first-child { position: sticky; left: 0; z-index: 5; background: var(--surface); }
+.escala-tabela-visao-geral .escala-linha-local > td:first-child { position: sticky; left: 0; z-index: 2; background: color-mix(in srgb, var(--local-cor) 7%, var(--surface)); }
 .escala-calendario-meses { min-width: 1080px; }
 .escala-calendario-meses td { min-width: 88px; font-size: var(--text-sm); }
 .escala-calendario-meses th[scope="row"] { position: sticky; left: 0; z-index: 2; background: var(--surface); text-align: left; white-space: nowrap; }
@@ -279,7 +293,7 @@ export const ESTILOS_ESCALA = `
 .escala-tabela-ambulatorios .escala-linha-local > td:first-child { position: sticky; left: 0; z-index: 2; background: color-mix(in srgb, var(--local-cor) 7%, var(--surface)); }
 .escala-tabela tr:last-child td { border-bottom: 0; }
 .escala-tabela-grupo td { position: sticky; top: 36px; z-index: 2; padding-top: var(--space-3); padding-bottom: var(--space-3); color: var(--text-strong); background: var(--surface-sunken); font-size: var(--text-sm); font-weight: var(--fw-semibold); text-align: center; }
-.escala-grupo-cabecalho-fixo { position: sticky; top: 0; z-index: 2; padding: var(--space-2) 0; background: var(--bg); text-align: center; }
+.escala-grupo-cabecalho-fixo { position: sticky; top: var(--escala-sticky-mes-altura, 0px); z-index: 4; padding: var(--space-2) 0; background: var(--bg); text-align: center; }
 .escala-catalogo-grupos { display: flex; flex-direction: column; gap: var(--space-5); }
 .escala-catalogo-grupos h4 { margin: 0 0 var(--space-2); }
 .escala-tabela-catalogo { min-width: 0; }
