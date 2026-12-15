@@ -9,7 +9,6 @@ import {
     TROCA_ROTULO,
     anoResidencia,
     compararMeses,
-    mesNaJanela,
     nomeCurto,
     nomeResidenteLista,
     rotuloDiaSemana,
@@ -104,45 +103,15 @@ function Pendencias({ acervo, mesId, falhas, setAba, acoes, onVerResidente }: {
     onVerResidente: (residenteId: string) => void
 }) {
     const [secao, setSecao] = useState<"trocas" | "nao-alocados" | "inconsistencias">("nao-alocados")
-    const mes = acervo.meses.find((item) => item.id === mesId) || mesesDaJanela(acervo)[0]
-    const trocas = acervo.pedidos.filter((pedido) => pedido.estado === "pending").length
+        const trocas = acervo.pedidos.filter((pedido) => pedido.estado === "pending").length
     const inconsistencias = inconsistenciasGlobais(acervo).total
-    const semAlocacao = mes ? naoAlocadosNoMes(acervo, mes.id).total : 0
-    const controle = resumoControle(acervo)
-    const mesesFechados = acervo.meses.filter((item) => mesNaJanela(item) && item.estado === "closed").length
-    const slotsFechados = acervo.slotsMes.filter((item) => item.estado === "closed").length
 
-    const itens: { chave: string; rotulo: string; valor: number; detalhe: string; alvo: AbaCoordenacao }[] = [
-        { chave: "trocas", rotulo: "Trocas aguardando decisão", valor: trocas, detalhe: "todos os meses", alvo: "trocas" },
-        { chave: "nao-alocados", rotulo: `Sem ambulatório em ${mes ? mes.rotulo.toLowerCase() : "mês atual"}`, valor: semAlocacao, detalhe: mes ? mes.rotulo : "", alvo: "nao-alocados" },
-        { chave: "inconsistencias", rotulo: "Inconsistências de cadastro", valor: inconsistencias, detalhe: "todos os meses", alvo: "inconsistencias" },
-        { chave: "controle", rotulo: "Residentes com requisitos pendentes", valor: controle.comPendencia, detalhe: `${controle.total} elegíveis`, alvo: "controle" },
-        { chave: "ambulatorios", rotulo: "Ambulatórios fechados", valor: slotsFechados, detalhe: "todos os meses", alvo: "ambulatorios" },
-        { chave: "registro", rotulo: "Meses fechados", valor: mesesFechados, detalhe: "ano de residência", alvo: "registro" },
-    ]
 
     return (
         <div className="escala-conteudo">
-            <section className="escala-secao" aria-label="Pendências da escala">
-                <div className="escala-secao-topo">
-                    <div className="escala-secao-cabecalho">
-                        <h3 className="escala-secao-titulo">O que precisa de decisão</h3>
-                    </div>
-                </div>
-                {falhas.length > 0 ? (
-                    <Aviso tom="erro">{falhas.length} alteraç{falhas.length === 1 ? "ão não foi salva" : "ões não foram salvas"}. Use Recarregar no topo para sincronizar.</Aviso>
-                ) : null}
-                <ul className="escala-lista-limpa">
-                    {itens.map((item) => (
-                        <li key={item.chave} className="escala-linha-pessoa">
-                            <span className="escala-pessoa-nome">{item.rotulo}</span>
-                            <span className="escala-texto-fraco">{item.detalhe}</span>
-                            <Chip tom={item.valor > 0 ? "atencao" : "ok"}>{item.valor}</Chip>
-                            <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno escala-empurra" onClick={() => item.alvo === "trocas" || item.alvo === "nao-alocados" || item.alvo === "inconsistencias" ? setSecao(item.alvo) : setAba(item.alvo)}>Abrir</button>
-                        </li>
-                    ))}
-                </ul>
-            </section>
+            {falhas.length > 0 ? (
+                <Aviso tom="erro">{falhas.length} alteraç{falhas.length === 1 ? "ão não foi salva" : "ões não foram salvas"}. Use Recarregar no topo para sincronizar.</Aviso>
+            ) : null}
             <nav className="ui-tabs" aria-label="Seções de pendências">
                 <button type="button" className="ui-tab" aria-pressed={secao === "nao-alocados"} onClick={() => setSecao("nao-alocados")}>Não alocados</button>
                 <button type="button" className="ui-tab" aria-pressed={secao === "trocas"} onClick={() => setSecao("trocas")}>Trocas{ trocas > 0 ? ` (${trocas})` : ""}</button>

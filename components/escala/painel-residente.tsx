@@ -663,7 +663,7 @@ function MeuControle({ acervo, residenteId }: { acervo: AcervoEscala; residenteI
 
 /* ── Visão geral ───────────────────────────────────────────────────── */
 
-function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) {
+export function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) {
     const meses = mesesDaJanela(acervo)
     const mesAtual = acervo.meses.find((item) => item.id === mesId) || meses[0]
     const [servico, setServico] = useState("")

@@ -6,7 +6,8 @@ import { compararMeses, nomeResidenteLista } from "../../lib/escala/tipos"
 import { entrarComUsuario, perfilAtual, sairEscala, type PerfilEscala } from "../../lib/escala/supabase"
 import { ESTILOS_ESCALA } from "../escala/estilos"
 import { Aviso, Vazio } from "../escala/comum"
-import PainelResidente, { type AbaResidente } from "../escala/painel-residente"
+import PainelResidente, { VisaoGeral, type AbaResidente } from "../escala/painel-residente"
+import { NavegadorMes } from "../escala/comum"
 import PainelCoordenacao, { type AbaCoordenacao } from "../escala/painel-coordenacao"
 
 type Modo = "residente" | "coordenacao"
@@ -15,7 +16,6 @@ type AbaCoordUi = AbaCoordenacao | "visao-residente"
 const ABAS_RESIDENTE: { id: AbaResidente; rotulo: string }[] = [
     { id: "minha-escala", rotulo: "Minha escala" },
     { id: "opcoes", rotulo: "Encontrar opções" },
-    { id: "visao-geral", rotulo: "Visão geral" },
     { id: "controle", rotulo: "Requisitos" },
 ]
 
@@ -26,6 +26,11 @@ const ABAS_COORDENACAO: { id: AbaCoordUi; rotulo: string }[] = [
     { id: "controle", rotulo: "Controle" },
     { id: "auditoria", rotulo: "Auditoria" },
 ]
+
+function slugResidente(nome: string): string {
+    const partes = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter((parte) => parte && parte !== "de")
+    return partes.length > 1 ? `${partes[0]}-${partes[partes.length - 1]}` : partes[0] || ""
+}
 
 function SeletorEntrada({ onEscolher }: { onEscolher: (modo: Modo) => void }) {
     return (
@@ -157,24 +162,35 @@ export default function EscalaUI() {
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search)
-        const papelUrl = params.get("papel")
+        const papelUrl = params.get("p") || params.get("papel")
         if (papelUrl === "coordenacao" || papelUrl === "residente") setModo(papelUrl)
-        const abaR = params.get("aba")
+        const abaR = params.get("a") || params.get("aba")
         if (ABAS_RESIDENTE.some((a) => a.id === abaR)) setAbaResidente(abaR as AbaResidente)
         if (ABAS_COORDENACAO.some((a) => a.id === abaR)) setAbaCoordenacao(abaR as AbaCoordUi)
-        const mesUrl = params.get("mes"); if (mesUrl) setMesId(mesUrl)
-        const residenteUrl = params.get("residente") || window.localStorage.getItem("escala-residente") || ""
-        if (residenteUrl) setResidenteId(residenteUrl)
     }, [])
 
     useEffect(() => {
+        if (acervo.meses.length === 0) return
         const params = new URLSearchParams(window.location.search)
-        if (modo) params.set("papel", modo); else params.delete("papel")
-        params.set("aba", modo === "coordenacao" ? abaCoordenacao : abaResidente)
-        if (mesEfetivo) params.set("mes", mesEfetivo)
-        if (residenteEfetivo) { params.set("residente", residenteEfetivo); window.localStorage.setItem("escala-residente", residenteEfetivo) }
+        const mesUrl = params.get("m") || params.get("mes") || ""
+        const mes = acervo.meses.find((item) => item.id === mesUrl || `${item.ano}-${String(item.mes).padStart(2, "0")}` === mesUrl)
+        if (mes) setMesId(mes.id)
+        const residenteUrl = params.get("r") || params.get("residente") || window.localStorage.getItem("escala-residente") || ""
+        const residente = acervo.residentes.find((item) => item.id === residenteUrl || slugResidente(item.nomeCompleto) === residenteUrl)
+        if (residente) setResidenteId(residente.id)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [acervo.meses.length, acervo.residentes.length])
+
+    useEffect(() => {
+        const params = new URLSearchParams()
+        if (modo) params.set("p", modo)
+        params.set("a", modo === "coordenacao" ? abaCoordenacao : abaResidente)
+        const mes = acervo.meses.find((item) => item.id === mesEfetivo)
+        if (mes) params.set("m", `${mes.ano}-${String(mes.mes).padStart(2, "0")}`)
+        const residente = acervo.residentes.find((item) => item.id === residenteEfetivo)
+        if (residente) { params.set("r", slugResidente(residente.nomeCompleto)); window.localStorage.setItem("escala-residente", residente.id) }
         window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`)
-    }, [modo, abaResidente, abaCoordenacao, mesEfetivo, residenteEfetivo])
+    }, [modo, abaResidente, abaCoordenacao, mesEfetivo, residenteEfetivo, acervo.meses, acervo.residentes])
 
     useEffect(() => {
         let ativo = true
@@ -311,7 +327,22 @@ export default function EscalaUI() {
             ) : null}
 
             {!carregandoFonte && !semDados && modo === null ? (
-                <SeletorEntrada onEscolher={setModo} />
+                <>
+                    <SeletorEntrada onEscolher={setModo} />
+                    {(() => {
+                        const mes = acervo.meses.find((item) => item.id === mesEfetivo)
+                        const ordenados = acervo.meses.slice().sort(compararMeses)
+                        const indice = mes ? ordenados.findIndex((item) => item.id === mes.id) : -1
+                        return mes ? (
+                            <>
+                                <section className="escala-secao escala-secao-plana" aria-label="Mês da visão geral">
+                                    <NavegadorMes mes={mes} onAnterior={() => ordenados[indice - 1] && setMesId(ordenados[indice - 1].id)} onProximo={() => ordenados[indice + 1] && setMesId(ordenados[indice + 1].id)} />
+                                </section>
+                                <VisaoGeral acervo={acervo} mesId={mesEfetivo} />
+                            </>
+                        ) : null
+                    })()}
+                </>
             ) : null}
 
             {!carregandoFonte && !semDados && modo === "residente" && !residenteConfirmado ? (
