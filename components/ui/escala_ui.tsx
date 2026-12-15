@@ -35,6 +35,7 @@ function AcessoCoordenacao({ onLiberar }: { onLiberar: () => void }) {
     const [senha, setSenha] = useState("")
     const [erro, setErro] = useState("")
     const [carregando, setCarregando] = useState(false)
+    const [podeAssumir, setPodeAssumir] = useState(false)
 
     const podeEnviar = Boolean(usuario.trim() && senha.trim()) && !carregando
 
@@ -54,17 +55,21 @@ function AcessoCoordenacao({ onLiberar }: { onLiberar: () => void }) {
                 onLiberar()
                 return
             }
-            const assumiu = await reivindicarCoordenacao()
             setCarregando(false)
-            if (assumiu) {
-                onLiberar()
-                return
-            }
-            setErro("Esta conta não tem acesso de coordenação.")
+            setPodeAssumir(true)
         } catch {
             setCarregando(false)
             setErro("Não foi possível entrar. Tente novamente.")
         }
+    }
+
+    async function assumir() {
+        setCarregando(true)
+        const assumiu = await reivindicarCoordenacao()
+        setCarregando(false)
+        if (assumiu) { onLiberar(); return }
+        setPodeAssumir(false)
+        setErro("Não foi possível assumir a coordenação com esta conta.")
     }
 
     function aoEnviar(evento: React.FormEvent<HTMLFormElement>) {
@@ -85,6 +90,14 @@ function AcessoCoordenacao({ onLiberar }: { onLiberar: () => void }) {
                     <input className="escala-campo" type="password" autoComplete="current-password" value={senha} onChange={(evento) => setSenha(evento.target.value)} />
                 </label>
                 {erro ? <Aviso tom="erro">{erro}</Aviso> : null}
+                {podeAssumir ? (
+                    <>
+                        <Aviso tom="neutro">Esta conta ainda não é da coordenação. Assumir concede acesso total à gestão da escala.</Aviso>
+                        <button type="button" className="escala-botao escala-botao-primario" disabled={carregando} onClick={assumir}>
+                            {carregando ? "Assumindo..." : "Assumir coordenação"}
+                        </button>
+                    </>
+                ) : null}
                 <button type="submit" className="escala-botao escala-botao-primario" disabled={!podeEnviar}>
                     {carregando ? "Entrando..." : "Entrar"}
                 </button>
@@ -104,10 +117,34 @@ export default function EscalaUI() {
     const [abaCoordenacao, setAbaCoordenacao] = useState<AbaCoordenacao>("nao-alocados")
 
     const meses = acervo.meses.slice().sort(compararMeses)
-    const mesPadrao = meses.find((mes) => mes.ano === 2026 && mes.mes === 12) || meses[0]
+    const agora = new Date()
+    const mesPadrao = meses.find((mes) => mes.ano === agora.getFullYear() && mes.mes === agora.getMonth() + 1)
+        || meses.find((mes) => mes.ano > agora.getFullYear() || (mes.ano === agora.getFullYear() && mes.mes > agora.getMonth() + 1))
+        || meses[meses.length - 1]
     const mesEfetivo = acervo.meses.find((mes) => mes.id === mesId)?.id || (mesPadrao ? mesPadrao.id : "")
 
     const residenteEfetivo = acervo.residentes.find((residente) => residente.id === residenteId)?.id || ""
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search)
+        const papelUrl = params.get("papel")
+        if (papelUrl === "coordenacao" || papelUrl === "residente") setPapel(papelUrl)
+        const abaR = params.get("aba")
+        if (ABAS_RESIDENTE.some((a) => a.id === abaR)) setAbaResidente(abaR as AbaResidente)
+        if (ABAS_COORDENACAO.some((a) => a.id === abaR)) setAbaCoordenacao(abaR as AbaCoordenacao)
+        const mesUrl = params.get("mes"); if (mesUrl) setMesId(mesUrl)
+        const residenteUrl = params.get("residente") || window.localStorage.getItem("escala-residente") || ""
+        if (residenteUrl) setResidenteId(residenteUrl)
+    }, [])
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search)
+        params.set("papel", papel)
+        params.set("aba", papel === "residente" ? abaResidente : abaCoordenacao)
+        if (mesEfetivo) params.set("mes", mesEfetivo)
+        if (residenteEfetivo) { params.set("residente", residenteEfetivo); window.localStorage.setItem("escala-residente", residenteEfetivo) }
+        window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`)
+    }, [papel, abaResidente, abaCoordenacao, mesEfetivo, residenteEfetivo])
 
     useEffect(() => {
         let ativo = true
@@ -178,7 +215,7 @@ export default function EscalaUI() {
                             Coordenação
                         </button>
                     </div>
-                    {coordenador ? (
+                    {coordenador && papel === "coordenacao" ? (
                         <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={sair}>
                             Sair
                         </button>
@@ -236,8 +273,11 @@ export default function EscalaUI() {
 
             {!carregandoFonte && !semDados && papel === "coordenacao" && acessoLiberado ? (
                 <>
-                    <nav className="ui-tabs" aria-label="Seções da coordenação">
-                        {abasCoordenacao.map((aba) => (
+                    <nav className="ui-tabs escala-abas-grupos" aria-label="Seções da coordenação">
+                        {abasCoordenacao.map((aba, indice) => (
+                            <React.Fragment key={aba.id}>
+                                {indice === 0 ? <span className="escala-aba-grupo-rotulo">Operação</span> : null}
+                                {indice === 5 ? <span className="escala-aba-grupo-rotulo">Administração</span> : null}
                             <button
                                 key={aba.id}
                                 type="button"
@@ -247,6 +287,7 @@ export default function EscalaUI() {
                             >
                                 {aba.rotulo}
                             </button>
+                            </React.Fragment>
                         ))}
                     </nav>
                     <PainelCoordenacao
@@ -260,9 +301,6 @@ export default function EscalaUI() {
                 </>
             ) : null}
 
-            <footer className="escala-secao escala-secao-plana" aria-label="Notas da escala">
-                <hr className="escala-divisor" />
-            </footer>
         </div>
     )
 }

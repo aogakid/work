@@ -68,7 +68,7 @@ export const ESTILOS_ESCALA = `
 
 /* ── Chips ─────────────────────────────────────────────────────────── */
 
-.escala-chip { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-height: 24px; padding: 2px var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--fw-medium); line-height: 1.4; white-space: nowrap; }
+.escala-chip { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-height: 28px; padding: 2px var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--fill-subtle); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--fw-medium); line-height: 1.4; white-space: nowrap; }
 .escala-chip-acento { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); }
 .escala-chip-ok { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok); }
 .escala-chip-atencao { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
@@ -399,4 +399,8 @@ export const ESTILOS_ESCALA = `
     .escala-modal-cabecalho { padding: var(--space-3) var(--space-4); }
     .escala-modal-rodape { padding: var(--space-3) var(--space-4); }
 }
+
+.escala-botao:focus-visible, .escala-papel-botao:focus-visible, .ui-tab:focus-visible, .escala-mes-botao:focus-visible, .escala-celula-turno:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.escala-abas-grupos { flex-wrap: wrap; align-items: center; }
+.escala-aba-grupo-rotulo { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--fw-semibold); text-transform: uppercase; letter-spacing: 0.04em; padding: 0 var(--space-1); }
 `
