@@ -79,6 +79,7 @@ interface LinhaAlocacao {
     month_id: string
     raw_name: string | null
     source: string
+    observation: string | null
 }
 
 interface LinhaResidenteMes {
@@ -130,6 +131,11 @@ interface LinhaAuditoria {
     before: unknown
     after: unknown
     created_at: string
+}
+
+interface DadosAuditoria {
+    detalhe?: string
+    ator?: string
 }
 
 const ESCALA_SUPABASE_URL =
@@ -221,7 +227,7 @@ export async function perfilAtual(): Promise<PerfilEscala | null> {
     return {
         id: consulta.data.id,
         role: consulta.data.role,
-        nomeExibicao: consulta.data.display_name,
+        nomeExibicao: consulta.data.display_name || sessao.data.user.email?.split("@")[0] || null,
     }
 }
 
@@ -303,7 +309,7 @@ export async function atualizarSlotSupabase(id: string, dados: DadosEscritaSlot)
     return !result.error
 }
 
-export async function criarAlocacaoSupabase(id: string, residenteId: string, slotId: string, mesId: string, origem: string): Promise<boolean> {
+export async function criarAlocacaoSupabase(id: string, residenteId: string, slotId: string, mesId: string, origem: string, observacao: string | null = null): Promise<boolean> {
     const banco = cliente()
     if (!banco) return false
     const result = await banco.schema("escala").from("allocations").insert({
@@ -312,7 +318,15 @@ export async function criarAlocacaoSupabase(id: string, residenteId: string, slo
         slot_id: slotId,
         month_id: mesId,
         source: origem,
+        observation: observacao,
     })
+    return !result.error
+}
+
+export async function atualizarObservacaoAlocacaoSupabase(id: string, observacao: string | null): Promise<boolean> {
+    const banco = cliente()
+    if (!banco) return false
+    const result = await banco.schema("escala").from("allocations").update({ observation: observacao }).eq("id", id)
     return !result.error
 }
 
@@ -332,6 +346,17 @@ export async function atribuirAlocacaoSupabase(id: string, residenteId: string):
         source: "coordenacao",
     }).eq("id", id)
     return !result.error
+}
+
+export async function atribuirNomePlanilhaEmMassaSupabase(nomeBruto: string, residenteId: string): Promise<{ quantidade: number | null; erro: string | null }> {
+    const banco = cliente()
+    if (!banco) return { quantidade: null, erro: "Supabase indisponível." }
+    const resultado = await banco.schema("escala").rpc("atribuir_nome_planilha_em_massa", {
+        p_raw_name: nomeBruto,
+        p_resident_id: residenteId,
+    })
+    if (resultado.error) return { quantidade: null, erro: resultado.error.message }
+    return { quantidade: typeof resultado.data === "number" ? resultado.data : null, erro: null }
 }
 
 export async function atualizarMesSupabase(mesId: string, estado: "open" | "closed"): Promise<boolean> {
@@ -399,7 +424,7 @@ export async function atualizarTrocaSupabase(id: string, estado: "approved" | "r
     return !result.error
 }
 
-export async function registrarAuditoriaSupabase(acao: string, entidade: string, entidadeId: string, detalhe: string): Promise<boolean> {
+export async function registrarAuditoriaSupabase(ator: string, acao: string, entidade: string, entidadeId: string, detalhe: string): Promise<boolean> {
     const banco = cliente()
     if (!banco) return false
     const { data: { session } } = await banco.auth.getSession()
@@ -409,7 +434,7 @@ export async function registrarAuditoriaSupabase(acao: string, entidade: string,
         action: acao,
         entity: entidade,
         entity_id: entidadeId || null,
-        after: detalhe ? { detalhe } : null,
+        after: { detalhe, ator },
     })
     return !result.error
 }
@@ -464,6 +489,12 @@ function detalheAuditoria(valor: unknown): string {
     } catch {
         return ""
     }
+}
+
+function atorAuditoria(valor: unknown): string | null {
+    if (!valor || typeof valor !== "object" || !("ator" in valor)) return null
+    const ator = (valor as DadosAuditoria).ator
+    return typeof ator === "string" && ator.trim() ? ator : null
 }
 
 export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
@@ -539,7 +570,7 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
         const slotsMapeados: Slot[] = ((slots.data || []) as unknown as LinhaSlot[]).map((linha) => ({
             id: linha.id,
             servico: linha.service_name,
-            tipo: linha.kind,
+            tipo: linha.kind === "mandatory" ? "mandatory" : "optional",
             nome: linha.name,
             diaSemana: linha.weekday,
             turno: linha.shift,
@@ -567,6 +598,7 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             mesId: linha.month_id,
             nomeBruto: linha.raw_name,
             origem: linha.source,
+            observacao: linha.observation,
         }))
 
         const residentesMesMapeados: ResidenteMes[] = ((residentesMes.data || []) as unknown as LinhaResidenteMes[]).map((linha) => ({
@@ -609,7 +641,7 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             ? []
             : ((auditoria.data || []) as unknown as LinhaAuditoria[]).map((linha) => ({
                 id: String(linha.id),
-                ator: "Coordenação",
+                ator: atorAuditoria(linha.after) || atorAuditoria(linha.before) || "Coordenação",
                 acao: linha.action,
                 entidade: linha.entity,
                 entidadeId: linha.entity_id || "",

@@ -74,6 +74,9 @@ export const ESTILOS_ESCALA = `
 .escala-chip-atencao { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
 .escala-chip-perigo { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger); }
 .escala-chip-roxo { border-color: color-mix(in srgb, var(--dado-roxo) 35%, transparent); background: color-mix(in srgb, var(--dado-roxo) 10%, transparent); color: var(--dado-roxo); }
+.escala-chip-r1 { border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn); }
+.escala-chip-r2 { border-color: color-mix(in srgb, var(--dado-roxo) 35%, transparent); background: color-mix(in srgb, var(--dado-roxo) 10%, transparent); color: var(--dado-roxo); }
+.escala-chip-r3 { border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); color: var(--ok); }
 .escala-chip-neutro-forte { border-color: var(--border-strong); background: var(--fill-muted); color: var(--text); }
 .escala-chip-longo { white-space: normal; }
 .escala-chip + .escala-chip { margin-left: 0; }
@@ -155,7 +158,8 @@ export const ESTILOS_ESCALA = `
 
 /* ── Cartões ───────────────────────────────────────────────────────── */
 
-.escala-cartao { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface); }
+.escala-cartao { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface); }
+.escala-cartao-local { border-color: color-mix(in srgb, var(--local-cor) 38%, var(--border-subtle)); border-left: 3px solid var(--local-cor); background: color-mix(in srgb, var(--local-cor) 7%, var(--surface)); }
 .escala-cartao-destaque { border-color: var(--accent-border); background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface)); }
 .escala-cartao-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .escala-cartao-titulo { margin: 0; color: var(--text-strong); font-size: var(--text-md); font-weight: var(--fw-semibold); line-height: var(--leading-tight); }
@@ -249,22 +253,33 @@ export const ESTILOS_ESCALA = `
 
 /* ── Tabela ─────────────────────────────────────────────────────────── */
 
-.escala-tabela-rolagem { width: 100%; min-width: 0; overflow-x: clip; overflow-y: visible; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.escala-tabela-rolagem { width: 100%; min-width: 0; max-height: min(70vh, 680px); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .escala-tabela { min-width: 720px; }
 .escala-tabela td .escala-campo, .escala-tabela td .escala-campo-area { min-width: 160px; }
 .escala-tabela { width: 100%; border-collapse: collapse; font-size: var(--text-base); }
-.escala-tabela th { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--fw-medium); text-align: left; white-space: nowrap; }
+.escala-tabela th { position: sticky; top: 0; z-index: 3; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--fw-medium); text-align: left; white-space: nowrap; }
+.escala-tabela-ambulatorios thead th:first-child { position: sticky; left: 0; z-index: 5; background: var(--surface); }
+.escala-tabela-ambulatorios thead th:first-child { text-align: center; }
 .escala-tabela-residentes th:nth-child(1), .escala-tabela-residentes td:nth-child(1) { width: 12%; }
 .escala-tabela-residentes th:nth-child(2), .escala-tabela-residentes td:nth-child(2) { width: 17%; }
 .escala-tabela-residentes th:nth-child(3), .escala-tabela-residentes td:nth-child(3) { width: 38%; }
 .escala-tabela-ambulatorios th:nth-child(3), .escala-tabela-ambulatorios td:nth-child(3) { min-width: 150px; }
+.escala-calendario-meses { min-width: 1080px; }
+.escala-calendario-meses td { min-width: 88px; font-size: var(--text-sm); }
+.escala-calendario-meses th[scope="row"] { position: sticky; left: 0; z-index: 2; background: var(--surface); text-align: left; white-space: nowrap; }
+.escala-calendario-meses .escala-calendario-dia-fixo { position: sticky; top: 36px; z-index: 3; }
+.escala-calendario-meses thead th[scope="colgroup"] { position: sticky; top: 0; z-index: 4; }
+.escala-calendario-filtro { width: min(100%, 260px); }
 .escala-tabela-ambulatorios th:nth-child(4), .escala-tabela-ambulatorios td:nth-child(4) { min-width: 220px; }
 .escala-tabela-ambulatorios th:nth-child(5), .escala-tabela-ambulatorios td:nth-child(5) { min-width: 200px; }
 .escala-tabela-ambulatorios th:nth-child(7), .escala-tabela-ambulatorios td:nth-child(7) { min-width: 240px; }
 .escala-tabela td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); color: var(--text); vertical-align: middle; }
+.escala-tabela .escala-linha-local { background: color-mix(in srgb, var(--local-cor) 7%, var(--surface)); }
+.escala-tabela .escala-linha-local > td:first-child { border-left: 3px solid var(--local-cor); }
+.escala-tabela-ambulatorios .escala-linha-local > td:first-child { position: sticky; left: 0; z-index: 2; background: color-mix(in srgb, var(--local-cor) 7%, var(--surface)); }
 .escala-tabela tr:last-child td { border-bottom: 0; }
-.escala-tabela-grupo td { position: sticky; top: 0; z-index: 2; padding-top: var(--space-3); padding-bottom: var(--space-3); color: var(--text-strong); background: var(--surface-sunken); font-size: var(--text-sm); font-weight: var(--fw-semibold); }
-.escala-grupo-cabecalho-fixo { position: sticky; top: 0; z-index: 2; padding: var(--space-2) 0; background: var(--bg); }
+.escala-tabela-grupo td { position: sticky; top: 36px; z-index: 2; padding-top: var(--space-3); padding-bottom: var(--space-3); color: var(--text-strong); background: var(--surface-sunken); font-size: var(--text-sm); font-weight: var(--fw-semibold); text-align: center; }
+.escala-grupo-cabecalho-fixo { position: sticky; top: 0; z-index: 2; padding: var(--space-2) 0; background: var(--bg); text-align: center; }
 .escala-catalogo-grupos { display: flex; flex-direction: column; gap: var(--space-5); }
 .escala-catalogo-grupos h4 { margin: 0 0 var(--space-2); }
 .escala-tabela-catalogo { min-width: 0; }

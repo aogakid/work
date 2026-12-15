@@ -12,9 +12,9 @@ import PainelCoordenacao, { type AbaCoordenacao } from "../escala/painel-coorden
 type Papel = "residente" | "coordenacao"
 
 const ABAS_RESIDENTE: { id: AbaResidente; rotulo: string }[] = [
-    { id: "visao-geral", rotulo: "Visão geral" },
-    { id: "opcoes", rotulo: "Encontrar opções" },
     { id: "minha-escala", rotulo: "Minha escala" },
+    { id: "opcoes", rotulo: "Encontrar opções" },
+    { id: "visao-geral", rotulo: "Visão geral" },
 ]
 
 const ABAS_COORDENACAO: { id: AbaCoordenacao; rotulo: string }[] = [
@@ -22,6 +22,7 @@ const ABAS_COORDENACAO: { id: AbaCoordenacao; rotulo: string }[] = [
     { id: "inconsistencias", rotulo: "Inconsistências" },
     { id: "trocas", rotulo: "Trocas" },
     { id: "ambulatorios", rotulo: "Ambulatórios" },
+    { id: "externos", rotulo: "Externos" },
     { id: "catalogo", rotulo: "Catálogo" },
     { id: "registro", rotulo: "Residentes" },
     { id: "controle", rotulo: "Controle" },
@@ -99,7 +100,7 @@ export default function EscalaUI() {
     const [coordenador, setCoordenador] = useState<PerfilEscala | null>(null)
     const [residenteId, setResidenteId] = useState("")
     const [mesId, setMesId] = useState("")
-    const [abaResidente, setAbaResidente] = useState<AbaResidente>("visao-geral")
+    const [abaResidente, setAbaResidente] = useState<AbaResidente>("minha-escala")
     const [abaCoordenacao, setAbaCoordenacao] = useState<AbaCoordenacao>("nao-alocados")
 
     const meses = acervo.meses.slice().sort(compararMeses)

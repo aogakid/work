@@ -8,13 +8,16 @@
 import { useEffect, useState } from "react"
 import {
     atribuirAlocacaoSupabase,
+    atribuirNomePlanilhaEmMassaSupabase,
     atualizarMesSupabase,
     atualizarResidenteSupabase,
     atualizarSlotMesSupabase,
     atualizarSlotSupabase,
     atualizarStatusSupabase,
+    atualizarObservacaoAlocacaoSupabase,
     atualizarTrocaSupabase,
     carregarAcervoSupabase,
+    perfilAtual,
     criarAlocacaoSupabase,
     criarResidenteSupabase,
     criarSlotSupabase,
@@ -24,6 +27,7 @@ import {
     salvarCatalogoSupabase,
 } from "./supabase"
 import { avisosDeAlocacao, ocupacaoDoMes } from "./consultas"
+import { STATUS_ROTULO } from "./tipos"
 import type {
     AcervoEscala,
     Alocacao,
@@ -111,8 +115,11 @@ export interface AcoesEscala {
         justificativa: string
     }) => string | null
     decidirTroca: (id: string, aprovado: boolean, nota: string) => string | null
-    alocar: (residenteId: string, slotId: string, mesId: string) => string | null
+    alocar: (residenteId: string, slotId: string, mesId: string, observacao?: string) => string | null
+    atualizarObservacaoAlocacao: (alocacaoId: string, observacao: string) => void
+    definirServicoExterno: (residenteId: string, mesId: string, status: StatusResidente | null) => string | null
     atribuirNomeBruto: (alocacaoId: string, residenteId: string) => string | null
+    atribuirNomeBrutoEmMassa: (nomeBruto: string, residenteId: string) => Promise<string | null>
     removerAlocacao: (alocacaoId: string) => void
     fecharMes: (mesId: string, fechar: boolean) => void
     fecharSlot: (slotId: string, mesId: string, fechar: boolean) => void
@@ -134,10 +141,10 @@ export interface EstadoEscala {
     recarregar: () => void
 }
 
-function registro(acao: string, entidade: string, entidadeId: string, detalhe: string): RegistroAuditoria {
+function registro(ator: string, acao: string, entidade: string, entidadeId: string, detalhe: string): RegistroAuditoria {
     return {
         id: novoId(),
-        ator: "Coordenação",
+        ator,
         acao,
         entidade,
         entidadeId,
@@ -146,9 +153,9 @@ function registro(acao: string, entidade: string, entidadeId: string, detalhe: s
     }
 }
 
-function auditar(acao: string, entidade: string, entidadeId: string, detalhe: string): RegistroAuditoria {
-    const entrada = registro(acao, entidade, entidadeId, detalhe)
-    registrarAuditoriaSupabase(entrada.acao, entrada.entidade, entrada.entidadeId, entrada.detalhe).catch(() => false)
+function auditar(ator: string, acao: string, entidade: string, entidadeId: string, detalhe: string): RegistroAuditoria {
+    const entrada = registro(ator, acao, entidade, entidadeId, detalhe)
+    registrarAuditoriaSupabase(entrada.ator, entrada.acao, entrada.entidade, entrada.entidadeId, entrada.detalhe).catch(() => false)
     return entrada
 }
 
@@ -181,6 +188,12 @@ function substituirStatus(
     }]
 }
 
+const STATUS_EXTERNOS: StatusResidente[] = ["vacation", "vacation_rotation", "pics_surgery", "elective", "leave", "palliative_care"]
+
+function statusExternoDoMes(residentesMes: AcervoEscala["residentesMes"], residenteId: string, mesId: string) {
+    return residentesMes.find((linha) => linha.residenteId === residenteId && linha.mesId === mesId && STATUS_EXTERNOS.includes(linha.status))
+}
+
 export function useEscala(): EstadoEscala {
     const [acervo, setAcervo] = useState<AcervoEscala>({
         fonte: "supabase",
@@ -199,6 +212,21 @@ export function useEscala(): EstadoEscala {
     const [opcoes, setOpcoes] = useState<OpcaoSalva[]>(lerOpcoes)
     const [carregandoFonte, setCarregandoFonte] = useState(true)
     const [avisoFonte, setAvisoFonte] = useState<string | null>(null)
+    const [ator, setAtor] = useState("Coordenação")
+
+    useEffect(() => {
+        perfilAtual().then((perfil) => {
+            if (perfil?.nomeExibicao) setAtor(perfil.nomeExibicao)
+        }).catch(() => undefined)
+    }, [])
+
+    useEffect(() => {
+        if (!carregandoFonte && !avisoFonte) {
+            perfilAtual().then((perfil) => {
+                if (perfil?.nomeExibicao) setAtor(perfil.nomeExibicao)
+            }).catch(() => undefined)
+        }
+    }, [carregandoFonte, avisoFonte])
 
     const recarregar = () => {
         setCarregandoFonte(true)
@@ -308,7 +336,7 @@ export function useEscala(): EstadoEscala {
             ...atual,
             pedidos: [pedido, ...atual.pedidos],
             auditoria: [
-                registro("Pedido de troca", "swap_request", pedido.id, `${ocupacao.slot.servico} em ${mes.rotulo}`),
+                registro(ator, "Pedido de troca", "swap_request", pedido.id, `${ocupacao.slot.servico} em ${mes.rotulo}`),
                 ...atual.auditoria,
             ],
         }))
@@ -345,10 +373,11 @@ export function useEscala(): EstadoEscala {
         if (aprovado) {
             if (pedido.alocacaoAtualId) removerAlocacaoSupabase(pedido.alocacaoAtualId).catch(() => false)
             if (!jaTem) criarAlocacaoSupabase(novaAlocacaoId, pedido.residenteId, pedido.slotDesejadoId, pedido.mesId, "troca_aprovada").catch(() => false)
-            atualizarStatusSupabase(pedido.residenteId, pedido.mesId, "rotation", slot.nome).catch(() => false)
+            if (!statusExternoDoMes(acervo.residentesMes, pedido.residenteId, pedido.mesId)) atualizarStatusSupabase(pedido.residenteId, pedido.mesId, "rotation", slot.nome).catch(() => false)
         }
 
         const entradaAuditoria = auditar(
+            ator,
             aprovado ? "Aprovou troca" : "Recusou troca",
             "swap_request",
             pedido.id,
@@ -370,9 +399,10 @@ export function useEscala(): EstadoEscala {
                         mesId: pedido.mesId,
                         nomeBruto: null,
                         origem: "troca_aprovada",
+                        observacao: null,
                     }]
                 }
-                residentesMes = substituirStatus(residentesMes, pedido.residenteId, pedido.mesId, "rotation", slot.nome)
+                if (!statusExternoDoMes(residentesMes, pedido.residenteId, pedido.mesId)) residentesMes = substituirStatus(residentesMes, pedido.residenteId, pedido.mesId, "rotation", slot.nome)
             }
             const pedidos = atual.pedidos.map((item) => (
                 item.id === pedido.id
@@ -395,7 +425,7 @@ export function useEscala(): EstadoEscala {
         return null
     }
 
-    const alocar = (residenteId: string, slotId: string, mesId: string): string | null => {
+    const alocar = (residenteId: string, slotId: string, mesId: string, observacao = ""): string | null => {
         const mes = acervo.meses.find((item) => item.id === mesId)
         const slot = acervo.slots.find((item) => item.id === slotId)
         const residente = acervo.residentes.find((item) => item.id === residenteId)
@@ -423,15 +453,17 @@ export function useEscala(): EstadoEscala {
             mesId,
             nomeBruto: null,
             origem: "coordenacao",
+            observacao: observacao.trim() || null,
         }
-        criarAlocacaoSupabase(alocacao.id, residenteId, slotId, mesId, "coordenacao").catch(() => false)
-        atualizarStatusSupabase(residenteId, mesId, "rotation", slot.nome).catch(() => false)
+        criarAlocacaoSupabase(alocacao.id, residenteId, slotId, mesId, "coordenacao", alocacao.observacao).catch(() => false)
+        if (!statusExternoDoMes(acervo.residentesMes, residenteId, mesId)) atualizarStatusSupabase(residenteId, mesId, "rotation", slot.nome).catch(() => false)
+        const nota = alocacao.observacao ? ` (${alocacao.observacao})` : ""
         setAcervo((atual) => ({
             ...atual,
             alocacoes: [...atual.alocacoes, alocacao],
-            residentesMes: substituirStatus(atual.residentesMes, residenteId, mesId, "rotation", slot.nome),
+            residentesMes: statusExternoDoMes(atual.residentesMes, residenteId, mesId) ? atual.residentesMes : substituirStatus(atual.residentesMes, residenteId, mesId, "rotation", slot.nome),
             auditoria: [
-                registro("Alocou residente", "allocation", alocacao.id, `${residente.nomeCompleto} · ${slot.servico} · ${mes.rotulo}`),
+                registro(ator, "Alocou residente", "allocation", alocacao.id, `${residente.nomeCompleto}${nota} · ${slot.servico} · ${mes.rotulo}`),
                 ...atual.auditoria,
             ],
         }))
@@ -456,9 +488,10 @@ export function useEscala(): EstadoEscala {
             removerAlocacaoSupabase(alocacaoId).catch(() => false)
         } else {
             atribuirAlocacaoSupabase(alocacaoId, residenteId).catch(() => false)
-            atualizarStatusSupabase(residenteId, alocacao.mesId, "rotation", slot.nome).catch(() => false)
+            if (!statusExternoDoMes(acervo.residentesMes, residenteId, alocacao.mesId)) atualizarStatusSupabase(residenteId, alocacao.mesId, "rotation", slot.nome).catch(() => false)
         }
         const entradaAuditoria = auditar(
+            ator,
             "Atribuiu nome da planilha",
             "allocation",
             alocacaoId,
@@ -475,7 +508,60 @@ export function useEscala(): EstadoEscala {
                 )),
             residentesMes: duplicada
                 ? atual.residentesMes
-                : substituirStatus(atual.residentesMes, residenteId, alocacao.mesId, "rotation", slot.nome),
+                : statusExternoDoMes(atual.residentesMes, residenteId, alocacao.mesId) ? atual.residentesMes : substituirStatus(atual.residentesMes, residenteId, alocacao.mesId, "rotation", slot.nome),
+            auditoria: [entradaAuditoria, ...atual.auditoria],
+        }))
+        return null
+    }
+
+    const atribuirNomeBrutoEmMassa = async (nomeBruto: string, residenteId: string): Promise<string | null> => {
+        const residente = acervo.residentes.find((item) => item.id === residenteId)
+        if (!residente || !nomeBruto) return "Dados incompletos."
+        const ocorrencias = acervo.alocacoes.filter((item) => item.residenteId === null && item.nomeBruto === nomeBruto)
+        if (ocorrencias.length === 0) return "Nenhuma ocorrência correspondente foi encontrada."
+
+        const resultado = await atribuirNomePlanilhaEmMassaSupabase(nomeBruto, residenteId)
+        if (resultado.erro) return `Não foi possível atribuir o nome: ${resultado.erro}`
+        if (resultado.quantidade === null) return "O Supabase não confirmou a quantidade atribuída."
+
+        const duplicadas = new Set<string>()
+        const pares = new Set(acervo.alocacoes
+            .filter((item) => item.residenteId === residenteId)
+            .map((item) => `${item.slotId}|${item.mesId}`))
+        const atribuidas: Alocacao[] = []
+        ocorrencias.forEach((alocacao) => {
+            const chave = `${alocacao.slotId}|${alocacao.mesId}`
+            if (pares.has(chave)) {
+                duplicadas.add(alocacao.id)
+                return
+            }
+            pares.add(chave)
+            atribuidas.push({ ...alocacao, residenteId, nomeBruto: null, origem: "coordenacao" })
+        })
+        const statusPorMes = new Map<string, string>()
+        atribuidas.forEach((alocacao) => {
+            const slot = acervo.slots.find((item) => item.id === alocacao.slotId)
+            if (slot) statusPorMes.set(alocacao.mesId, slot.nome)
+        })
+        let residentesMes = acervo.residentesMes
+        statusPorMes.forEach((texto, mesId) => {
+            if (acervo.residentesMes.some((linha) => linha.residenteId === residenteId && linha.mesId === mesId) && !statusExternoDoMes(acervo.residentesMes, residenteId, mesId)) {
+                residentesMes = substituirStatus(residentesMes, residenteId, mesId, "rotation", texto)
+            }
+        })
+        const entradaAuditoria = auditar(
+            ator,
+            "Atribuiu nome da planilha em massa",
+            "allocation",
+            nomeBruto,
+            `${nomeBruto} → ${residente.nomeCompleto} · ${resultado.quantidade} ocorrências`,
+        )
+        setAcervo((atual) => ({
+            ...atual,
+            alocacoes: atual.alocacoes
+                .filter((item) => !duplicadas.has(item.id))
+                .map((item) => atribuidas.find((atribuida) => atribuida.id === item.id) || item),
+            residentesMes,
             auditoria: [entradaAuditoria, ...atual.auditoria],
         }))
         return null
@@ -489,10 +575,12 @@ export function useEscala(): EstadoEscala {
         const mes = acervo.meses.find((item) => item.id === alocacao.mesId)
         removerAlocacaoSupabase(alocacaoId).catch(() => false)
         const aindaAlocadoFora = acervo.alocacoes.some((item) => item.id !== alocacaoId && item.residenteId === alocacao.residenteId && item.mesId === alocacao.mesId)
-        if (alocacao.residenteId && !aindaAlocadoFora) {
+        const statusExterno = alocacao.residenteId ? statusExternoDoMes(acervo.residentesMes, alocacao.residenteId, alocacao.mesId) : undefined
+        if (alocacao.residenteId && !aindaAlocadoFora && !statusExterno) {
             atualizarStatusSupabase(alocacao.residenteId, alocacao.mesId, "unregistered", null).catch(() => false)
         }
         const entradaAuditoria = auditar(
+            ator,
             "Removeu alocação",
             "allocation",
             alocacao.id,
@@ -501,7 +589,8 @@ export function useEscala(): EstadoEscala {
         setAcervo((atual) => {
             const alocacoes = atual.alocacoes.filter((item) => item.id !== alocacaoId)
             const aindaAlocado = alocacoes.some((item) => item.residenteId === alocacao.residenteId && item.mesId === alocacao.mesId)
-            const residentesMes = alocacao.residenteId && !aindaAlocado
+            const statusExternoAtual = alocacao.residenteId ? statusExternoDoMes(atual.residentesMes, alocacao.residenteId, alocacao.mesId) : undefined
+            const residentesMes = alocacao.residenteId && !aindaAlocado && !statusExternoAtual
                 ? substituirStatus(atual.residentesMes, alocacao.residenteId, alocacao.mesId, "unregistered", null)
                 : atual.residentesMes
             return {
@@ -513,10 +602,42 @@ export function useEscala(): EstadoEscala {
         })
     }
 
+    const atualizarObservacaoAlocacao = (alocacaoId: string, observacao: string) => {
+        const valor = observacao.trim() || null
+        const alocacao = acervo.alocacoes.find((item) => item.id === alocacaoId)
+        if (!alocacao || alocacao.observacao === valor) return
+        atualizarObservacaoAlocacaoSupabase(alocacaoId, valor).catch(() => false)
+        const residente = alocacao.residenteId ? acervo.residentes.find((item) => item.id === alocacao.residenteId) : undefined
+        const entradaAuditoria = auditar(ator, "Atualizou observação da alocação", "allocation", alocacaoId, `${residente?.nomeCompleto || alocacao.nomeBruto || "Residente"}${valor ? ` (${valor})` : ""}`)
+        setAcervo((atual) => ({
+            ...atual,
+        alocacoes: atual.alocacoes.map((item) => item.id === alocacaoId ? { ...item, observacao: valor } : item),
+            auditoria: [entradaAuditoria, ...atual.auditoria],
+        }))
+    }
+
+    const definirServicoExterno = (residenteId: string, mesId: string, status: StatusResidente | null): string | null => {
+        const residente = acervo.residentes.find((item) => item.id === residenteId)
+        const mes = acervo.meses.find((item) => item.id === mesId)
+        if (!residente || !mes) return "Dados incompletos."
+        if (status && !STATUS_EXTERNOS.includes(status)) return "Serviço externo inválido."
+        const alocacao = acervo.alocacoes.find((item) => item.residenteId === residenteId && item.mesId === mesId)
+        const proximoStatus = status || (alocacao ? "rotation" : "unregistered")
+        const texto = status ? STATUS_ROTULO[status] : alocacao ? acervo.slots.find((item) => item.id === alocacao.slotId)?.nome || null : null
+        atualizarStatusSupabase(residenteId, mesId, proximoStatus, texto).catch(() => false)
+        const entradaAuditoria = auditar(ator, status ? "Atribuiu serviço externo" : "Removeu serviço externo", "resident_month", `${residenteId}|${mesId}`, `${residente.nomeCompleto} · ${mes.rotulo}${status ? ` · ${STATUS_ROTULO[status]}` : ""}`)
+        setAcervo((atual) => ({
+            ...atual,
+            residentesMes: substituirStatus(atual.residentesMes, residenteId, mesId, proximoStatus, texto),
+            auditoria: [entradaAuditoria, ...atual.auditoria],
+        }))
+        return null
+    }
+
     const fecharMes = (mesId: string, fechar: boolean) => {
         const mes = acervo.meses.find((item) => item.id === mesId)
         atualizarMesSupabase(mesId, fechar ? "closed" : "open").catch(() => false)
-        const entradaAuditoria = auditar(fechar ? "Fechou o mês" : "Reabriu o mês", "month", mesId, mes?.rotulo || mesId)
+        const entradaAuditoria = auditar(ator, fechar ? "Fechou o mês" : "Reabriu o mês", "month", mesId, mes?.rotulo || mesId)
         setAcervo((atual) => ({
             ...atual,
             meses: atual.meses.map((item) => (item.id === mesId ? { ...item, estado: fechar ? "closed" : "open" } : item)),
@@ -529,6 +650,7 @@ export function useEscala(): EstadoEscala {
         const mes = acervo.meses.find((item) => item.id === mesId)
         atualizarSlotMesSupabase(slotId, mesId, fechar ? "closed" : "open").catch(() => false)
         const entradaAuditoria = auditar(
+            ator,
             fechar ? "Fechou ambulatório no mês" : "Reabriu ambulatório no mês",
             "slot_month",
             `${slotId}|${mesId}`,
@@ -566,7 +688,7 @@ export function useEscala(): EstadoEscala {
         }
         const idsCatalogo = resolverCatalogoIds(acervo, dados.servico, dados.local)
         criarSlotSupabase(slot.id, { ...dados, ...idsCatalogo }).catch(() => false)
-        const entradaAuditoria = auditar("Criou ambulatório", "slot", slot.id, `${slot.servico} · ${slot.nome}`)
+        const entradaAuditoria = auditar(ator, "Criou ambulatório", "slot", slot.id, `${slot.servico} · ${slot.nome}`)
         setAcervo((atual) => ({
             ...atual,
             slots: [...atual.slots, slot],
@@ -592,7 +714,7 @@ export function useEscala(): EstadoEscala {
             capacidade: Math.max(1, Math.floor(dados.capacidade)),
             obrigatorio: dados.tipo === "mandatory",
         }
-        const entradaAuditoria = auditar("Editou ambulatório", "slot", slotId, slot.servico)
+        const entradaAuditoria = auditar(ator, "Editou ambulatório", "slot", slotId, slot.servico)
         setAcervo((atual) => ({
             ...atual,
             slots: atual.slots.map((item) => item.id === slotId ? slot : item),
@@ -611,7 +733,7 @@ export function useEscala(): EstadoEscala {
             planilhaOrigem: null,
         }
         criarResidenteSupabase(residente.id, dados).catch(() => false)
-        const entradaAuditoria = auditar("Criou residente", "resident", residente.id, residente.nomeCompleto)
+        const entradaAuditoria = auditar(ator, "Criou residente", "resident", residente.id, residente.nomeCompleto)
         setAcervo((atual) => ({
             ...atual,
             residentes: [...atual.residentes, residente],
@@ -630,7 +752,7 @@ export function useEscala(): EstadoEscala {
             variante: dados.variante,
             cidade: dados.cidade.trim() || null,
         }
-        const entradaAuditoria = auditar("Editou residente", "resident", residenteId, residente.nomeCompleto)
+        const entradaAuditoria = auditar(ator, "Editou residente", "resident", residenteId, residente.nomeCompleto)
         setAcervo((atual) => ({
             ...atual,
             residentes: atual.residentes.map((item) => item.id === residenteId ? residente : item),
@@ -644,7 +766,7 @@ export function useEscala(): EstadoEscala {
         const listaAtual = tipo === "servico" ? acervo.servicos : acervo.locais
         const duplicado = listaAtual.find((item) => item.id !== itemId && item.nome.trim().toLowerCase() === novoNome.toLowerCase())
         salvarCatalogoSupabase(tipo, itemId, novoNome, cor, duplicado ? duplicado.id : null).catch(() => false)
-        const entradaAuditoria = auditar(duplicado ? "Mesclou catálogo" : "Editou catálogo", tipo, itemId, novoNome)
+        const entradaAuditoria = auditar(ator, duplicado ? "Mesclou catálogo" : "Editou catálogo", tipo, itemId, novoNome)
         setAcervo((atual) => {
             const lista = tipo === "servico" ? atual.servicos : atual.locais
             const existente = lista.find((item) => item.id !== itemId && item.nome.trim().toLowerCase() === novoNome.toLowerCase())
@@ -676,7 +798,7 @@ export function useEscala(): EstadoEscala {
             variante: residente.variante,
             cidade: residente.cidade || "",
         }).catch(() => false)
-        const entradaAuditoria = auditar("Promoveu residente", "resident", residenteId, `${residente.nomeCompleto} · ${residente.cohort} → ${proximo}`)
+        const entradaAuditoria = auditar(ator, "Promoveu residente", "resident", residenteId, `${residente.nomeCompleto} · ${residente.cohort} → ${proximo}`)
         setAcervo((atual) => ({
             ...atual,
             residentes: atual.residentes.map((item) => (item.id === residenteId ? { ...item, cohort: proximo } : item)),
@@ -689,6 +811,7 @@ export function useEscala(): EstadoEscala {
         const mes = acervo.meses.find((item) => item.id === mesId)
         atualizarStatusSupabase(residenteId, mesId, status, texto.trim() || null).catch(() => false)
         const entradaAuditoria = auditar(
+            ator,
             "Registrou status do mês",
             "resident_month",
             `${residenteId}|${mesId}`,
@@ -713,7 +836,10 @@ export function useEscala(): EstadoEscala {
             criarTroca,
             decidirTroca,
             alocar,
+            atualizarObservacaoAlocacao,
+            definirServicoExterno,
             atribuirNomeBruto,
+            atribuirNomeBrutoEmMassa,
             removerAlocacao,
             fecharMes,
             fecharSlot,

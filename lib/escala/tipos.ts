@@ -12,7 +12,7 @@ export type Variante = "fortaleza" | "caucaia" | "taua"
 export type Turno = "morning" | "afternoon"
 export type EstadoMes = "open" | "closed"
 export type EstadoSlotMes = "open" | "closed"
-export type TipoServico = "mandatory" | "optional" | "special"
+export type TipoServico = "mandatory" | "optional"
 export type EstadoTroca = "pending" | "approved" | "rejected" | "cancelled"
 
 export type StatusResidente =
@@ -95,6 +95,7 @@ export interface Alocacao {
     mesId: string
     nomeBruto: string | null
     origem: string
+    observacao: string | null
 }
 
 export interface ResidenteMes {
@@ -194,7 +195,6 @@ export const STATUS_EXPLICACAO: Record<StatusResidente, string> = {
 export const TIPO_ROTULO: Record<TipoServico, string> = {
     mandatory: "Obrigatório",
     optional: "Opcional",
-    special: "Especial",
 }
 
 export const COHORT_ROTULO: Record<Cohort, string> = {
@@ -235,6 +235,10 @@ export function compararMeses(a: Mes, b: Mes): number {
     return indiceAnoMes(a.ano, a.mes) - indiceAnoMes(b.ano, b.mes)
 }
 
+export function anoResidencia(mes: Mes): boolean {
+    return mes.ano > 2026 || (mes.ano === 2026 && mes.mes >= 3)
+}
+
 export function somarMes(mes: Mes, delta: number): Mes {
     const total = indiceAnoMes(mes.ano, mes.mes) + delta
     const ano = Math.floor(total / 12)
@@ -259,6 +263,20 @@ export function nomeCurto(nome: string): string {
     const partes = nome.trim().split(/\s+/).filter(Boolean)
     if (partes.length <= 2) return partes.join(" ")
     return `${partes[0]} ${partes[partes.length - 1]}`
+}
+
+export function nomeResidenteLista(residente: Residente, residentes: Residente[]): string {
+    const partes = residente.nomeCompleto.trim().split(/\s+/).filter((parte) => Boolean(parte) && parte.toLocaleLowerCase("pt-BR") !== "de")
+    const mesmaTurma = residentes.filter((item) => item.cohort === residente.cohort)
+    let quantidadePartes = Math.min(2, partes.length)
+    while (quantidadePartes < partes.length) {
+        const prefixo = partes.slice(0, quantidadePartes).join(" ").toLocaleLowerCase("pt-BR")
+        const duplicado = mesmaTurma.some((item) => item.id !== residente.id
+            && item.nomeCompleto.trim().split(/\s+/).filter((parte) => Boolean(parte) && parte.toLocaleLowerCase("pt-BR") !== "de").slice(0, quantidadePartes).join(" ").toLocaleLowerCase("pt-BR") === prefixo)
+        if (!duplicado) break
+        quantidadePartes += 1
+    }
+    return `${partes.slice(0, quantidadePartes).join(" ")} (${COHORT_ROTULO[residente.cohort]})`
 }
 
 export const LIMITE_CARACTERES_JUSTIFICATIVA = 400

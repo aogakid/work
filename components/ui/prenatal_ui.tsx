@@ -529,6 +529,62 @@ const injectStyles = `
     padding: 4px 0;
   }
 
+  .gest-dating-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--gest-border);
+    border-radius: 8px;
+  }
+
+  .gest-dating-table {
+    width: 100%;
+    min-width: 420px;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .gest-dating-table th,
+  .gest-dating-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--gest-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .gest-dating-table thead th {
+    color: var(--gest-text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .gest-dating-table tbody tr:last-child th,
+  .gest-dating-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .gest-dating-table tbody th {
+    color: var(--gest-text);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .gest-dating-table tbody tr.gest-dating-row--selected {
+    background: color-mix(in srgb, var(--ok) 12%, var(--gest-card-bg));
+    box-shadow: inset 3px 0 0 var(--ok);
+  }
+
+  .gest-dating-table tbody tr.gest-dating-row--selected.gest-dating-row--us {
+    background: color-mix(in srgb, var(--dado-azul) 12%, var(--gest-card-bg));
+    box-shadow: inset 3px 0 0 var(--dado-azul);
+  }
+
+  .gest-dating-table .gest-dating-value {
+    display: block;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
   .gest-dating-label {
     color: var(--gest-text-muted);
     font-weight: 600;
@@ -1540,6 +1596,14 @@ function diasEntre(a: Date, b: Date) {
     return Math.floor(ms / (1000 * 60 * 60 * 24))
 }
 
+function somarDiasIg(semanas: number, dias: number, diasAdicionais: number): { semanas: number; dias: number } {
+    const totalDias = semanas * 7 + dias + diasAdicionais
+    return {
+        semanas: Math.floor(totalDias / 7),
+        dias: totalDias % 7,
+    }
+}
+
 function obterTrimestre(semanas: number) {
     if (semanas < 14) return "1º Trimestre"
     if (semanas < 28) return "2º Trimestre"
@@ -2204,6 +2268,14 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
     }, [resolucao])
 
     const resultado = useMemo(() => calcularGestacao(dumEfetivaStr), [dumEfetivaStr])
+    const igHojeUs = useMemo(() => {
+        if (!usDate || !(parseInt(usSemanas) > 0 || parseInt(usDias) > 0)) return null
+        const dataUs = startOfDay(new Date(usDate + "T12:00:00"))
+        if (isNaN(dataUs.getTime())) return null
+        const diasDesdeUs = diasEntre(dataUs, startOfDay(new Date()))
+        if (diasDesdeUs < 0) return null
+        return somarDiasIg(parseInt(usSemanas) || 0, parseInt(usDias) || 0, diasDesdeUs)
+    }, [usDate, usSemanas, usDias])
 
     const getOutputRef = useRef<(groupId: string) => string | null>(() => null)
     getOutputRef.current = (groupId: string): string | null => {
@@ -2350,32 +2422,32 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
                 <>
                 {resolucao && dum && usDate && (parseInt(usSemanas) > 0 || parseInt(usDias) > 0) && (
                     <div className="gest-dating-card" style={{ marginTop: "20px" }}>
-                        <div className="gest-dating-card-title">Resolução da data</div>
-                        <div className="gest-dating-row">
-                            <span className="gest-dating-label">DUM informada</span>
-                            <span className="gest-dating-value">{formatDateCurta(new Date(dum + "T12:00:00"))}</span>
-                        </div>
-                        <div className="gest-dating-row">
-                            <span className="gest-dating-label">DUM pelo US</span>
-                            <span className="gest-dating-value">{formatDateCurta(resolucao.dumEfetiva)}</span>
-                        </div>
-                        {resolucao.diffDias !== null && (
-                            <div className="gest-dating-row">
-                                <span className="gest-dating-label">Diferença</span>
-                                <span className="gest-dating-value">{resolucao.diffDias} {resolucao.diffDias === 1 ? "dia" : "dias"}</span>
-                            </div>
-                        )}
-                        <div className="gest-dating-row">
-                            <span className="gest-dating-label">Fonte utilizada</span>
-                            <span className="gest-dating-value">
-                                {resolucao.fonte === "dum" ? "DUM" : "Ultrassom"}
-                                <span className={`gest-dating-source gest-dating-source--${resolucao.fonte}`}>
-                                    {resolucao.fonte === "dum" ? "DUM" : "US"}
-                                </span>
-                            </span>
-                        </div>
-                        <div className="gest-dating-rule">
-                            {resolucao.motivo}
+                        <div className="gest-dating-card-title">Comparação das datas</div>
+                        <div className="gest-dating-table-wrap">
+                            <table className="gest-dating-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Fonte</th>
+                                        <th scope="col">Concepção</th>
+                                        <th scope="col">IG</th>
+                                        <th scope="col">DPP</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr className={resolucao.fonte === "dum" ? "gest-dating-row--selected" : undefined} aria-current={resolucao.fonte === "dum" ? "true" : undefined}>
+                                        <th scope="row">DUM{resolucao.fonte === "dum" ? <span className="gest-dating-source gest-dating-source--dum">Utilizada</span> : null}</th>
+                                        <td><span className="gest-dating-value">{formatDateCurta(addDays(new Date(dum + "T12:00:00"), 14))}</span></td>
+                                        <td><span className="gest-dating-value">{formatIgCurta(resultado.semanas, resultado.dias)}</span></td>
+                                        <td><span className="gest-dating-value">{formatDateCurta(addDays(new Date(dum + "T12:00:00"), 280))}</span></td>
+                                    </tr>
+                                    <tr className={resolucao.fonte === "us" ? "gest-dating-row--selected gest-dating-row--us" : undefined} aria-current={resolucao.fonte === "us" ? "true" : undefined}>
+                                        <th scope="row">US{resolucao.fonte === "us" ? <span className="gest-dating-source gest-dating-source--us">Utilizada</span> : null}</th>
+                                        <td><span className="gest-dating-value">{formatDateCurta(addDays(new Date(usDate + "T12:00:00"), 14 - ((parseInt(usSemanas) || 0) * 7 + (parseInt(usDias) || 0))))}</span></td>
+                                        <td><span className="gest-dating-value">{igHojeUs ? formatIgCurta(igHojeUs.semanas, igHojeUs.dias) : "—"}</span></td>
+                                        <td><span className="gest-dating-value">{formatDateCurta(addDays(new Date(usDate + "T12:00:00"), 280 - ((parseInt(usSemanas) || 0) * 7 + (parseInt(usDias) || 0))))}</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 )}

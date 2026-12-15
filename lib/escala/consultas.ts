@@ -23,6 +23,7 @@ import type {
 } from "./tipos"
 import {
     STATUS_ROTULO,
+    anoResidencia,
     TIPO_ROTULO,
     compararMeses,
     mesNaJanela,
@@ -75,7 +76,6 @@ export interface RequisitoDoResidente {
 export interface ContadoresResidente {
     obrigatorios: number
     opcionais: number
-    especiais: number
     ferias: number
     pics: number
     paliativos: number
@@ -207,20 +207,13 @@ export function statusDoResidente(acervo: AcervoEscala, residenteId: string, mes
 
 /* ── Não alocados ────────────────────────────────────────────────────── */
 
-const ORDEM_STATUS: StatusResidente[] = [
-    "vacation",
-    "vacation_rotation",
-    "elective",
-    "pics_surgery",
-    "immersion",
-    "palliative_care",
-    "leave",
-    "unregistered",
-]
+const ORDEM_STATUS: StatusResidente[] = ["unregistered"]
 
 export function naoAlocadosNoMes(acervo: AcervoEscala, mesId: string): ResumoNaoAlocados {
+    const mesSelecionado = acervo.meses.find((mes) => mes.id === mesId)
+    if (!mesSelecionado || !anoResidencia(mesSelecionado)) return { total: 0, denominador: 0, grupos: [], divergentes: [] }
     const elegiveis = acervo.residentes.filter((residente) => (
-        residente.ativo && (residente.cohort === "R1" || residente.cohort === "R2")
+        residente.ativo && (residente.cohort === "R1" || residente.cohort === "R2") && residente.variante !== "taua"
     ))
     const comAlocacao = new Set(
         acervo.alocacoes.filter((alocacao) => alocacao.mesId === mesId && alocacao.residenteId)
@@ -232,14 +225,11 @@ export function naoAlocadosNoMes(acervo: AcervoEscala, mesId: string): ResumoNao
     elegiveis.forEach((residente) => {
         if (comAlocacao.has(residente.id)) return
         const status = statusDoResidenteNoMes(acervo, residente.id, mesId)
+        if (status) return
         const linha: LinhaNaoAlocado = {
             residente,
-            status: status?.status || "unregistered",
-            textoOrigem: status?.textoOrigem || null,
-        }
-        if (linha.status === "rotation") {
-            divergentes.push(linha)
-            return
+            status: "unregistered",
+            textoOrigem: null,
         }
         const atuais = grupos.get(linha.status) || []
         atuais.push(linha)
@@ -262,7 +252,7 @@ export function naoAlocadosNoMes(acervo: AcervoEscala, mesId: string): ResumoNao
         total,
         denominador: elegiveis.length,
         grupos: ordenados,
-        divergentes: divergentes.sort((a, b) => a.residente.nomeCompleto.localeCompare(b.residente.nomeCompleto, "pt-BR")),
+        divergentes: [],
     }
 }
 
@@ -496,7 +486,6 @@ export function contadoresDoResidente(acervo: AcervoEscala, residenteId: string)
     const contadores: ContadoresResidente = {
         obrigatorios: 0,
         opcionais: 0,
-        especiais: 0,
         ferias: 0,
         pics: 0,
         paliativos: 0,
@@ -510,7 +499,6 @@ export function contadoresDoResidente(acervo: AcervoEscala, residenteId: string)
         if (!slot) return
         if (slot.tipo === "mandatory") contadores.obrigatorios += 1
         if (slot.tipo === "optional") contadores.opcionais += 1
-        if (slot.tipo === "special") contadores.especiais += 1
     })
     acervo.residentesMes.forEach((linha) => {
         if (linha.residenteId !== residenteId || !mesesJanela.has(linha.mesId)) return

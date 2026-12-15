@@ -115,6 +115,7 @@ create table if not exists allocations (
   month_id uuid not null references months(id) on delete cascade,
   raw_name text,                    -- exact text from the general schedule
   source text not null default 'escala_geral',
+  observation text,
   created_at timestamptz not null default now(),
   unique (resident_id, slot_id, month_id)
 );

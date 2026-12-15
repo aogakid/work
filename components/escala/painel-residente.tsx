@@ -5,9 +5,11 @@ import {
     COHORT_ROTULO,
     TIPO_ROTULO,
     TROCA_ROTULO,
+    STATUS_ROTULO,
+    anoResidencia,
     compararMeses,
     mesNaJanela,
-    nomeCurto,
+    nomeResidenteLista,
     rotuloDiaSemana,
     rotuloTurno,
 } from "../../lib/escala/tipos"
@@ -63,7 +65,7 @@ export function SeletorResidente({ acervo, residenteId, setResidenteId }: {
     const ativos = acervo.residentes
         .filter((item) => item.ativo && item.cohort !== "graduated" && item.cohort !== "inactive")
         .slice()
-        .sort((a, b) => a.cohort.localeCompare(b.cohort) || a.nomeCompleto.localeCompare(b.nomeCompleto, "pt-BR"))
+        .sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto, "pt-BR"))
 
     const aoMudar = (evento: React.ChangeEvent<HTMLSelectElement>) => {
         setResidenteId(evento.target.value)
@@ -72,11 +74,10 @@ export function SeletorResidente({ acervo, residenteId, setResidenteId }: {
     return (
         <div className="escala-identidade">
             <div>
-                <h2 className="escala-identidade-nome">{residente?.nomeCompleto || "Selecione seu nome"}</h2>
+                <h2 className="escala-identidade-nome">{residente ? residente.nomeCompleto : "Selecione seu nome"}</h2>
                 {residente ? (
                     <p className="escala-identidade-meta">
                         {[
-                            COHORT_ROTULO[residente.cohort],
                             residente.variante === "taua" ? "grupo Tauá" : "",
                             residente.cidade || "",
                         ].filter((parte) => parte.length > 0).join(" · ")}
@@ -89,7 +90,7 @@ export function SeletorResidente({ acervo, residenteId, setResidenteId }: {
                     <select className="escala-campo" value={residenteId} onChange={aoMudar}>
                         <option value="">Escolha um residente</option>
                         {ativos.map((item) => (
-                            <option key={item.id} value={item.id}>{item.nomeCompleto}</option>
+                        <option key={item.id} value={item.id}>{nomeResidenteLista(item, ativos)}</option>
                         ))}
                     </select>
                 </label>
@@ -113,7 +114,7 @@ const TIPO_TIMELINE_ROTULO: Record<TipoMes, string> = {
 }
 
 function mesesDaJanela(acervo: AcervoEscala): Mes[] {
-    return acervo.meses.filter(mesNaJanela).slice().sort(compararMeses)
+    return acervo.meses.filter((mes) => mesNaJanela(mes) && anoResidencia(mes)).slice().sort(compararMeses)
 }
 
 function MinhaEscala({ acervo, residenteId, setAba }: {
@@ -136,8 +137,19 @@ function MinhaEscala({ acervo, residenteId, setAba }: {
     const alocacoesVisiveis = todasAlocacoes.filter((alocacao) => {
         if (mostrarMesesAnteriores) return true
         const mesAlocacao = acervo.meses.find((item) => item.id === alocacao.mesId)
-        return !mesAlocacao || compararMeses(mesAlocacao, mesAtual) >= 0
+            return Boolean(mesAlocacao && anoResidencia(mesAlocacao) && compararMeses(mesAlocacao, mesAtual) >= 0)
     })
+    const statusExternos = acervo.residentesMes
+        .filter((linha) => linha.residenteId === residenteId && ["vacation", "vacation_rotation", "pics_surgery", "elective", "leave", "palliative_care"].includes(linha.status))
+        .filter((linha) => {
+            const mesStatus = acervo.meses.find((item) => item.id === linha.mesId)
+            return Boolean(mesStatus && anoResidencia(mesStatus))
+        })
+        .filter((linha) => {
+            const mesStatus = acervo.meses.find((item) => item.id === linha.mesId)
+            return Boolean(mesStatus && (mostrarMesesAnteriores || compararMeses(mesStatus, mesAtual) >= 0))
+        })
+        .sort((a, b) => compararMeses(acervo.meses.find((item) => item.id === a.mesId) || mesAtual, acervo.meses.find((item) => item.id === b.mesId) || mesAtual))
 
     return (
         <div className="escala-conteudo">
@@ -153,23 +165,31 @@ function MinhaEscala({ acervo, residenteId, setAba }: {
                     <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => setMostrarMesesAnteriores(!mostrarMesesAnteriores)}>
                         {mostrarMesesAnteriores ? "Ocultar meses anteriores" : "Mostrar meses anteriores"}
                     </button>
-                    {alocacoesVisiveis.length === 0 ? (
+                    {alocacoesVisiveis.length === 0 && statusExternos.length === 0 ? (
                         <Vazio titulo="Nenhum ambulatório escolhido" texto="" />
                     ) : (
                         <div className="escala-linha-topo" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-                            {alocacoesVisiveis.map((alocacao) => {
-                                const slot = slots.get(alocacao.slotId)
-                                const mesAlocacao = acervo.meses.find((item) => item.id === alocacao.mesId)
-                                if (!slot || !mesAlocacao) return null
+                            {Array.from(new Set([...alocacoesVisiveis.map((item) => item.mesId), ...statusExternos.map((item) => item.mesId)]))
+                                .map((id) => acervo.meses.find((item) => item.id === id))
+                                .filter((item): item is NonNullable<typeof item> => Boolean(item))
+                                .sort(compararMeses)
+                                .map((mesAlocacao) => {
+                                const alocacoesMes = alocacoesVisiveis.filter((alocacao) => alocacao.mesId === mesAlocacao.id)
+                                const externosMes = statusExternos.filter((linha) => linha.mesId === mesAlocacao.id)
                                 return (
-                                    <div key={alocacao.id} className="escala-escolha-mes">
+                                    <div key={mesAlocacao.id} className="escala-escolha-mes">
                                         <h4 className="escala-escolha-mes-titulo">{mesAlocacao.rotulo}</h4>
-                                        <article className="escala-cartao escala-cartao-destaque">
+                                        {externosMes.map((linha) => <article key={linha.status} className="escala-cartao"><h4 className="escala-cartao-titulo">{STATUS_ROTULO[linha.status]}</h4></article>)}
+                                        {alocacoesMes.map((alocacao) => {
+                                            const slot = slots.get(alocacao.slotId)
+                                            if (!slot) return null
+                                            return (
+                                        <article key={alocacao.id} className="escala-cartao escala-cartao-destaque escala-cartao-local" style={{ "--local-cor": acervo.locais.find((item) => item.nome === slot.local)?.cor || "var(--border-strong)" } as React.CSSProperties}>
                                         <div className="escala-cartao-topo">
                                             <div>
-                                                <h4 className="escala-cartao-titulo">{slot.servico}</h4>
+                                                <h4 className="escala-cartao-titulo">{slot.servico}{alocacao.observacao ? ` (${alocacao.observacao})` : ""}</h4>
                                             </div>
-                                            <Chip tom={slot.tipo === "mandatory" ? "acento" : slot.tipo === "special" ? "roxo" : "neutro"}>
+                                            <Chip tom={slot.tipo === "mandatory" ? "acento" : "neutro"}>
                                                 {TIPO_ROTULO[slot.tipo]}
                                             </Chip>
                                         </div>
@@ -179,6 +199,8 @@ function MinhaEscala({ acervo, residenteId, setAba }: {
                                             {slot.preceptor ? <li><Icone nome="pessoa" tamanho={14} /><span>{slot.preceptor}</span></li> : null}
                                         </ul>
                                         </article>
+                                            )
+                                        })}
                                     </div>
                                 )
                             })}
@@ -228,8 +250,9 @@ function MinhaEscala({ acervo, residenteId, setAba }: {
                     <section className="escala-secao" aria-label="Resumo do residente">
                         <h3 className="escala-secao-titulo">Dados do residente</h3>
                         <ul className="escala-cartao-meta">
-                            <li><Icone nome="pessoa" tamanho={14} /><span>{residente?.cidade || "Município não registrado"}</span></li>
-                            <li><Icone nome="calendario" tamanho={14} /><span>{residente?.cohort || "Turma não registrada"}</span></li>
+                            <li><Icone nome="pessoa" tamanho={14} /><span>{residente?.nomeCompleto || "Residente não selecionado"}</span></li>
+                            <li><Icone nome="local" tamanho={14} /><span>{residente?.cidade || "Município não registrado"}</span></li>
+                            <li><Icone nome="calendario" tamanho={14} /><Chip tom={residente?.cohort === "R1" ? "r1" : residente?.cohort === "R2" ? "r2" : residente?.cohort === "R3" ? "r3" : "neutro"}>{residente?.cohort || "Turma não registrada"}</Chip></li>
                         </ul>
 
                     </section>
@@ -364,7 +387,6 @@ function Opcoes({ acervo, residenteId, mesId, setAba, acoes }: {
                             <option value="todos">Obrigatórios e opcionais</option>
                             <option value="mandatory">Só obrigatórios</option>
                             <option value="optional">Só opcionais</option>
-                            <option value="special">Só especiais</option>
                         </select>
                     </Campo>
                     <label className="escala-filtros-acao" style={{ gap: "var(--space-2)", minHeight: "var(--control-h)", color: "var(--text)" }}>
@@ -395,10 +417,10 @@ function Opcoes({ acervo, residenteId, mesId, setAba, acoes }: {
                                         const slot = ocupacao.slot
                                         const semVaga = ocupacao.situacao === "indisponivel" || ocupacao.livres === 0
                                         return (
-                                            <article key={slot.id} className="escala-cartao">
+                                            <article key={slot.id} className="escala-cartao escala-cartao-local" style={{ "--local-cor": acervo.locais.find((item) => item.nome === slot.local)?.cor || "var(--border-strong)" } as React.CSSProperties}>
                                                 <div className="escala-cartao-topo">
                                                     <div><h5 className="escala-cartao-titulo">{slot.servico}</h5></div>
-                                                    <Chip tom={slot.tipo === "mandatory" ? "acento" : slot.tipo === "special" ? "roxo" : "neutro"}>{TIPO_ROTULO[slot.tipo]}</Chip>
+                                                    <Chip tom={slot.tipo === "mandatory" ? "acento" : "neutro"}>{TIPO_ROTULO[slot.tipo]}</Chip>
                                                 </div>
                                                 <ul className="escala-cartao-meta">
                                                     <li><Icone nome="local" tamanho={14} /><span>{slot.local || "Local a confirmar"}</span></li>
@@ -500,7 +522,6 @@ function Opcoes({ acervo, residenteId, mesId, setAba, acoes }: {
 const CONTADORES: { chave: keyof ContadoresResidente; rotulo: string }[] = [
     { chave: "obrigatorios", rotulo: "obrigatórios" },
     { chave: "opcionais", rotulo: "opcionais" },
-    { chave: "especiais", rotulo: "especiais" },
     { chave: "ferias", rotulo: "férias" },
     { chave: "pics", rotulo: "PICS / cirurgia" },
     { chave: "paliativos", rotulo: "paliativos" },
@@ -610,18 +631,17 @@ function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) 
     const [servico, setServico] = useState("")
     const [local, setLocal] = useState("")
     const [tipo, setTipo] = useState<TipoServico | "todos">("todos")
-    const [dia, setDia] = useState("")
-    const [turno, setTurno] = useState<"" | "morning" | "afternoon">("")
+    const [turnos, setTurnos] = useState<string[]>([])
     const [somenteVagas, setSomenteVagas] = useState(false)
 
     const servicos = areasDisponiveis(acervo)
     const locais = locaisDisponiveis(acervo)
+    const contagens = contagensPorTurno(acervo, mes.id)
     const ocupacoes = ocupacaoDoMes(acervo, mes.id).filter((ocupacao) => {
         if (servico && ocupacao.slot.servico !== servico) return false
         if (local && ocupacao.slot.local !== local) return false
         if (tipo !== "todos" && ocupacao.slot.tipo !== tipo) return false
-        if (dia && ocupacao.slot.diaSemana !== Number(dia)) return false
-        if (turno && ocupacao.slot.turno !== turno) return false
+        if (turnos.length > 0 && !turnos.includes(`${ocupacao.slot.diaSemana}-${ocupacao.slot.turno}`)) return false
         if (somenteVagas && (ocupacao.situacao === "indisponivel" || ocupacao.livres === 0)) return false
         return true
     })
@@ -632,14 +652,17 @@ function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) 
         setServico("")
         setLocal("")
         setTipo("todos")
-        setDia("")
-        setTurno("")
+        setTurnos([])
         setSomenteVagas(false)
+    }
+    const alternarTurno = (chave: string) => {
+        setTurnos((atuais) => (atuais.includes(chave) ? atuais.filter((item) => item !== chave) : [...atuais, chave]))
     }
 
     return (
         <div className="escala-conteudo">
             <section className="escala-secao">
+                <GradeSemana contagens={contagens} selecionados={turnos} onAlternar={alternarTurno} />
                 <div className="escala-filtros">
                     <Campo rotulo="Serviço">
                         <select className="escala-campo" value={servico} onChange={(evento) => setServico(evento.target.value)}>
@@ -655,27 +678,9 @@ function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) 
                     </Campo>
                     <Campo rotulo="Tipo">
                         <select className="escala-campo" value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoServico | "todos")}>
-                            <option value="todos">Todos os tipos</option>
+                            <option value="todos">Obrigatórios e opcionais</option>
                             <option value="mandatory">Obrigatório</option>
                             <option value="optional">Opcional</option>
-                            <option value="special">Especial</option>
-                        </select>
-                    </Campo>
-                    <Campo rotulo="Dia">
-                        <select className="escala-campo" value={dia} onChange={(evento) => setDia(evento.target.value)}>
-                            <option value="">Todos os dias</option>
-                            <option value="1">Segunda</option>
-                            <option value="2">Terça</option>
-                            <option value="3">Quarta</option>
-                            <option value="4">Quinta</option>
-                            <option value="5">Sexta</option>
-                        </select>
-                    </Campo>
-                    <Campo rotulo="Turno">
-                        <select className="escala-campo" value={turno} onChange={(evento) => setTurno(evento.target.value === "morning" || evento.target.value === "afternoon" ? evento.target.value : "")}>
-                            <option value="">M e T</option>
-                            <option value="morning">M</option>
-                            <option value="afternoon">T</option>
                         </select>
                     </Campo>
                     <label className="escala-filtros-acao" style={{ gap: "var(--space-2)", minHeight: "var(--control-h)", color: "var(--text)" }}>
@@ -711,18 +716,18 @@ function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) 
                             <tbody>
                                 {gruposOcupacoes.map((grupo) => (
                                     <React.Fragment key={`${grupo.diaSemana}-${grupo.turno}`}>
-                                        <tr className="escala-tabela-grupo"><td colSpan={7}>{rotuloDiaSemana(grupo.diaSemana)} · {grupo.turno === "morning" ? "M" : "T"}</td></tr>
+                                        <tr className="escala-tabela-grupo"><td colSpan={7}>{rotuloDiaSemana(grupo.diaSemana)} · {rotuloTurno(grupo.turno)}</td></tr>
                                         {grupo.ocupacoes.map((ocupacao) => {
                                             const slot = ocupacao.slot
                                             return (
-                                                <tr key={slot.id}>
+                                                <tr key={slot.id} className="escala-linha-local" style={{ "--local-cor": acervo.locais.find((item) => item.nome === slot.local)?.cor || "var(--border-strong)" } as React.CSSProperties}>
                                                     <td className="escala-celula-nome">
                                                         <div className="escala-linha" style={{ gap: "var(--space-2)" }}>
-                                                            <span className="escala-catalogo-tag" style={{ "--catalogo-cor": acervo.servicos.find((item) => item.nome === slot.servico)?.cor || "var(--accent)" } as React.CSSProperties}><span />{slot.servico}</span>
+                    <span>{slot.servico}</span>
                                                             {!slot.ativo ? <Chip tom="perigo">inativo</Chip> : null}
                                                         </div>
                                                     </td>
-                                                    <td><Chip tom={slot.tipo === "mandatory" ? "acento" : slot.tipo === "special" ? "roxo" : "neutro"}>{TIPO_ROTULO[slot.tipo]}</Chip></td>
+                                                    <td><Chip tom={slot.tipo === "mandatory" ? "acento" : "neutro"}>{TIPO_ROTULO[slot.tipo]}</Chip></td>
                                                     <td>
                                                         <div className="escala-texto-fraco">{rotuloDiaSemana(slot.diaSemana)}, {slot.turno === "morning" ? "M" : "T"}</div>
                                                         {slot.horaInicio ? <span className="escala-texto-mini">{slot.horaInicio}</span> : null}
@@ -741,8 +746,8 @@ function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) 
                                                                     const residente = alocacao.residenteId ? residentes.get(alocacao.residenteId) : undefined
                                                                     return (
                                                                         <li key={alocacao.id} className="escala-linha">
-                                                                            <span className="escala-pessoa-nome">{residente ? nomeCurto(residente.nomeCompleto) : (alocacao.nomeBruto || "Sem correspondência")}</span>
-                                                                            {residente ? <Chip tom="neutro">{COHORT_ROTULO[residente.cohort]}</Chip> : <Chip tom="atencao">planilha</Chip>}
+                                                                            <span className="escala-pessoa-nome">{residente ? nomeResidenteLista(residente, acervo.residentes).replace(/ \([^)]*\)$/, "") : `${alocacao.nomeBruto || "Sem correspondência"} (planilha)`}{alocacao.observacao ? ` (${alocacao.observacao})` : ""}</span>
+                                                                            {residente ? <Chip tom={residente.cohort === "R1" ? "r1" : residente.cohort === "R2" ? "r2" : residente.cohort === "R3" ? "r3" : "neutro"}>{COHORT_ROTULO[residente.cohort]}</Chip> : null}
                                                                         </li>
                                                                     )
                                                                 })}

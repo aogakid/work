@@ -100,7 +100,7 @@ export function Icone({ nome, tamanho = 16 }: PropsIcone) {
 
 /* ── Chip e situações ──────────────────────────────────────────────── */
 
-export type TomChip = "neutro" | "acento" | "ok" | "atencao" | "perigo" | "roxo" | "forte"
+export type TomChip = "neutro" | "acento" | "ok" | "atencao" | "perigo" | "roxo" | "forte" | "r1" | "r2" | "r3"
 
 interface PropsChip {
     children: React.ReactNode
