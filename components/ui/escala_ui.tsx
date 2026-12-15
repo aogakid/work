@@ -22,13 +22,8 @@ const ABAS_RESIDENTE: { id: AbaResidente; rotulo: string }[] = [
 const ABAS_COORDENACAO: { id: AbaCoordUi; rotulo: string }[] = [
     { id: "pendencias", rotulo: "Pendências" },
     { id: "ambulatorios", rotulo: "Ambulatórios" },
-    { id: "trocas", rotulo: "Trocas" },
-    { id: "catalogo", rotulo: "Catálogo" },
     { id: "registro", rotulo: "Residentes" },
-    { id: "visao-residente", rotulo: "Por residente" },
     { id: "controle", rotulo: "Controle" },
-    { id: "nao-alocados", rotulo: "Não alocados" },
-    { id: "inconsistencias", rotulo: "Inconsistências" },
     { id: "auditoria", rotulo: "Auditoria" },
 ]
 
@@ -250,11 +245,9 @@ export default function EscalaUI() {
 
     const abasCoordenacao = ABAS_COORDENACAO.map((aba) => ({
         ...aba,
-        rotulo: aba.id === "trocas" && pendentes > 0
-            ? `${aba.rotulo} (${pendentes})`
-            : aba.id === "inconsistencias" && totalInconsistencias > 0
-                ? `${aba.rotulo} (${totalInconsistencias})`
-                : aba.rotulo,
+        rotulo: aba.id === "pendencias" && pendentes + totalInconsistencias > 0
+            ? `${aba.rotulo} (${pendentes + totalInconsistencias})`
+            : aba.rotulo,
     }))
 
     const semDados = !carregandoFonte && meses.length === 0
@@ -366,15 +359,13 @@ export default function EscalaUI() {
             {!carregandoFonte && !semDados && modo === "coordenacao" && acessoLiberado ? (
                 <>
                     <nav className="ui-tabs escala-abas-grupos" aria-label="Seções da coordenação">
-                        {abasCoordenacao.map((aba, indice) => (
+                        {abasCoordenacao.map((aba) => (
                             <React.Fragment key={aba.id}>
-                                {indice === 0 ? <span className="escala-aba-grupo-rotulo">Operação</span> : null}
-                                {indice === 5 ? <span className="escala-aba-grupo-rotulo">Administração</span> : null}
                             <button
                                 key={aba.id}
                                 type="button"
                                 className="ui-tab"
-                                aria-pressed={abaCoordenacao === aba.id}
+                                aria-pressed={abaCoordenacao === aba.id || (aba.id === "registro" && abaCoordenacao === "visao-residente")}
                                 onClick={() => trocarAbaCoordenacao(aba.id)}
                             >
                                 {aba.rotulo}
@@ -424,9 +415,6 @@ export default function EscalaUI() {
                 </>
             ) : null}
 
-            <footer className="escala-secao escala-secao-plana" aria-label="Notas da escala">
-                <hr className="escala-divisor" />
-            </footer>
         </div>
     )
 }

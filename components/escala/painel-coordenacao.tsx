@@ -95,12 +95,15 @@ function semFiltro(chave: string): void {
 
 /* ── Pendências ──────────────────────────────────────────────────────── */
 
-function Pendencias({ acervo, mesId, falhas, setAba }: {
+function Pendencias({ acervo, mesId, falhas, setAba, acoes, onVerResidente }: {
     acervo: AcervoEscala
     mesId: string
     falhas: FalhaGravacao[]
     setAba: (aba: AbaCoordenacao) => void
+    acoes: AcoesEscala
+    onVerResidente: (residenteId: string) => void
 }) {
+    const [secao, setSecao] = useState<"trocas" | "nao-alocados" | "inconsistencias">("nao-alocados")
     const mes = acervo.meses.find((item) => item.id === mesId) || mesesDaJanela(acervo)[0]
     const trocas = acervo.pedidos.filter((pedido) => pedido.estado === "pending").length
     const inconsistencias = inconsistenciasGlobais(acervo).total
@@ -135,11 +138,19 @@ function Pendencias({ acervo, mesId, falhas, setAba }: {
                             <span className="escala-pessoa-nome">{item.rotulo}</span>
                             <span className="escala-texto-fraco">{item.detalhe}</span>
                             <Chip tom={item.valor > 0 ? "atencao" : "ok"}>{item.valor}</Chip>
-                            <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno escala-empurra" onClick={() => setAba(item.alvo)}>Abrir</button>
+                            <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno escala-empurra" onClick={() => item.alvo === "trocas" || item.alvo === "nao-alocados" || item.alvo === "inconsistencias" ? setSecao(item.alvo) : setAba(item.alvo)}>Abrir</button>
                         </li>
                     ))}
                 </ul>
             </section>
+            <nav className="ui-tabs" aria-label="Seções de pendências">
+                <button type="button" className="ui-tab" aria-pressed={secao === "nao-alocados"} onClick={() => setSecao("nao-alocados")}>Não alocados</button>
+                <button type="button" className="ui-tab" aria-pressed={secao === "trocas"} onClick={() => setSecao("trocas")}>Trocas{ trocas > 0 ? ` (${trocas})` : ""}</button>
+                <button type="button" className="ui-tab" aria-pressed={secao === "inconsistencias"} onClick={() => setSecao("inconsistencias")}>Inconsistências{ inconsistencias > 0 ? ` (${inconsistencias})` : ""}</button>
+            </nav>
+            {secao === "nao-alocados" ? <NaoAlocados acervo={acervo} mesId={mesId} setAba={setAba} acoes={acoes} onVerResidente={onVerResidente} /> : null}
+            {secao === "trocas" ? <FilaTrocas acervo={acervo} acoes={acoes} /> : null}
+            {secao === "inconsistencias" ? <Inconsistencias acervo={acervo} acoes={acoes} /> : null}
         </div>
     )
 }
@@ -2256,6 +2267,19 @@ function Inconsistencias({ acervo, acoes }: { acervo: AcervoEscala; acoes: Acoes
     )
 }
 
+function AmbulatoriosModulo({ acervo, mesId, acoes, inicial }: { acervo: AcervoEscala; mesId: string; acoes: AcoesEscala; inicial: "grade" | "catalogo" }) {
+    const [visao, setVisao] = useState<"grade" | "catalogo">(inicial)
+    return (
+        <div className="escala-conteudo">
+            <nav className="ui-tabs" aria-label="Visões de ambulatórios">
+                <button type="button" className="ui-tab" aria-pressed={visao === "grade"} onClick={() => setVisao("grade")}>Grade do mês</button>
+                <button type="button" className="ui-tab" aria-pressed={visao === "catalogo"} onClick={() => setVisao("catalogo")}>Catálogo de serviços</button>
+            </nav>
+            {visao === "grade" ? <Ambulatorios acervo={acervo} mesId={mesId} acoes={acoes} /> : <Catalogo acervo={acervo} acoes={acoes} />}
+        </div>
+    )
+}
+
 /* ── Painel ──────────────────────────────────────────────────────────── */
 
 export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba, acoes, falhas, onVerResidente }: PropsPainelCoordenacao) {
@@ -2278,7 +2302,7 @@ export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba
                 </section>
             ) : null}
             {aba === "pendencias" ? (
-                <Pendencias acervo={acervo} mesId={mesId} falhas={falhas} setAba={setAba} />
+                <Pendencias acervo={acervo} mesId={mesId} falhas={falhas} setAba={setAba} acoes={acoes} onVerResidente={onVerResidente} />
             ) : null}
             {aba === "nao-alocados" ? (
                 <NaoAlocados acervo={acervo} mesId={mesId} setAba={setAba} acoes={acoes} onVerResidente={onVerResidente} />
@@ -2289,11 +2313,8 @@ export default function PainelCoordenacao({ acervo, mesId, setMesId, aba, setAba
             {aba === "trocas" ? (
                 <FilaTrocas acervo={acervo} acoes={acoes} />
             ) : null}
-            {aba === "ambulatorios" ? (
-                <Ambulatorios acervo={acervo} mesId={mesId} acoes={acoes} />
-            ) : null}
-            {aba === "catalogo" ? (
-                <Catalogo acervo={acervo} acoes={acoes} />
+            {aba === "ambulatorios" || aba === "catalogo" ? (
+                <AmbulatoriosModulo acervo={acervo} mesId={mesId} acoes={acoes} inicial={aba === "catalogo" ? "catalogo" : "grade"} />
             ) : null}
             {aba === "registro" ? (
                 <Registro acervo={acervo} mesId={mesId} acoes={acoes} onVerResidente={onVerResidente} />
