@@ -566,7 +566,7 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                 </CampoRotulado>
             </Bloco>
 
-            <Bloco rotulo="Medicamentos" cor={DADO.ambar.cor} colapsavel abertoInicial={true}>
+            <Bloco rotulo="Medicamentos" cor={DADO.ambar.cor} colapsavel abertoInicial={true} forcarAbertura={expandirNaoVazios}>
                 {MEDICAMENTOS_CAMPOS.map(campo => {
                     if (!campo.multilinha) {
                         return (

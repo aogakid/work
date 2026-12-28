@@ -4,6 +4,7 @@ import type { CompanionActions } from "../companions/registry"
 import { lerTextoDoBloco } from "../companions/bloco-texto"
 import { executarEncaminhamento } from "../../lib/encaminhar"
 import { escreverClipboard } from "../../lib/clipboard"
+import { AVISO_IA } from "../../lib/anonimizar"
 
 /* ── Companion "Encaminhar" ────────────────────────────────────────────
    Gera o encaminhamento a partir do texto que já está no bloco (título +
@@ -102,7 +103,19 @@ const EncaminharBlocoUI = forwardRef<CompanionActions, Props>(function Encaminha
         }
     }
 
+    const parar = () => {
+        if (controladorRef.current) {
+            controladorRef.current.abort()
+            controladorRef.current = null
+        }
+        setRodando(false)
+        setErro(saida.trim() ? "geração interrompida — o texto abaixo está parcial" : "")
+    }
+
     const limpar = () => {
+        /* Apaga especialidade E o encaminhamento gerado (item 8): com texto
+           gerado na tela, confirma antes — é o que pode ir pro prontuário. */
+        if (saida.trim() && !window.confirm("limpar a especialidade e o encaminhamento gerado?")) return
         if (controladorRef.current) {
             controladorRef.current.abort()
             controladorRef.current = null
@@ -150,7 +163,7 @@ const EncaminharBlocoUI = forwardRef<CompanionActions, Props>(function Encaminha
     }
 
     const podeLimpar = especialidade.length > 0 || saida.length > 0 || rodando
-    const executar = () => { void gerar() }
+    const executar = () => { if (rodando) parar(); else void gerar() }
     const copiarSaida = () => { void copiar() }
     const limparTudo = () => { limpar() }
     const aoTeclarEncaminhar = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -166,8 +179,9 @@ const EncaminharBlocoUI = forwardRef<CompanionActions, Props>(function Encaminha
             <style dangerouslySetInnerHTML={{ __html: ESTILOS }} />
             <div className={`${PREFIXO}-root`} style={style}>
                 <div className={`${PREFIXO}-linha`}>
-                    <span className={`${PREFIXO}-rotulo`}>Para:</span>
+                    <label htmlFor={`${PREFIXO}-especialidade`} className={`${PREFIXO}-rotulo`}>Para:</label>
                     <input
+                        id={`${PREFIXO}-especialidade`}
                         className={`${PREFIXO}-input`}
                         data-encaminhar-especialidade="especialidade"
                         value={especialidade}
@@ -181,12 +195,11 @@ const EncaminharBlocoUI = forwardRef<CompanionActions, Props>(function Encaminha
                         className={`${PREFIXO}-botao ${PREFIXO}-botao-primario`}
                         data-encaminhar-executar="executar"
                         onClick={executar}
-                        disabled={rodando}
-                        title="encaminhar"
-                        aria-label="encaminhar"
+                        title={rodando ? "parar geração" : "encaminhar"}
+                        aria-label={rodando ? "parar geração" : "encaminhar"}
                     >
                         {rodando
-                            ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle className={`${PREFIXO}-girar`} cx="12" cy="12" r="9" strokeDasharray="42 14" /></svg>
+                            ? <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
                             : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></svg>}
                     </button>
                     <button
@@ -206,14 +219,15 @@ const EncaminharBlocoUI = forwardRef<CompanionActions, Props>(function Encaminha
                         className={`${PREFIXO}-botao`}
                         onClick={limparTudo}
                         disabled={!podeLimpar}
-                        title="limpar"
-                        aria-label="limpar encaminhamento"
+                        title="limpar especialidade e encaminhamento gerado"
+                        aria-label="limpar especialidade e encaminhamento gerado"
                     >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" /><path d="M10 11v5M14 11v5" /></svg>
                     </button>
                 </div>
-                {temSaida ? <div className={`${PREFIXO}-saida`}>{saida}</div> : null}
-                {erro ? <div className={`${PREFIXO}-erro`}>{erro}</div> : null}
+                <span style={{ fontSize: "11px", color: "var(--meta-text)" }}>{AVISO_IA}</span>
+                {temSaida ? <div className={`${PREFIXO}-saida`} role="region" aria-label="encaminhamento gerado">{saida}</div> : null}
+                {erro ? <div className={`${PREFIXO}-erro`} role="alert">{erro}</div> : null}
             </div>
         </>
     )

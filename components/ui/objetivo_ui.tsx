@@ -291,7 +291,7 @@ export function ObjetivoForm({ value, onChange, idade = null, mostrarPrenatal = 
             </Bloco>
 
             {mostrarPuericultura ? (
-                <Bloco rotulo="Crescimento e desenvolvimento" cor={COR_EXAME_FISICO} colapsavel abertoInicial={true} forcarFechamento={recolherCampos}>
+                <Bloco rotulo="Crescimento e desenvolvimento" cor={COR_EXAME_FISICO} colapsavel abertoInicial={true} forcarAbertura={expandirNaoVazios} forcarFechamento={recolherCampos}>
                     <CaixaParagrafos
                         dados={{ "data-campo": "crescimento-desenvolvimento" }}
                         value={crescimentoDesenvolvimento}

@@ -146,6 +146,7 @@ export type CaixaParagrafosProps = {
     className?: string
     style?: React.CSSProperties
     placeholder?: string
+    ariaLabel?: string
     spellCheck?: boolean
     dados?: Record<string, string | undefined>
 }
@@ -217,6 +218,9 @@ export function CaixaParagrafos(props: CaixaParagrafosProps) {
 
     const aoColar = React.useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
         e.preventDefault()
+        /* Sem isto o paste sobe pro handler global do bloco, que pode abrir
+           o "substituir tudo" mesmo com a colagem já feita neste campo. */
+        e.stopPropagation()
         const texto = (e.clipboardData.getData("text/plain") || "")
             .replace(/\u00A0/g, " ")
             .split("\n")
@@ -237,6 +241,9 @@ export function CaixaParagrafos(props: CaixaParagrafosProps) {
             ref={ref}
             className={["caixa-paragrafos", props.className].filter(Boolean).join(" ")}
             contentEditable
+            role="textbox"
+            aria-multiline="true"
+            aria-label={props.ariaLabel ?? placeholder ?? dados?.["data-campo"]}
             suppressContentEditableWarning
             spellCheck={spellCheck === undefined ? true : spellCheck}
             data-placeholder={placeholder}

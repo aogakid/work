@@ -2,6 +2,10 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { executarArrumador, prepararTextoBruto } from "../../lib/arrumador"
 import { AVISO_CLIPBOARD_BLOQUEADO, lerClipboard } from "../../lib/clipboard"
+import { BotaoCopiar } from "./botao_copiar"
+import { AVISO_IA } from "../../lib/anonimizar"
+
+const CHAVE_ACEITE_IA = "arrumador-ia-aceito"
 
 export interface ArrumadorBlocoProps {
     aberto: boolean
@@ -19,8 +23,15 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
     const [saida, setSaida] = React.useState("")
     const [rodando, setRodando] = React.useState(false)
     const [erro, setErro] = React.useState("")
+    /* Confirmação de primeira vez: o arrumador roda automático ao abrir, então
+       nada é lido nem enviado antes do aceite (lembrado no navegador). */
+    const [aceito, setAceito] = React.useState<boolean | null>(null)
+    const aceitoRef = React.useRef<boolean | null>(null)
+    React.useEffect(() => { aceitoRef.current = aceito }, [aceito])
     const controladorRef = React.useRef<AbortController | null>(null)
     const rodandoRef = React.useRef(false)
+    const saidaRef = React.useRef("")
+    React.useEffect(() => { saidaRef.current = saida }, [saida])
 
     const parar = React.useCallback(() => {
         if (controladorRef.current) {
@@ -29,12 +40,18 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
         }
         rodandoRef.current = false
         setRodando(false)
+        setErro(prev => prev || (saidaRef.current.trim() ? "geração interrompida — o texto ao lado está parcial" : ""))
     }, [])
 
     const rodar = React.useCallback(async (bruto: string) => {
+        if (aceitoRef.current !== true) return
         /* Cleanups also run here so hand-edited text can never reach the worker raw. */
+        if (rodandoRef.current) return
         const texto = prepararTextoBruto(bruto || "").trim()
-        if (!texto || rodandoRef.current) return
+        if (!texto) {
+            setErro("cole o prontuário antes de arrumar")
+            return
+        }
         /* Mark it running synchronously: a second click in the same tick would
            otherwise start a second request before the effect syncs the ref. */
         rodandoRef.current = true
@@ -56,11 +73,7 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
         }
     }, [titulo])
 
-    /* On open: grab the clipboard and run straight away. */
-    React.useEffect(() => {
-        if (!aberto) return
-        setErro("")
-        setSaida("")
+    const lerERodar = React.useCallback(() => {
         let ativo = true
         /* No preview o `readText` não existe/é negado: em vez de falhar em
            silêncio, avisamos e o usuário cola com Ctrl/Cmd+V no campo. */
@@ -74,11 +87,35 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
             setEntrada(limpo)
             rodar(limpo)
         })
+        return () => { ativo = false }
+    }, [rodar])
+
+    /* On open: grab the clipboard and run straight away — but only after the
+       first-use confirmation; before that, nothing is read or sent. */
+    React.useEffect(() => {
+        if (!aberto) return
+        setErro("")
+        setSaida("")
+        let jaAceito = false
+        try { jaAceito = window.localStorage.getItem(CHAVE_ACEITE_IA) === "1" } catch { jaAceito = false }
+        aceitoRef.current = jaAceito
+        setAceito(jaAceito)
+        if (!jaAceito) return () => { parar() }
+        const cancelarLeitura = lerERodar()
         return () => {
-            ativo = false
+            cancelarLeitura()
             parar()
         }
-    }, [aberto, rodar, parar])
+    }, [aberto, lerERodar, parar])
+
+    const aceitarIA = () => {
+        try { window.localStorage.setItem(CHAVE_ACEITE_IA, "1") } catch { /* sem persistência, vale pra esta abertura */ }
+        aceitoRef.current = true
+        setAceito(true)
+        setErro("")
+        if (entrada.trim()) rodar(entrada)
+        else lerERodar()
+    }
 
     React.useEffect(() => {
         if (!aberto) return
@@ -105,10 +142,6 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
     const handleInserir = () => {
         if (!saida.trim()) return
         aoInserir(saida)
-    }
-    const handleCopiar = () => {
-        if (!saida.trim()) return
-        navigator.clipboard.writeText(saida)
     }
 
     if (!aberto) return null
@@ -183,10 +216,20 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
                     </button>
                 </div>
 
+                {aceito === false ? (
+                    <div role="alert" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px", fontSize: "12px", color: "var(--editor-text)", background: "var(--accent-soft)", border: "1px solid var(--accent-border)", borderRadius: "var(--radius-sm)", padding: "10px 12px" }}>
+                        <span style={{ flex: "1 1 260px" }}>ao usar, o texto colado é enviado a um serviço de ia para processamento, sem nome/documentos.</span>
+                        <button type="button" onClick={aoFechar} style={botao}>cancelar</button>
+                        <button type="button" onClick={aceitarIA} style={{ ...botao, background: "var(--accent)", borderColor: "var(--accent)", color: "var(--text-on-accent)" }}>usar arrumador</button>
+                    </div>
+                ) : aceito ? (
+                    <div style={{ fontSize: "11px", color: "var(--meta-text)" }}>{AVISO_IA}</div>
+                ) : null}
+
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "flex-start" }}>
-                    <textarea ref={entradaRef} value={entrada} onChange={handleEntrada} onPaste={handleColar} style={caixa} placeholder="cole aqui o prontuário" spellCheck={false} />
+                    <textarea ref={entradaRef} value={entrada} onChange={handleEntrada} onPaste={handleColar} style={caixa} placeholder="cole aqui o prontuário" aria-label="prontuário de entrada" spellCheck={false} />
                     <div style={{ position: "relative", flex: "1 1 260px", minWidth: 0, display: "flex" }}>
-                        <textarea value={saida} readOnly style={{ ...caixa, background: "transparent" }} spellCheck={false} />
+                        <textarea value={saida} readOnly aria-label="texto arrumado" style={{ ...caixa, background: "transparent" }} spellCheck={false} />
                         {rodando ? (
                             <div style={{ position: "absolute", top: "8px", right: "12px", display: "flex", alignItems: "center", gap: "6px", padding: "4px 9px", borderRadius: "999px", background: "var(--meta-bg)", border: "1px solid var(--meta-border)", pointerEvents: "none" }}>
                                 <span className="bloco-spinner" style={{ width: "11px", height: "11px", borderRadius: "50%", border: "2px solid var(--meta-border)", borderTopColor: "var(--accent)", flex: "0 0 auto" }} />
@@ -197,23 +240,20 @@ export function ArrumadorBloco({ aberto, titulo, aoFechar, aoInserir }: Arrumado
                 </div>
 
                 {erro ? (
-                    <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "6px", padding: "6px 10px" }}>{erro}</div>
+                    <div role="alert" style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "6px", padding: "6px 10px" }}>{erro}</div>
                 ) : null}
 
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <button type="button" onClick={rodando ? parar : handleRodar} style={{ ...botao, color: "var(--accent)" }}>
                         {rodando ? "Parar" : "Arrumar"}
                     </button>
-                    <button
-                        type="button"
-                        onClick={handleCopiar}
-                        disabled={!saida.trim()}
+                    <BotaoCopiar
+                        texto={saida}
+                        rotulo="copiar"
                         title="copiar texto arrumado"
-                        aria-label="copiar texto arrumado"
-                        style={{ ...botao, marginLeft: "auto", padding: "7px", opacity: saida.trim() ? 1 : 0.5, cursor: saida.trim() ? "pointer" : "default" }}
-                    >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="13" height="13" x="9" y="9" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
-                    </button>
+                        ariaLabel="copiar texto arrumado"
+                        style={{ ...botao, marginLeft: "auto" }}
+                    />
                     <button
                         type="button"
                         onClick={handleInserir}

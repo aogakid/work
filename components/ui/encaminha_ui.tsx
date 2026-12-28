@@ -2,6 +2,7 @@ import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { ESPECIALIDADES_ENCAMINHA, LIMITE_SUGESTAO_DEFAULT, type QuestaoEscolha, type QuestaoVerificacao } from "../../lib/encaminha-config"
+import { anonimizarTexto } from "../../lib/anonimizar"
 
 const ENC_PREFIX = "encaminha"
 const WORKER_URL = "https://typesafe.aogakid.workers.dev"
@@ -273,7 +274,9 @@ const EncaminhaUI = forwardRef<CompanionActions, Props>(function EncaminhaUI({ s
                     headers: { "content-type": "application/json" },
                     body: JSON.stringify({
                         state: {
-                            texto: normalizado,
+                            /* Verificação automática também é envio pra IA:
+                               anonimiza na borda, igual aos demais pontos. */
+                            texto: anonimizarTexto(normalizado).texto,
                             convencao: "Frases negativas contam como presença da palavra: 'nega febre', 'afebril', 'sem dor' contêm o sintoma mesmo quando o paciente não o apresenta.",
                         },
                         model: "jev-latest",
@@ -467,6 +470,7 @@ const EncaminhaUI = forwardRef<CompanionActions, Props>(function EncaminhaUI({ s
                 <div className={`${ENC_PREFIX}-sugestoes`}>
                     {statusTexto && <span className={`${ENC_PREFIX}-status`}>{statusTexto}</span>}
                 </div>
+                <span className={`${ENC_PREFIX}-status`}>o texto é enviado a um serviço de ia para verificação, sem nome/documentos</span>
 
                 {debugAnswers && (
                     <details className={`${ENC_PREFIX}-debug`}>

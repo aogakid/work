@@ -1,6 +1,7 @@
 import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react"
 import type { CompanionActions } from "../companions/registry"
+import { escreverClipboard } from "../../lib/clipboard"
 
 const injectStyles = `
   .psiquiatria-container {
@@ -338,7 +339,8 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   const [subtypeSel, setSubtypeSel] = useState<Record<string, string>>({})
   const [conciso, setConciso] = useState(true)
   const [markdownOutput, setMarkdownOutput] = useState("")
-  const [copiado, setCopiado] = useState(false)
+  const [copiado, setCopiado] = useState<"idle" | "ok" | "erro">("idle")
+  const [erroCarga, setErroCarga] = useState(false)
   const mdTextareaRef = useRef<HTMLTextAreaElement>(null)
 
   function handleFetchResponse(r: Response): Promise<PsiquiatriaData> {
@@ -347,25 +349,28 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   }
 
   function handleFormData(json: PsiquiatriaData): void {
-    if (!json || !Array.isArray(json.funcoes)) { return }
+    if (!json || !Array.isArray(json.funcoes) || json.funcoes.length === 0) {
+      setErroCarga(true)
+      return
+    }
+    setErroCarga(false)
     setData({ titulo: json.titulo, funcoes: json.funcoes })
   }
 
-  function handleFetchError(e: unknown): void {
-    if (e instanceof Error) { console.warn("[PsiquiatriaUI]", e) }
-  }
-
-  useEffect(function() {
+  function carregarDados(): void {
+    setErroCarga(false)
     const caminhos = ["/contents/psiquiatria.json", "contents/psiquiatria.json", "public/contents/psiquiatria.json"]
     function tentar(i: number): void {
-      if (i >= caminhos.length) return
+      if (i >= caminhos.length) { setErroCarga(true); return }
       fetch(caminhos[i], { cache: "no-store" })
         .then(handleFetchResponse)
         .then(handleFormData)
-        .catch(function(e) { if (i >= caminhos.length - 1) { handleFetchError(e) } else { tentar(i + 1) } })
+        .catch(function() { tentar(i + 1) })
     }
     tentar(0)
-  }, [])
+  }
+
+  useEffect(carregarDados, [])
 
   useEffect(() => {
     setMarkdownOutput(buildParagraph(data, singleSel, multiSel, subtypeSel, conciso))
@@ -432,6 +437,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   }
 
   const chipStyle = (active: boolean) => ({
+    fontFamily: "inherit",
     padding: "8px 14px",
     borderRadius: "20px",
     fontSize: "13px",
@@ -445,6 +451,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   })
 
   const subtypeChipStyle = (active: boolean) => ({
+    fontFamily: "inherit",
     padding: "5px 11px",
     borderRadius: "14px",
     fontSize: "11px",
@@ -469,14 +476,16 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
     return (
       <div className="psiquiatria-subtypes-row" key={optionId}>
         {orderedSubtypes.map(st => (
-          <div
+          <button
+            type="button"
             key={st.id}
+            aria-pressed={subSelVal === st.id}
             style={subtypeChipStyle(subSelVal === st.id)}
             onClick={() => handleSubtypePick(funcaoId, axis.id, optionId, st.id)}
             title={st.definition}
           >
             {st.label}
-          </div>
+          </button>
         ))}
       </div>
     )
@@ -515,24 +524,28 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
       <div key={axis.id} style={{ gridColumn: "1 / -1", minWidth: 0, overflow: "hidden" }}>
         <div className="psiquiatria-axis-label">{axis.label} <span style={{ textTransform: "none", fontWeight: 600, letterSpacing: "0.01em", color: normalActive ? "var(--psiquiatria-text-muted)" : "var(--psiquiatria-accent-strong)" }}>— {axisSelectionLabel(funcaoId, axis)}</span></div>
         <div className="psiquiatria-chips-grid" style={{ marginTop: "8px" }}>
-          <div
+          <button
+            type="button"
+            aria-pressed={normalActive}
             style={chipStyle(normalActive)}
             onClick={() => handleClearAxis(funcaoId, axis)}
             title={axis.default.phrase}
           >
             Normal
-          </div>
+          </button>
           {axis.options.map(opt => {
             const active = isSingle ? singleVal === opt.id : multiVal.includes(opt.id)
             return (
-              <div
+              <button
+                type="button"
                 key={opt.id}
+                aria-pressed={active}
                 style={chipStyle(active)}
                 title={opt.definition}
                 onClick={() => (isSingle ? handleSinglePick(funcaoId, axis.id, opt.id) : handleMultiPick(funcaoId, axis.id, opt.id))}
               >
                 {opt.label}
-              </div>
+              </button>
             )
           })}
         </div>
@@ -564,21 +577,20 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   useImperativeHandle(ref, () => ({
     getOutput: (groupId: string) => getOutputRef.current(groupId),
     reset() {
-      setCopiado(false)
+      setCopiado("idle")
       setSingleSel({})
       setMultiSel({})
       setSubtypeSel({})
-      setConciso(false)
+      setConciso(true)
     },
   }), [])
 
-  function copyToClipboard(): void {
+  async function copyToClipboard(): Promise<void> {
     const md = buildParagraph(data, singleSel, multiSel, subtypeSel, conciso)
-    if (!md) return
-    navigator.clipboard.writeText(md).then(() => {
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2000)
-    })
+    if (!md) { setCopiado("erro"); return }
+    const ok = await escreverClipboard(md)
+    setCopiado(ok ? "ok" : "erro")
+    setTimeout(() => setCopiado("idle"), ok ? 2000 : 4000)
   }
 
   const titulo = (data && data.titulo) || "exame do estado mental"
@@ -590,8 +602,17 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
       <div style={styles.title}>{titulo}</div>
       <div style={styles.subtitle}>avaliação das funções psíquicas</div>
 
-      {!data && (
+      {!data && !erroCarga && (
         <div style={{ fontSize: "13px", color: "var(--psiquiatria-text-muted)" }}>Carregando…</div>
+      )}
+
+      {!data && erroCarga && (
+        <div role="alert" style={{ fontSize: "13px", color: "var(--danger)", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          <span>Não foi possível carregar o exame do estado mental.</span>
+          <button type="button" onClick={carregarDados} style={{ fontFamily: "inherit", fontSize: "13px", fontWeight: 600, cursor: "pointer", padding: "6px 12px", borderRadius: "8px", border: "1px solid var(--danger)", background: "transparent", color: "var(--danger)" }}>
+            Tentar de novo
+          </button>
+        </div>
       )}
 
       {data && (
@@ -607,22 +628,27 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
                   Resultado
                 </div>
                 <button
+                  type="button"
                   onClick={copyToClipboard}
+                  aria-label={copiado === "erro" ? "Erro ao copiar" : copiado === "ok" ? "Copiado" : "Copiar"}
                   style={{
                     flexShrink: 0,
-                    width: "34px",
+                    minWidth: "34px",
                     height: "34px",
                     borderRadius: "8px",
-                    border: "1px solid var(--psiquiatria-border)",
-                    background: copiado ? "var(--psiquiatria-accent-soft)" : "var(--psiquiatria-input-bg)",
-                    color: copiado ? "var(--psiquiatria-accent-strong)" : "var(--psiquiatria-text-muted)",
+                    border: `1px solid ${copiado === "erro" ? "var(--danger)" : "var(--psiquiatria-border)"}`,
+                    background: copiado === "ok" ? "var(--psiquiatria-accent-soft)" : "var(--psiquiatria-input-bg)",
+                    color: copiado === "erro" ? "var(--danger)" : copiado === "ok" ? "var(--psiquiatria-accent-strong)" : "var(--psiquiatria-text-muted)",
                     cursor: "pointer",
                     transition: "var(--transition-feedback)",
-                    padding: "0",
+                    padding: copiado === "erro" ? "0 10px" : "0",
+                    fontFamily: "inherit",
+                    fontSize: "12px",
+                    fontWeight: 600,
                   }}
-                  title={copiado ? "Copiado!" : "Copiar markdown"}
+                  title={copiado === "erro" ? "Erro ao copiar — copie manualmente do texto abaixo" : copiado === "ok" ? "Copiado!" : "Copiar"}
                 >
-                  {copiado ? (
+                  {copiado === "erro" ? "erro ao copiar" : copiado === "ok" ? (
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>

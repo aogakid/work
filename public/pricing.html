@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<!-- Zoom desativado de propósito: uso como web app (ver pages/_document.tsx). -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="light only">
 <title>aogaprint</title>
@@ -94,6 +95,10 @@
   }
   .field input[type=number]:focus,
   .field input[type=text]:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+  /* Fonte >= 16px no mobile evita o auto-zoom do iOS ao focar o campo. */
+  @media (max-width: 767px){
+    input, select, textarea{ font-size:16px !important; }
+  }
   .unit{ font-size:11px; color:var(--ink-soft); width:34px; }
 
   .toggle-row{

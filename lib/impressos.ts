@@ -29,10 +29,14 @@ export const IMPRESSOS: Impresso[] = [
     { id: "pequena-cirurgia-modelo-fastmedic", titulo: "Pequena cirurgia - modelo fastmedic", arquivo: "/contents/ferramentas/procedimentos ambulatoriais/pequena cirurgia/Pequena cirurgia - modelo fastmedic.docx" },
 ]
 
+function normalizarBusca(texto: string): string {
+    return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+}
+
 export function buscarImpressos(termo: string): Impresso[] {
-    const alvo = termo.trim().toLowerCase()
+    const alvo = normalizarBusca(termo.trim())
     if (!alvo) return IMPRESSOS
-    return IMPRESSOS.filter((impresso) => impresso.titulo.toLowerCase().includes(alvo))
+    return IMPRESSOS.filter((impresso) => normalizarBusca(impresso.titulo).includes(alvo))
 }
 
 export function diretorioImpresso(impresso: Impresso): string[] {

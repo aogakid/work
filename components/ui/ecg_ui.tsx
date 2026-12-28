@@ -1,5 +1,5 @@
 import * as React from "react"
-import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react"
+import { forwardRef, useImperativeHandle, useState, useEffect, useRef, useCallback } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { gerarLeads, gerarBeatUnico, DURACAO_MS, PASSO_MS } from "./ecg_strip"
 import type { EcgState, BeatPreviewSpec, LeadsTraco } from "./ecg_strip"
@@ -809,39 +809,49 @@ function SobrecargaWizard(props: {
 
 export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Props, ref) {
   const [data, setData] = useState<EcgData | null>(null)
+  const [estadoCarga, setEstadoCarga] = useState<"carregando" | "ok" | "erro" | "vazio">("carregando")
+  const [confirmandoLimpar, setConfirmandoLimpar] = useState(false)
   const [selecoes, setSelecoes] = useState<Record<string, string>>({})
   const [sobrecargaCriterios, setSobrecargaCriterios] = useState<Record<string, boolean>>({})
 
-  useEffect(function () {
+  const carregarProtocolo = useCallback(function () {
     const caminhos = ["/contents/ecg.json", "contents/ecg.json", "public/contents/ecg.json"]
-    let ativo = true
+    setEstadoCarga("carregando")
     function tentar(i: number): void {
-      if (i >= caminhos.length) return
+      if (i >= caminhos.length) {
+        setEstadoCarga("erro")
+        return
+      }
       fetch(caminhos[i], { cache: "no-store" })
         .then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status)
           return r.json()
         })
         .then(function (json: EcgData) {
-          if (!ativo) return
-          if (!json || !Array.isArray(json.perguntas) || !Array.isArray(json.diagnosticos)) return
-          setData(json)
-        })
-        .catch(function (e) {
-          if (i >= caminhos.length - 1) {
-            if (e instanceof Error) console.warn("[EcgUI]", e)
-          } else {
-            tentar(i + 1)
+          if (!json || !Array.isArray(json.perguntas) || !Array.isArray(json.diagnosticos)) {
+            throw new Error("formato inesperado")
           }
+          if (json.perguntas.length === 0 || json.diagnosticos.length === 0) {
+            setData(null)
+            setEstadoCarga("vazio")
+            return
+          }
+          setData(json)
+          setEstadoCarga("ok")
+        })
+        .catch(function () {
+          tentar(i + 1)
         })
     }
     tentar(0)
-    return function () {
-      ativo = false
-    }
   }, [])
 
+  useEffect(function () {
+    carregarProtocolo()
+  }, [carregarProtocolo])
+
   function handlePick(perguntaId: string, valor: string): void {
+    setConfirmandoLimpar(false)
     setSelecoes(function (prev) {
       if (prev[perguntaId] === valor) {
         const next = { ...prev }
@@ -855,9 +865,11 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
   function handleResetTree(): void {
     setSelecoes({})
     setSobrecargaCriterios({})
+    setConfirmandoLimpar(false)
   }
 
   function toggleCriterioSobrecarga(id: string, value: "sim" | "não"): void {
+    setConfirmandoLimpar(false)
     setSobrecargaCriterios(function (prev) {
       const atual = prev[id]
       const mesmo = value === "sim" ? atual === true : atual === false
@@ -927,6 +939,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
     reset: function () {
       setSelecoes({})
       setSobrecargaCriterios({})
+      setConfirmandoLimpar(false)
     },
   }), [])
 
@@ -988,15 +1001,60 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
           <div style={styles.title}>eletrocardiograma</div>
           <div style={styles.subtitle}>interpretação de ECG — ritmo, isquemia e sobrecarga</div>
         </div>
-        {answeredCount > 0 && (
-          <button type="button" style={{ ...styles.resetChip, fontFamily: "inherit", border: "1px solid var(--ecg-border)", appearance: "none" }} onClick={handleResetTree}>limpar</button>
+        {answeredCount > 0 && !confirmandoLimpar && (
+          <button type="button" style={{ ...styles.resetChip, fontFamily: "inherit", border: "1px solid var(--ecg-border)", appearance: "none" }} onClick={() => setConfirmandoLimpar(true)}>limpar respostas</button>
+        )}
+        {answeredCount > 0 && confirmandoLimpar && (
+          <span style={{ display: "inline-flex", gap: "8px", alignItems: "center", marginLeft: "auto", flexWrap: "wrap" }} role="alert">
+            <span style={{ fontSize: "12px", color: "var(--ecg-text-muted)" }}>
+              apagar {Object.keys(selecoes).length + Object.keys(sobrecargaCriterios).length} resposta(s)?
+            </span>
+            <button type="button" style={{ ...styles.resetChip, marginLeft: 0, fontFamily: "inherit", border: "1px solid var(--danger)", appearance: "none", background: "var(--danger-soft)", color: "var(--danger)", fontWeight: 600 }} onClick={handleResetTree}>apagar</button>
+            <button type="button" style={{ ...styles.resetChip, marginLeft: 0, fontFamily: "inherit", border: "1px solid var(--ecg-border)", appearance: "none" }} onClick={() => setConfirmandoLimpar(false)}>cancelar</button>
+          </span>
         )}
       </div>
 
       <div className="ecg-root">
         <div className="ecg-fields-grid">
           {!data && (
-            <div style={styles.resultHint}>Carregando protocolo de ECG…</div>
+            <div
+              role={estadoCarga === "erro" ? "alert" : "status"}
+              style={{
+                padding: "16px",
+                borderRadius: "10px",
+                border: `1px solid ${estadoCarga === "erro" ? "var(--danger-line)" : "var(--ecg-border)"}`,
+                background: estadoCarga === "erro" ? "var(--danger-soft)" : "var(--ecg-input-bg)",
+                color: estadoCarga === "erro" ? "var(--danger)" : "var(--ecg-text-muted)",
+                fontSize: "14px",
+                lineHeight: 1.5,
+              }}
+            >
+              {estadoCarga === "carregando" && "Carregando protocolo de ECG…"}
+              {estadoCarga === "erro" && "Não foi possível carregar o protocolo de ECG."}
+              {estadoCarga === "vazio" && "O protocolo de ECG está vazio."}
+              {estadoCarga !== "carregando" && (
+                <button
+                  type="button"
+                  onClick={carregarProtocolo}
+                  style={{
+                    display: "block",
+                    marginTop: "10px",
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    border: "1px solid var(--ecg-border)",
+                    background: "var(--ecg-input-bg)",
+                    color: "var(--ecg-text)",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    fontFamily: "inherit",
+                    cursor: "pointer",
+                  }}
+                >
+                  tentar de novo
+                </button>
+              )}
+            </div>
           )}
 
           {data && perguntasVisiveis.map(function (p) {
@@ -1057,7 +1115,13 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
 
               <EcgStripViewer leads={leads} />
 
-              {answeredCount === 0 ? (
+              {!data ? (
+                <div style={styles.resultHint}>
+                  {estadoCarga === "carregando"
+                    ? "Carregando protocolo de ECG…"
+                    : "Protocolo indisponível — tente carregar de novo ao lado."}
+                </div>
+              ) : answeredCount === 0 ? (
                 <div style={styles.resultHint}>
                   Responda as perguntas ao lado para identificar o ritmo/arritmia.
                 </div>

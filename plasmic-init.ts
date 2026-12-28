@@ -1,6 +1,10 @@
 import { initPlasmicLoader } from "@plasmicapp/loader-nextjs";
+import dynamic from "next/dynamic";
+import * as React from "react";
 
-// UI components
+// UI components com refActions ficam eager: o next/dynamic não repassa
+// ref pro componente interno, e os botões do Plasmic chamam essas ações
+// (colar/copiar/limpar/cronômetro) pela ref.
 import FormularioInput from "./components/ui/arrumador_ui_entrada";
 import FormularioOutput from "./components/ui/arrumador_ui_saida";
 import Bloco from "./components/ui/bloco_ui";
@@ -8,18 +12,34 @@ import Preceptoria from "./components/ui/preceptoria_ui";
 import EncaminhaEspecialidade from "./components/ui/encaminhador_ui_entrada_especialidade";
 import EncaminhaInput from "./components/ui/encaminhador_ui_entrada_prontuario";
 import EncaminhaOutput from "./components/ui/encaminhador_ui_saida";
-import GeriatriaUI from "./components/ui/geriatria_ui";
-import CalculadoraPREVENT from "./components/ui/escores_ui";
-import CalculadoraGestacional from "./components/ui/prenatal_ui";
-import RastreiosPreventivos from "./components/ui/rastreios_ui";
-import CalculadoraVisita from "./components/ui/visita_ui";
-import PuericulturaUI from "./components/ui/puericultura_ui";
-import ExamesUI from "./components/ui/exames_ui";
-import PsiquiatriaUI from "./components/ui/psiquiatria_ui";
-import EcgUI from "./components/ui/ecg_ui";
-import EncaminhaUI from "./components/ui/encaminha_ui";
-import CalendarUI from "./components/ui/calendar_ui";
-import ImplanonUI from "./components/ui/implanon_ui";
+
+// Ferramentas pesadas sem refActions: chunk próprio, baixado só na página
+// que usa (antes todas iam no bundle inicial de qualquer página do
+// catchall — 605 kB de First Load JS até na home). ssr: false porque com
+// SSR o Next pré-carrega todos os chunks dinâmicos alcançáveis da página,
+// anulando a divisão; a ferramenta é formulário interativo, então ela
+// monta no cliente com o placeholder abaixo enquanto o chunk baixa.
+const carregandoFerramenta = () =>
+  React.createElement(
+    "div",
+    {
+      "aria-busy": true,
+      style: { padding: 24, fontSize: 14, color: "var(--text-muted)" },
+    },
+    "Carregando…"
+  );
+const GeriatriaUI = dynamic(() => import("./components/ui/geriatria_ui"), { loading: carregandoFerramenta, ssr: false });
+const CalculadoraPREVENT = dynamic(() => import("./components/ui/escores_ui"), { loading: carregandoFerramenta, ssr: false });
+const CalculadoraGestacional = dynamic(() => import("./components/ui/prenatal_ui"), { loading: carregandoFerramenta, ssr: false });
+const RastreiosPreventivos = dynamic(() => import("./components/ui/rastreios_ui"), { loading: carregandoFerramenta, ssr: false });
+const CalculadoraVisita = dynamic(() => import("./components/ui/visita_ui"), { loading: carregandoFerramenta, ssr: false });
+const PuericulturaUI = dynamic(() => import("./components/ui/puericultura_ui"), { loading: carregandoFerramenta, ssr: false });
+const ExamesUI = dynamic(() => import("./components/ui/exames_ui"), { loading: carregandoFerramenta, ssr: false });
+const PsiquiatriaUI = dynamic(() => import("./components/ui/psiquiatria_ui"), { loading: carregandoFerramenta, ssr: false });
+const EcgUI = dynamic(() => import("./components/ui/ecg_ui"), { loading: carregandoFerramenta, ssr: false });
+const EncaminhaUI = dynamic(() => import("./components/ui/encaminha_ui"), { loading: carregandoFerramenta, ssr: false });
+const CalendarUI = dynamic(() => import("./components/ui/calendar_ui"), { loading: carregandoFerramenta, ssr: false });
+const ImplanonUI = dynamic(() => import("./components/ui/implanon_ui"), { loading: carregandoFerramenta, ssr: false });
 
 // Action HOCs (code overrides)
 import {
@@ -230,13 +250,13 @@ PLASMIC.registerComponent(ImplanonUI, {
   props: {},
 });
 
-import OrientacoesUI from "./components/ui/orientacoes_ui";
+const OrientacoesUI = dynamic(() => import("./components/ui/orientacoes_ui"), { loading: carregandoFerramenta, ssr: false });
 PLASMIC.registerComponent(OrientacoesUI, {
   name: "OrientacoesUI",
   props: {},
 });
 
-import ImpressosUI from "./components/ui/impressos_ui";
+const ImpressosUI = dynamic(() => import("./components/ui/impressos_ui"), { loading: carregandoFerramenta, ssr: false });
 PLASMIC.registerComponent(ImpressosUI, {
   name: "ImpressosUI",
   props: {},

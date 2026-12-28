@@ -1,6 +1,8 @@
 import * as React from "react"
 import { forwardRef, useImperativeHandle } from "react"
 import { useApp } from "../contexts/AppContext"
+import { AVISO_CLIPBOARD_BLOQUEADO, escreverClipboard, lerClipboard } from "../../lib/clipboard"
+import { anonimizarTexto } from "../../lib/anonimizar"
 
 const WORKER_URL = "https://soapformatter.aogakid.workers.dev"
 
@@ -20,6 +22,7 @@ Regras obrigatórias:
 - Não resumir ou omitir informações: aquelas que não encaixar em nenhum tópico devem ser colocadas no final do subjetivo
 - Não sintetizar sintomas, inferir diagnósticos ou definir condutas
 - Não inventar conteúdo
+- Marcadores entre colchetes ([nome], [cpf], [telefone] etc.) são dados omitidos por privacidade: manter exatamente como estão, no mesmo lugar, nunca inventar um valor para eles
 - A identificação deve ficar na seção "## Dados base" subseção "- Id:", e nunca dentro do Subjetivo
 - A linha de identificação deve ser única e sequencial, com os dados separados por vírgula, na ordem: nome, idade, estado civil, composição familiar, acompanhante, religião, escolaridade, ocupação, naturalidade, residência, procedência, ACS
 - Preservar a unidade de idade informada: manter "anos", "meses" ou "dias" conforme a entrada (por exemplo, "34 anos", "8 meses" ou "12 dias"); não converter meses ou dias para anos
@@ -128,6 +131,12 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
     const app = useApp()
     const [rawMarkdown, setRawMarkdown] = React.useState("")
     const [isStreaming, setIsStreaming] = React.useState(false)
+    /* Erro fora da caixa copiável (item 9): "deu erro" dentro da saída podia
+       ir parar no prontuário. */
+    const [erro, setErro] = React.useState("")
+    const [copiado, setCopiado] = React.useState(false)
+    const controladorRef = React.useRef<AbortController | null>(null)
+    const copiadoTimerRef = React.useRef<number | null>(null)
 
     const isStreamingRef = React.useRef(isStreaming)
     const rawMarkdownRef = React.useRef(rawMarkdown)
@@ -140,15 +149,29 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
         rawMarkdownRef.current = rawMarkdown
     }, [rawMarkdown])
 
+    const parar = React.useCallback(() => {
+        controladorRef.current?.abort()
+        controladorRef.current = null
+    }, [])
+
     const dispararRequisicao = React.useCallback(async () => {
         if (isStreamingRef.current) return
         const textoOriginal = app.textoInput?.trim()
-        if (!textoOriginal) return
+        if (!textoOriginal) {
+            setErro("cole o prontuário antes de arrumar")
+            return
+        }
 
+        setErro("")
+        setCopiado(false)
         setIsStreaming(true)
         app.isStreaming = true
         setRawMarkdown("")
+        const controlador = new AbortController()
+        controladorRef.current = controlador
 
+        /* Borda do envio: anonimiza aqui (não no colar) pra restaurar depois. */
+        const anonimo = anonimizarTexto(textoOriginal)
         try {
             const res = await fetch(WORKER_URL, {
                 method: "POST",
@@ -157,19 +180,21 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
                     model: "openai/gpt-oss-120b",
                     messages: [
                         { role: "system", content: SYSTEM_PROMPT },
-                        { role: "user", content: textoOriginal },
+                        { role: "user", content: anonimo.texto },
                     ],
                     temperature: 0,
                     max_tokens: 5000,
                     stream: true,
                 }),
+                signal: controlador.signal,
             })
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
             const reader = res.body?.getReader()
             const decoder = new TextDecoder()
             let buffer = ""
             let acumulado = ""
-            if (!reader) return
+            if (!reader) throw new Error("sem stream")
 
             while (true) {
                 const { done, value } = await reader.read()
@@ -187,40 +212,70 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
                         const part = json.choices?.[0]?.delta?.content
                         if (part) {
                             acumulado += part
-                            setRawMarkdown(acumulado)
+                            setRawMarkdown(anonimo.restaurar(acumulado))
                         }
                     } catch {}
                 }
             }
-        } catch {
-            setRawMarkdown("deu erro")
+            if (!acumulado.trim()) throw new Error("o arrumador devolveu um texto vazio")
+        } catch (e) {
+            if (!(e instanceof DOMException && e.name === "AbortError")) {
+                setErro("não foi possível arrumar agora — tente de novo")
+            } else if (rawMarkdownRef.current.trim()) {
+                setErro("geração interrompida — o texto abaixo está parcial")
+            }
         } finally {
+            if (controladorRef.current === controlador) controladorRef.current = null
             setIsStreaming(false)
             app.isStreaming = false
         }
     }, [app])
 
+    const copiarOutput = React.useCallback(async () => {
+        const textoLimpo = rawMarkdownRef.current
+            .replaceAll("$.", " ")
+            .replaceAll("$", " ")
+        if (!textoLimpo.trim()) {
+            setErro("nada para copiar ainda")
+            return
+        }
+        const ok = await escreverClipboard(textoLimpo)
+        if (!ok) {
+            setErro("erro ao copiar — o conteúdo antigo continua na área de transferência")
+            return
+        }
+        setErro("")
+        setCopiado(true)
+        if (copiadoTimerRef.current) window.clearTimeout(copiadoTimerRef.current)
+        copiadoTimerRef.current = window.setTimeout(() => setCopiado(false), 2000)
+    }, [])
+
+    const colarNoInput = React.useCallback(async () => {
+        const txt = await lerClipboard()
+        if (txt === null) {
+            setErro(AVISO_CLIPBOARD_BLOQUEADO)
+            return
+        }
+        setErro("")
+        app.setTextoInput(txt)
+    }, [app])
+
+    const limparTudo = React.useCallback(() => {
+        /* Apaga entrada E saída (item 8): confirma quando há conteúdo. */
+        const temConteudo = !!(app.textoInput?.trim() || rawMarkdownRef.current.trim())
+        if (temConteudo && !window.confirm("limpar o prontuário de entrada e o texto arrumado?")) return
+        parar()
+        app.setTextoInput("")
+        setRawMarkdown("")
+        setErro("")
+        setCopiado(false)
+    }, [app, parar])
+
     React.useEffect(() => {
         app.executarPrompt = () => dispararRequisicao()
-
-        app.copiarOutput = () => {
-            const textoLimpo = rawMarkdownRef.current
-                .replaceAll("$.", " ")
-                .replaceAll("$", " ")
-            if (textoLimpo) navigator.clipboard.writeText(textoLimpo)
-        }
-
-        app.colarNoInput = async () => {
-            try {
-                const txt = await navigator.clipboard.readText()
-                app.setTextoInput(txt)
-            } catch {}
-        }
-
-        app.limparTudo = () => {
-            app.setTextoInput("")
-            setRawMarkdown("")
-        }
+        app.copiarOutput = () => { void copiarOutput() }
+        app.colarNoInput = () => { void colarNoInput() }
+        app.limparTudo = limparTudo
 
         const lidarComExecutarOuvinte = () => {
             app.executarPrompt?.()
@@ -253,28 +308,15 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
             window.removeEventListener("framerLimparArrumadorSaida", lidarComLimparOuvinte)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [app, dispararRequisicao])
+    }, [app, dispararRequisicao, copiarOutput, colarNoInput, limparTudo])
 
     // Expose actions via useImperativeHandle
     useImperativeHandle(ref, () => ({
         executarPrompt: () => dispararRequisicao(),
-        copiarOutput: () => {
-            const textoLimpo = rawMarkdownRef.current
-                .replaceAll("$.", " ")
-                .replaceAll("$", " ")
-            if (textoLimpo) navigator.clipboard.writeText(textoLimpo)
-        },
-        colarNoInput: async () => {
-            try {
-                const txt = await navigator.clipboard.readText()
-                app.setTextoInput(txt)
-            } catch {}
-        },
-        limparTudo: () => {
-            app.setTextoInput("")
-            setRawMarkdown("")
-        },
-    }), [app, dispararRequisicao, setRawMarkdown])
+        copiarOutput: () => { void copiarOutput() },
+        colarNoInput: () => { void colarNoInput() },
+        limparTudo,
+    }), [dispararRequisicao, copiarOutput, colarNoInput, limparTudo])
 
     const markdownExibido = rawMarkdown.replaceAll("$.", "").replaceAll("$", "")
     const totalOutput = rawMarkdown.length
@@ -335,6 +377,8 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
 
             <div
                 className={`framer-custom-plain-output ${isStreaming ? "streaming-border" : ""}`}
+                role="region"
+                aria-label="prontuário arrumado"
             >
                 {markdownExibido ? (
                     markdownExibido
@@ -352,6 +396,20 @@ const FormularioOutput = forwardRef<FormularioOutputActions>(function Formulario
                 )}
             </div>
 
+            {isStreaming && (
+                <button type="button" onClick={parar} style={{ position: "absolute", top: "12px", right: "14px", fontSize: "11px", fontWeight: 700, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", borderRadius: "999px", padding: "5px 12px", cursor: "pointer", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    parar
+                </button>
+            )}
+            {erro ? (
+                <div role="alert" style={{ position: "absolute", bottom: "12px", left: "14px", maxWidth: "calc(100% - 120px)", fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", borderRadius: "6px", padding: "6px 10px", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    {erro}
+                </div>
+            ) : copiado ? (
+                <div aria-live="polite" style={{ position: "absolute", bottom: "12px", left: "14px", fontSize: "11px", fontWeight: 700, color: "var(--ok)", background: "var(--ok-soft)", border: "1px solid var(--ok-line)", borderRadius: "6px", padding: "6px 10px", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    copiado ✓
+                </div>
+            ) : null}
             {totalOutput > 0 && (
                 <div className="framer-counter-tag">
                     {totalOutput.toLocaleString("pt-BR")} caract

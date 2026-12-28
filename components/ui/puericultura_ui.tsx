@@ -3,6 +3,7 @@ import { forwardRef, useImperativeHandle, useState, useEffect, useCallback, useM
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { NIVEL, alfa, type CorNivel } from "../../lib/paletas"
+import { escreverClipboard } from "../../lib/clipboard"
 
 import {
   Indicator,
@@ -211,6 +212,7 @@ const styles = {
     resize: "vertical" as const,
   }),
   chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
+    fontFamily: "inherit",
     padding: "8px 16px",
     borderRadius: "20px",
     fontSize: "13px",
@@ -657,7 +659,10 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
   const [faixaEtaria, setFaixaEtaria] = useState<string>("")
   const [formFields, setFormFields] = useState<FormField[]>([])
   const [markdownOutput, setMarkdownOutput] = useState<string>("")
-  const [copiado, setCopiado] = useState(false)
+  const [copiado, setCopiado] = useState<"idle" | "ok" | "erro">("idle")
+  const [copiadoMchat, setCopiadoMchat] = useState<"idle" | "ok" | "erro">("idle")
+  const [erroCarga, setErroCarga] = useState(false)
+  const [erroMchat, setErroMchat] = useState(false)
   const [labelClinico, setLabelClinico] = useState<string>("")
   const [sexo, setSexo] = useState<"M" | "F">("M")
   const [mobile, setMobile] = useState(true)
@@ -667,6 +672,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
   const [mchatFields, setMchatFields] = useState<FormField[]>([])
   const [mchatMarkdown, setMchatMarkdown] = useState<string>("")
   const mchatMdRef = useRef<HTMLTextAreaElement>(null)
+  const mchatRef = useRef<FormField[] | null>(null)
   const [fuRespostas, setFuRespostas] = useState<Record<string, string>>({})
 
   /* Receive idade/sexo from the Identificação section or from a sibling companion. */
@@ -751,19 +757,28 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
   }, [markdownOutput])
 
   function loadPuericultura() {
-    fetch("/contents/puericultura.json").then(function(r) { return r.json() }).then(function(data) {
-      if (Array.isArray(data)) {
+    setErroCarga(false)
+    fetch("/contents/puericultura.json")
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+      .then(function(data) {
+        if (!Array.isArray(data) || data.length === 0) throw new Error("puericultura.json vazio")
         puericulturaRef.current = data
         setAgeGroupForms(data)
-      }
-    })
+      })
+      .catch(function() { setErroCarga(true) })
   }
   useEffect(loadPuericultura, [])
 
   function loadMchat() {
-    fetch("/contents/mchat.json", { cache: "no-store" }).then(function(r) { return r.json() }).then(function(data) {
-      if (Array.isArray(data)) setMchatFields(data)
-    })
+    setErroMchat(false)
+    fetch("/contents/mchat.json", { cache: "no-store" })
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+      .then(function(data) {
+        if (!Array.isArray(data) || data.length === 0) throw new Error("mchat.json vazio")
+        mchatRef.current = data
+        setMchatFields(data.map((f: FormField) => ({ ...f })))
+      })
+      .catch(function() { setErroMchat(true) })
   }
   useEffect(loadMchat, [])
 
@@ -953,9 +968,12 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
     getOutput: (groupId: string) => getOutputRef.current(groupId),
     reset() {
       setDataNascimento(""); setIdadeAnos(""); setIdadeMeses(""); setIdadeCalculada(""); setFaixaEtaria(""); setLabelClinico("")
-      setSexo("M"); setCopiado(false); setMarkdownOutput("")
-      setActiveTab("puericultura"); setMchatFields([]); setMchatMarkdown(""); setFuRespostas({})
+      setSexo("M"); setCopiado("idle"); setCopiadoMchat("idle"); setMarkdownOutput(""); setFormFields([])
+      setActiveTab("puericultura"); setMchatMarkdown(""); setFuRespostas({})
+      if (mchatRef.current) setMchatFields(mchatRef.current.map(f => ({ ...f })))
+      else loadMchat()
       if (puericulturaRef.current) setAgeGroupForms(puericulturaRef.current)
+      else loadPuericultura()
     },
   }), [])
 
@@ -979,8 +997,11 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
     </svg>
   )
 
+  // Medidas numericas: so nelas a virgula decimal vira ponto. Texto livre
+  // (alimentacao, internacao, HEADSS etc.) fica intacto.
+  const CAMPOS_NUMERICOS = new Set(["peso", "altura", "imc", "pc", "peso_nascimento", "comp_nascimento", "pc_nascimento", "apgar1", "apgar5"])
   const updateFieldValue = (fieldId: string, newValue: string | string[]) => {
-    const normalized = typeof newValue === "string" ? newValue.replace(/,/g, ".") : newValue
+    const normalized = typeof newValue === "string" && CAMPOS_NUMERICOS.has(fieldId) ? newValue.replace(/,/g, ".") : newValue
     if (fieldId === "peso" || fieldId === "altura") broadcastFieldSync("puericultura", { [fieldId]: String(normalized) })
 
     setFormFields(prev => {
@@ -1063,14 +1084,10 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
 
   const copiarMchat = async () => {
     const md = generateMchatMarkdown()
-    if (!md) return
-    try {
-      await navigator.clipboard.writeText(md)
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2000)
-    } catch {
-      /* fallback */
-    }
+    if (!md) { setCopiadoMchat("erro"); return }
+    const ok = await escreverClipboard(md)
+    setCopiadoMchat(ok ? "ok" : "erro")
+    setTimeout(() => setCopiadoMchat("idle"), ok ? 2000 : 4000)
   }
 
   useEffect(() => {
@@ -1088,15 +1105,10 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
 
   const copyToClipboard = async () => {
     const md = generateMarkdown()
-    if (!md) return
-
-    try {
-      await navigator.clipboard.writeText(md)
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2000)
-    } catch {
-      /* fallback */
-    }
+    if (!md) { setCopiado("erro"); return }
+    const ok = await escreverClipboard(md)
+    setCopiado(ok ? "ok" : "erro")
+    setTimeout(() => setCopiado("idle"), ok ? 2000 : 4000)
   }
 
   const renderField = (field: FormField) => {
@@ -1170,13 +1182,15 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
               {field.options?.map(opt => {
                 const isSelected = (field.value as string[] || []).includes(opt)
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={opt}
+                    aria-pressed={isSelected}
                     style={styles.chip(isSelected, "var(--ok)", "var(--ok-soft)")}
                     onClick={() => toggleMultipleChoice(field.id, opt)}
                   >
                     {opt}
-                  </div>
+                  </button>
                 )
               })}
             </div>
@@ -1268,6 +1282,17 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
 
       <div className="puericultura-root" style={activeTab === "mchat" ? { display: "none" } : undefined}>
         <div className="puericultura-fields-grid">
+          {ageGroupForms.length === 0 && !erroCarga && (
+            <div style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--puericultura-text-muted)" }}>Carregando…</div>
+          )}
+          {erroCarga && (
+            <div role="alert" style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--danger)", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <span>Não foi possível carregar o checklist da puericultura.</span>
+              <button type="button" onClick={loadPuericultura} style={{ fontFamily: "inherit", fontSize: "13px", fontWeight: 600, cursor: "pointer", padding: "6px 12px", borderRadius: "8px", border: "1px solid var(--danger)", background: "transparent", color: "var(--danger)" }}>
+                Tentar de novo
+              </button>
+            </div>
+          )}
 
           <div style={styles.sectionLabel}>dados iniciais</div>
 
@@ -1421,26 +1446,31 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                     Resultado
                   </div>
                   <button
+                    type="button"
                     onClick={copyToClipboard}
+                    aria-label={copiado === "erro" ? "Erro ao copiar" : copiado === "ok" ? "Copiado" : "Copiar"}
                     style={{
                       flexShrink: 0,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: "34px",
+                      minWidth: "34px",
                       height: "34px",
                       borderRadius: "8px",
                       border: "1px solid var(--puericultura-border)",
-                      background: copiado ? "var(--ok-soft)" : "var(--puericultura-input-bg)",
-                      color: copiado ? "var(--ok)" : "var(--puericultura-text-muted)",
+                      background: copiado === "ok" ? "var(--ok-soft)" : "var(--puericultura-input-bg)",
+                      color: copiado === "erro" ? "var(--danger)" : copiado === "ok" ? "var(--ok)" : "var(--puericultura-text-muted)",
                       cursor: "pointer",
                       transition: "var(--transition-feedback)",
-                      padding: "0",
-                      borderColor: copiado ? "var(--ok-line)" : undefined
+                      padding: copiado === "erro" ? "0 10px" : "0",
+                      borderColor: copiado === "erro" ? "var(--danger)" : copiado === "ok" ? "var(--ok-line)" : undefined,
+                      fontFamily: "inherit",
+                      fontSize: "12px",
+                      fontWeight: 600,
                     }}
-                    title={copiado ? "Copiado!" : "Copiar markdown"}
+                    title={copiado === "erro" ? "Erro ao copiar — copie manualmente do texto abaixo" : copiado === "ok" ? "Copiado!" : "Copiar"}
                   >
-                    {copiado ? <IconeCheck /> : <IconeCopiar />}
+                    {copiado === "erro" ? "erro ao copiar" : copiado === "ok" ? <IconeCheck /> : <IconeCopiar />}
                   </button>
                 </div>
                 {markdownOutput && (
@@ -1700,6 +1730,17 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
       <div className="puericultura-root">
         <div className="puericultura-fields-grid">
           <div style={styles.sectionLabel}>M-CHAT-R — triagem de autismo (16 a 30 meses)</div>
+          {mchatFields.length === 0 && !erroMchat && (
+            <div style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--puericultura-text-muted)" }}>Carregando…</div>
+          )}
+          {erroMchat && (
+            <div role="alert" style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--danger)", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <span>Não foi possível carregar o M-CHAT-R.</span>
+              <button type="button" onClick={loadMchat} style={{ fontFamily: "inherit", fontSize: "13px", fontWeight: 600, cursor: "pointer", padding: "6px 12px", borderRadius: "8px", border: "1px solid var(--danger)", background: "transparent", color: "var(--danger)" }}>
+                Tentar de novo
+              </button>
+            </div>
+          )}
           {mchatFields.map(f => (
             <div key={f.id} style={{ ...styles.inputGroup, gridColumn: "1 / -1" }}>
               <label style={styles.label}>{f.label}</label>
@@ -1708,13 +1749,15 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                   const isSelected = f.value === opt
                   const risco = isSelected && (f.invertido ? opt === "Sim" : opt === "Não")
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={opt}
+                      aria-pressed={isSelected}
                       style={styles.chip(isSelected, risco ? NIVEL.critico.cor : NIVEL.ok.cor, risco ? NIVEL.critico.suave : NIVEL.ok.suave)}
                       onClick={() => updateMchatField(f.id, isSelected ? "" : opt)}
                     >
                       {opt}
-                    </div>
+                    </button>
                   )
                 })}
               </div>
@@ -1736,8 +1779,10 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                         {["Passa", "Falha"].map(opt => {
                           const isSelected = fuRespostas[f.id] === opt
                           return (
-                            <div
+                            <button
+                              type="button"
                               key={opt}
+                              aria-pressed={isSelected}
                               style={styles.chip(
                                 isSelected,
                                 opt === "Falha" ? NIVEL.critico.cor : NIVEL.ok.cor,
@@ -1746,7 +1791,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                               onClick={() => updateSegField(f.id, opt)}
                             >
                               {opt}
-                            </div>
+                            </button>
                           )
                         })}
                       </div>
@@ -1784,26 +1829,31 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                 M-CHAT-R
               </div>
               <button
+                type="button"
                 onClick={copiarMchat}
+                aria-label={copiadoMchat === "erro" ? "Erro ao copiar" : copiadoMchat === "ok" ? "Copiado" : "Copiar"}
                 style={{
                   flexShrink: 0,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: "34px",
+                  minWidth: "34px",
                   height: "34px",
                   borderRadius: "8px",
                   border: "1px solid var(--puericultura-border)",
-                  background: copiado ? "var(--ok-soft)" : "var(--puericultura-input-bg)",
-                  color: copiado ? "var(--ok)" : "var(--puericultura-text-muted)",
+                  background: copiadoMchat === "ok" ? "var(--ok-soft)" : "var(--puericultura-input-bg)",
+                  color: copiadoMchat === "erro" ? "var(--danger)" : copiadoMchat === "ok" ? "var(--ok)" : "var(--puericultura-text-muted)",
                   cursor: "pointer",
                   transition: "var(--transition-feedback)",
-                  padding: "0",
-                  borderColor: copiado ? "var(--ok-line)" : undefined,
+                  padding: copiadoMchat === "erro" ? "0 10px" : "0",
+                  borderColor: copiadoMchat === "erro" ? "var(--danger)" : copiadoMchat === "ok" ? "var(--ok-line)" : undefined,
+                  fontFamily: "inherit",
+                  fontSize: "12px",
+                  fontWeight: 600,
                 }}
-                title={copiado ? "Copiado!" : "Copiar markdown"}
+                title={copiadoMchat === "erro" ? "Erro ao copiar — copie manualmente do texto abaixo" : copiadoMchat === "ok" ? "Copiado!" : "Copiar"}
               >
-                {copiado ? <IconeCheck /> : <IconeCopiar />}
+                {copiadoMchat === "erro" ? "erro ao copiar" : copiadoMchat === "ok" ? <IconeCheck /> : <IconeCopiar />}
               </button>
             </div>
             {mchatAnswered.length > 0 ? (

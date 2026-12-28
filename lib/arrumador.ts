@@ -9,6 +9,8 @@
    model returns is parsed straight into the structured forms. `$` marks a field
    without information and is stripped before the text reaches the block. */
 
+import { anonimizarTexto } from "./anonimizar"
+
 const WORKER_ARRUMADOR = "https://soapformatter.aogakid.workers.dev"
 const MODELO_ARRUMADOR = "openai/gpt-oss-120b"
 
@@ -21,19 +23,12 @@ export function limparHeadersIgualdade(texto: string): string {
     return (texto || "").split("\n").filter(linha => !/^\s*=+[^=]*?=+\s*$/.test(linha)).join("\n")
 }
 
-/* "<nome>, <idade> anos" is the patient name sitting in front of the age on the
-   identification line. It is swapped for a placeholder as soon as the text is
-   pasted, so the name never leaves the machine. */
-export function anonimizarNome(texto: string): string {
-    return (texto || "").replace(
-        /^(\s*(?:[-*]\s*)?(?:id\s*:\s*)?)([^,\n]+?)(\s*,\s*\d{1,3}\s*anos\b)/gim,
-        (_match, prefixo: string, _nome: string, idade: string) => prefixo + "Nome do Paciente" + idade,
-    )
-}
-
-/* Both cleanups run on every paste into the arrumador input. */
+/* Paste-time cleanup only. Anonymization deliberately does NOT run here:
+   the input box keeps the real text locally so identifiers can be restored
+   into the model's answer; masking happens at the send edge, inside
+   executarArrumador (lib/anonimizar.ts). */
 export function prepararTextoBruto(texto: string): string {
-    return anonimizarNome(limparHeadersIgualdade(texto))
+    return limparHeadersIgualdade(texto)
 }
 
 /* A filled example, not a blank form: the block's parsers create whatever is
@@ -42,7 +37,7 @@ function modeloBloco(titulo: string): string {
     return `# ${titulo.trim() || tituloPadrao}
 
 ## Dados base
-- Id: Maria Souza, 45 anos, casada, mora com a filha, católico, ensino médio completo, do lar, natural de Fortaleza, residente em Maranguape, procedente de Fortaleza, ACS Joana
+- Id: [nome], 45 anos, casada, mora com a filha, católico, ensino médio completo, do lar, natural de Fortaleza, residente em Maranguape, procedente de Fortaleza, ACS [nome 2]
 
 Antecedentes
 - Pessoais
@@ -65,7 +60,7 @@ Hábitos
 - Dor lombar crônica
 
 ## Subjetivo
-- Acompanhante: filha Ana
+- Acompanhante: filha [nome 3]
 
 "dor de cabeça"
 - há 3 dias, sem febre
@@ -105,6 +100,7 @@ Regras obrigatórias:
 - Output apenas em markdown puro, sem negritos e sem comentários
 - Respeitar exatamente a estrutura do modelo no fim do prompt: mesmos títulos de seção, mesma ordem e mesma indentação
 - Não resumir, omitir nem inventar conteúdo: o que não couber em nenhum campo vai para o fim do Subjetivo
+- Marcadores entre colchetes ([nome], [cpf], [telefone] etc.) são dados omitidos por privacidade: manter exatamente como estão, no mesmo lugar, nunca inventar um valor para eles
 - Não sintetizar sintomas, não inferir diagnósticos e não definir condutas
 - Manter a indentação das listas
 - Agrupar queixas relacionadas em parágrafos dentro do texto do motivo
@@ -150,6 +146,9 @@ interface ExecutarArrumadorOpcoes {
 /* Streams the model response, accumulating it as it arrives. Resolves with the
    full text (markers stripped), rejects with an Error the overlay can show. */
 export async function executarArrumador({ texto, titulo, aoReceber, sinal }: ExecutarArrumadorOpcoes): Promise<string> {
+    /* Send edge: identifiers become markers here and are restored into the
+       streamed answer locally — the worker never sees the real values. */
+    const anonimo = anonimizarTexto(texto)
     const res = await fetch(WORKER_ARRUMADOR, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -157,7 +156,7 @@ export async function executarArrumador({ texto, titulo, aoReceber, sinal }: Exe
             model: MODELO_ARRUMADOR,
             messages: [
                 { role: "system", content: montarPromptArrumador(titulo || tituloPadrao) },
-                { role: "user", content: texto },
+                { role: "user", content: anonimo.texto },
             ],
             temperature: 0,
             max_tokens: 5000,
@@ -189,12 +188,12 @@ export async function executarArrumador({ texto, titulo, aoReceber, sinal }: Exe
                 const parte = json.choices?.[0]?.delta?.content
                 if (parte) {
                     acumulado += parte
-                    if (aoReceber) aoReceber(acumulado)
+                    if (aoReceber) aoReceber(anonimo.restaurar(acumulado))
                 }
             } catch {}
         }
     }
 
     if (!acumulado.trim()) throw new Error("o arrumador devolveu um texto vazio")
-    return limparMarcadores(acumulado)
+    return anonimo.restaurar(limparMarcadores(acumulado))
 }

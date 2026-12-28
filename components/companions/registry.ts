@@ -1,4 +1,5 @@
-import type { ForwardRefExoticComponent, RefAttributes } from "react"
+import * as React from "react"
+import type { ComponentType, ForwardRefExoticComponent, RefAttributes } from "react"
 
 /* ── Types ────────────────────────────────────────────────────────── */
 
@@ -25,18 +26,48 @@ export interface CompanionConfig {
 }
 
 /* ── Registry ─────────────────────────────────────────────────────── */
-import CalculadoraPREVENT from "../ui/escores_ui"
-import PuericulturaUI from "../ui/puericultura_ui"
-import CalculadoraGestacional from "../ui/prenatal_ui"
-import ExamesUI from "../ui/exames_ui"
-import RastreiosPreventivos from "../ui/rastreios_ui"
-import GeriatriaUI from "../ui/geriatria_ui"
-import PsiquiatriaUI from "../ui/psiquiatria_ui"
-import EncaminhaUI from "../ui/encaminha_ui"
+/*
+ * Ferramentas como companions só montam quando o painel abre, então o
+ * código delas é baixado sob demanda (chunk próprio por ferramenta).
+ * Antes o import estático daqui colocava TODAS no bundle inicial de
+ * qualquer página do site — inclusive a home, que não usa nenhuma.
+ * O wrapper repassa a ref (getOutput/reset) pro componente real assim
+ * que ele carrega; falha de download cai no CompanionErrorBoundary.
+ */
+type CompanionComponent = ForwardRefExoticComponent<RefAttributes<CompanionActions>>
+
+function preguicoso(
+    loader: () => Promise<{ default: ComponentType<RefAttributes<CompanionActions>> }>
+): CompanionComponent {
+    const Lazy = React.lazy(loader)
+    const Wrapper = React.forwardRef<CompanionActions>(function CompanionPreguicoso(_props, ref) {
+        return React.createElement(
+            React.Suspense,
+            {
+                fallback: React.createElement(
+                    "div",
+                    { "aria-busy": true, style: { padding: 16, fontSize: 13, color: "var(--text-muted)" } },
+                    "Carregando…"
+                ),
+            },
+            React.createElement(Lazy, { ref })
+        )
+    })
+    return Wrapper
+}
+
+const CalculadoraPREVENT = preguicoso(() => import("../ui/escores_ui"))
+const PuericulturaUI = preguicoso(() => import("../ui/puericultura_ui"))
+const CalculadoraGestacional = preguicoso(() => import("../ui/prenatal_ui"))
+const ExamesUI = preguicoso(() => import("../ui/exames_ui"))
+const RastreiosPreventivos = preguicoso(() => import("../ui/rastreios_ui"))
+const GeriatriaUI = preguicoso(() => import("../ui/geriatria_ui"))
+const PsiquiatriaUI = preguicoso(() => import("../ui/psiquiatria_ui"))
+const EncaminhaUI = preguicoso(() => import("../ui/encaminha_ui"))
 import EncaminharBlocoUI from "../ui/encaminhar_bloco_ui"
-import AgendaCompanion from "./agenda-companion"
-import OrientacoesUI from "../ui/orientacoes_ui"
-import ImpressosUI from "../ui/impressos_ui"
+const AgendaCompanion = preguicoso(() => import("./agenda-companion"))
+const OrientacoesUI = preguicoso(() => import("../ui/orientacoes_ui"))
+const ImpressosUI = preguicoso(() => import("../ui/impressos_ui"))
 import { CONTEXTO_VAZIO, type ContextoPaciente } from "../../lib/contexto-paciente"
 
 /* ── Visibility rules driven by the Identificação form ────────────── */

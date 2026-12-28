@@ -1,7 +1,8 @@
 import * as React from "react"
-import { forwardRef, useImperativeHandle, useRef, useState, useMemo } from "react"
+import { forwardRef, useImperativeHandle, useRef, useState, useMemo, useEffect } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
+import { escreverClipboard } from "../../lib/clipboard"
 
 const injectStyles = `
   .gest-root {
@@ -110,6 +111,12 @@ const injectStyles = `
     color: var(--ok);
     border-color: color-mix(in srgb, var(--ok) 35%, transparent);
     background: color-mix(in srgb, var(--ok) 8%, transparent);
+  }
+
+  .gest-copy-btn--erro {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
   }
 
   .gest-progress-wrap {
@@ -1888,6 +1895,23 @@ function IconeCheck() {
     )
 }
 
+function IconeErro() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+        >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+    )
+}
+
 function BarraProgressoGestacional({
     percentual,
 }: {
@@ -1953,27 +1977,35 @@ function BarraProgressoGestacional({
 }
 
 function BotaoCopiar({ texto }: { texto: string }) {
-    const [copiado, setCopiado] = useState(false)
+    const [estado, setEstado] = useState<"idle" | "ok" | "erro">("idle")
+    const timerRef = useRef<number | null>(null)
+
+    useEffect(
+        () => () => {
+            if (timerRef.current) window.clearTimeout(timerRef.current)
+        },
+        []
+    )
 
     const copiar = async () => {
-        try {
-            await navigator.clipboard.writeText(texto)
-            setCopiado(true)
-            setTimeout(() => setCopiado(false), 2000)
-        } catch {
-            /* fallback silencioso em ambientes sem clipboard */
-        }
+        const ok = texto ? await escreverClipboard(texto) : false
+        setEstado(ok ? "ok" : "erro")
+        if (timerRef.current) window.clearTimeout(timerRef.current)
+        timerRef.current = window.setTimeout(() => setEstado("idle"), ok ? 2000 : 4000)
     }
 
     return (
         <button
             type="button"
-            className={`gest-copy-btn${copiado ? " gest-copy-btn--ok" : ""}`}
+            className={`gest-copy-btn${estado === "ok" ? " gest-copy-btn--ok" : estado === "erro" ? " gest-copy-btn--erro" : ""}`}
             onClick={copiar}
-            title={copiado ? "Copiado!" : "Copiar IG e DPP"}
-            aria-label="Copiar idade gestacional e data provável do parto"
+            title={estado === "ok" ? "Copiado!" : estado === "erro" ? "erro ao copiar" : "Copiar IG e DPP"}
+            aria-label={estado === "ok" ? "copiado" : estado === "erro" ? "erro ao copiar" : "Copiar idade gestacional e data provável do parto"}
         >
-            {copiado ? <IconeCheck /> : <IconeCopiar />}
+            {estado === "ok" ? <IconeCheck /> : estado === "erro" ? <IconeErro /> : <IconeCopiar />}
+            <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+                {estado === "ok" ? "copiado" : estado === "erro" ? "erro ao copiar" : ""}
+            </span>
         </button>
     )
 }

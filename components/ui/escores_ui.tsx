@@ -1,8 +1,75 @@
 import * as React from "react"
-import { forwardRef, useImperativeHandle, useState, useEffect, useRef, useCallback } from "react"
+import { forwardRef, useImperativeHandle, useState, useEffect, useRef, useCallback, useId } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { DADO, NIVEL, type CorNivel } from "../../lib/paletas"
+import { escreverClipboard } from "../../lib/clipboard"
+
+interface BotaoCopiarResultadoProps {
+    texto: string
+    titulo?: string
+}
+
+/* Botão ícone de copiar dos cards de resultado: usa o fallback de
+   lib/clipboard e mostra erro de forma visível (auditoria item 7) —
+   o BotaoCopiar compartilhado é de texto e mudaria o visual do card. */
+function BotaoCopiarResultado({ texto, titulo = "copiar" }: BotaoCopiarResultadoProps) {
+    const [estado, setEstado] = useState<"idle" | "ok" | "erro">("idle")
+    const timerRef = useRef<number | null>(null)
+    useEffect(() => () => {
+        if (timerRef.current) window.clearTimeout(timerRef.current)
+    }, [])
+    async function copiar() {
+        const ok = texto ? await escreverClipboard(texto) : false
+        setEstado(ok ? "ok" : "erro")
+        if (timerRef.current) window.clearTimeout(timerRef.current)
+        timerRef.current = window.setTimeout(() => setEstado("idle"), ok ? 1600 : 4000)
+    }
+    const rotulo = estado === "ok" ? "copiado" : estado === "erro" ? "erro ao copiar" : titulo
+    return (
+        <button
+            type="button"
+            onClick={copiar}
+            title={rotulo}
+            aria-label={rotulo}
+            style={{
+                flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "34px",
+                height: "34px",
+                borderRadius: "8px",
+                border: `1px solid ${estado === "ok" ? "var(--ok-line)" : estado === "erro" ? "var(--danger)" : "var(--prevent-border)"}`,
+                background: estado === "ok" ? "var(--ok-soft)" : estado === "erro" ? "var(--danger-soft)" : "var(--prevent-input-bg)",
+                color: estado === "ok" ? "var(--ok)" : estado === "erro" ? "var(--danger)" : "var(--prevent-text-muted)",
+                cursor: "pointer",
+                transition: "var(--transition-feedback)",
+                padding: "0",
+                fontFamily: "inherit",
+            }}
+        >
+            {estado === "ok" ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <polyline points="20 6 9 17 4 12" />
+                </svg>
+            ) : estado === "erro" ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+            )}
+            <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+                {estado === "ok" ? "copiado" : estado === "erro" ? "erro ao copiar" : ""}
+            </span>
+        </button>
+    )
+}
 
 const pasFromPa = (pa: string) => (pa || "").split(/[x×/]/)[0].replace(/[^0-9.,]/g, "").trim()
 
@@ -497,7 +564,11 @@ interface ScoreRange {
     nivel: CorNivel
 }
 
+type ChaveCarga = "ipss" | "gad7" | "phq9" | "audit" | "fagerstrom"
+type EstadoCarga = "carregando" | "ok" | "erro" | "vazio"
+
 interface ScoreToolConfig {
+    cargaKey: ChaveCarga
     title: string
     subtitle: string
     questions: ScoreQuestion[]
@@ -548,7 +619,10 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
     const [lpa, setLpa] = useState("")
     const [checklistEstrat, setChecklistEstrat] = useState<Record<string, boolean>>({})
     const [resultado, setResultado] = useState<ResultadoEscore | null>(null)
-    const [copiado, setCopiado] = useState(false)
+    const [cargaQuestoes, setCargaQuestoes] = useState<Record<ChaveCarga, EstadoCarga>>({
+        ipss: "carregando", gad7: "carregando", phq9: "carregando", audit: "carregando", fagerstrom: "carregando",
+    })
+    const uid = useId().replace(/:/g, "")
 
     const cor = {
         bg: "var(--prevent-bg)",
@@ -622,25 +696,37 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
         })
     }, [])
 
-    useEffect(function() {
-        function doFetch(caminhos: string[], ref: React.MutableRefObject<ScoreQuestion[] | null>, setter: (q: ScoreQuestion[]) => void) {
-            function tentar(i: number): void {
-                if (i >= caminhos.length) return
-                fetch(caminhos[i]).then(function(r) { if (!r.ok) { throw new Error("HTTP " + r.status) } return r.json() }).then(function(data) {
-                    if (Array.isArray(data)) {
-                        ref.current = data
-                        setter(data.map(function(q) { return { ...q, value: q.value ?? "" } }))
-                    }
-                }).catch(function() { tentar(i + 1) })
-            }
-            tentar(0)
+    const carregarQuestoes = useCallback((chave: ChaveCarga) => {
+        const fontes: Record<ChaveCarga, { caminhos: string[]; ref: React.MutableRefObject<ScoreQuestion[] | null>; setter: (q: ScoreQuestion[]) => void }> = {
+            ipss: { caminhos: ["/contents/ipss.json", "contents/ipss.json", "public/contents/ipss.json"], ref: ipssRef, setter: setIpssQuestions },
+            gad7: { caminhos: ["/contents/gad7.json", "contents/gad7.json", "public/contents/gad7.json"], ref: gad7Ref, setter: setGad7Questions },
+            phq9: { caminhos: ["/contents/phq9.json", "contents/phq9.json", "public/contents/phq9.json"], ref: phq9Ref, setter: setPhq9Questions },
+            audit: { caminhos: ["/contents/audit.json", "contents/audit.json", "public/contents/audit.json"], ref: auditRef, setter: setAuditQuestions },
+            fagerstrom: { caminhos: ["/contents/fagerstrom.json", "contents/fagerstrom.json", "public/contents/fagerstrom.json"], ref: fagerstromRef, setter: setFagerstromQuestions },
         }
-        doFetch(["/contents/ipss.json", "contents/ipss.json", "public/contents/ipss.json"], ipssRef, setIpssQuestions)
-        doFetch(["/contents/gad7.json", "contents/gad7.json", "public/contents/gad7.json"], gad7Ref, setGad7Questions)
-        doFetch(["/contents/phq9.json", "contents/phq9.json", "public/contents/phq9.json"], phq9Ref, setPhq9Questions)
-        doFetch(["/contents/audit.json", "contents/audit.json", "public/contents/audit.json"], auditRef, setAuditQuestions)
-        doFetch(["/contents/fagerstrom.json", "contents/fagerstrom.json", "public/contents/fagerstrom.json"], fagerstromRef, setFagerstromQuestions)
+        const { caminhos, ref, setter } = fontes[chave]
+        setCargaQuestoes(prev => ({ ...prev, [chave]: "carregando" }))
+        function tentar(i: number): void {
+            if (i >= caminhos.length) {
+                setCargaQuestoes(prev => ({ ...prev, [chave]: "erro" }))
+                return
+            }
+            fetch(caminhos[i])
+                .then(function(r) { if (!r.ok) { throw new Error("HTTP " + r.status) } return r.json() })
+                .then(function(data) {
+                    if (!Array.isArray(data)) { throw new Error("formato inesperado") }
+                    ref.current = data
+                    setter(data.map(function(q) { return { ...q, value: q.value ?? "" } }))
+                    setCargaQuestoes(prev => ({ ...prev, [chave]: data.length === 0 ? "vazio" : "ok" }))
+                })
+                .catch(function() { tentar(i + 1) })
+        }
+        tentar(0)
     }, [])
+
+    useEffect(() => {
+        (["ipss", "gad7", "phq9", "audit", "fagerstrom"] as ChaveCarga[]).forEach(carregarQuestoes)
+    }, [carregarQuestoes])
 
     const scoreTool = useCallback((questions: ScoreQuestion[]) => {
         const total = questions.reduce((acc, q) => {
@@ -716,15 +802,6 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
             return partes.length > 0 ? partes.join(". ") : "Tabagista ativo"
         }
         return null
-    }
-
-    const copiarTextoRisco = () => {
-        if (!resultado) return
-        const texto = textoOutputRisco(resultado)
-        navigator.clipboard.writeText(texto).then(() => {
-            setCopiado(true)
-            window.setTimeout(() => setCopiado(false), 1600)
-        })
     }
 
     const resetAllTools = useCallback(() => {
@@ -1637,6 +1714,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
 
     const toolConfig: Record<string, ScoreToolConfig | null> = {
             ipss: {
+                cargaKey: "ipss",
                 title: "IPSS (International Prostate Symptom Score)",
                 subtitle: "sobre os últimos 30 dias, quantas vezes teve:",
                 questions: ipssQuestions, total: ipss.total, maxScore: ipss.maxScore,
@@ -1659,6 +1737,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 ) : undefined,
             },
             gad7: {
+                cargaKey: "gad7",
                 title: "GAD-7 (Generalized Anxiety Disorder)",
                 subtitle: "nas últimas 2 semanas, com que frequência:",
                 questions: gad7Questions, total: gad7.total, maxScore: gad7.maxScore,
@@ -1675,6 +1754,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 update: updateGad7,
             },
             phq9: {
+                cargaKey: "phq9",
                 title: "PHQ-9 (Patient Health Questionnaire)",
                 subtitle: "nas últimas 2 semanas, com que frequência:",
                 questions: phq9Questions, total: phq9.total, maxScore: phq9.maxScore,
@@ -1698,6 +1778,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 update: updatePhq9,
             },
             fagerstrom: {
+                cargaKey: "fagerstrom",
                 title: "Fagerström (Dependência à Nicotina)",
                 subtitle: "sobre seus hábitos com tabaco:",
                 questions: fagerstromQuestions, total: fagerstrom.total, maxScore: fagerstrom.maxScore,
@@ -1715,6 +1796,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 update: updateFagerstrom,
             },
             audit: {
+                cargaKey: "audit",
                 title: "AUDIT (Identificação de Problemas com Álcool)",
                 subtitle: "nos últimos 12 meses:",
                 questions: auditQuestions, total: audit.total, maxScore: audit.maxScore,
@@ -1733,6 +1815,49 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
         }
         const renderQuestionRows = (cfg: ScoreToolConfig | null) => {
         if (!cfg) return null
+        if (cfg.questions.length === 0) {
+            const estado = cargaQuestoes[cfg.cargaKey]
+            return (
+                <div
+                    role={estado === "erro" ? "alert" : "status"}
+                    style={{
+                        gridColumn: "1 / -1",
+                        padding: "16px",
+                        borderRadius: "10px",
+                        border: `1px solid ${estado === "erro" ? "var(--danger-line)" : "var(--prevent-border)"}`,
+                        background: estado === "erro" ? "var(--danger-soft)" : "var(--prevent-input-bg)",
+                        color: estado === "erro" ? "var(--danger)" : "var(--prevent-text-muted)",
+                        fontSize: "14px",
+                        lineHeight: 1.5,
+                    }}
+                >
+                    {estado === "carregando" && "Carregando perguntas…"}
+                    {estado === "erro" && "Não foi possível carregar as perguntas deste instrumento."}
+                    {estado === "vazio" && "Nenhuma pergunta encontrada para este instrumento."}
+                    {estado !== "carregando" && (
+                        <button
+                            type="button"
+                            onClick={() => carregarQuestoes(cfg.cargaKey)}
+                            style={{
+                                display: "block",
+                                marginTop: "10px",
+                                padding: "8px 16px",
+                                borderRadius: "8px",
+                                border: "1px solid var(--prevent-border)",
+                                background: "var(--prevent-input-bg)",
+                                color: "var(--prevent-text)",
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                fontFamily: "inherit",
+                                cursor: "pointer",
+                            }}
+                        >
+                            tentar de novo
+                        </button>
+                    )}
+                </div>
+            )
+        }
         return (<>
                     {cfg.questions.map((q) => {
                         const idx = q.value !== "" ? q.options.indexOf(q.value) : -1
@@ -1744,9 +1869,9 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                     <div style={styles.sectionLabel}>Qualidade de Vida</div>
                                 )}
                                 <div className="ipss-slider-row">
-                                    <label className="ipss-slider-label">{q.label}</label>
-                                    {q.options.length === 2 ? (
-                                        <div className="prevent-chips-grid">
+                                    {q.options.length === 2 ? (<>
+                                    <span id={`${uid}-${cfg.cargaKey}-${q.id}-label`} className="ipss-slider-label">{q.label}</span>
+                                        <div className="prevent-chips-grid" role="group" aria-labelledby={`${uid}-${cfg.cargaKey}-${q.id}-label`}>
                                             {q.options.map((opt, i) => {
                                                 const isSelected = idx === i
                                                 const pontua = q.pesos[i] > 0
@@ -1774,8 +1899,10 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                                 )
                                             })}
                                         </div>
-                                    ) : (<>
+                                    </>) : (<>
+                                    <label className="ipss-slider-label" htmlFor={`${uid}-${cfg.cargaKey}-${q.id}`}>{q.label}</label>
                                     <input
+                                        id={`${uid}-${cfg.cargaKey}-${q.id}`}
                                         type="range"
                                         className="ipss-range"
                                         min={0}
@@ -1810,8 +1937,9 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
         const accent = idx >= 0 ? `hsl(${hue}, 70%, 42%)` : "var(--prevent-text-muted)"
         return (
             <div className="ipss-slider-row">
-                <label className="ipss-slider-label">Fase de mudança (Prochaska &amp; DiClemente)</label>
+                <label className="ipss-slider-label" htmlFor={`${uid}-estagio-motivacao`}>Fase de mudança (Prochaska &amp; DiClemente)</label>
                 <input
+                    id={`${uid}-estagio-motivacao`}
                     type="range"
                     className="ipss-range"
                     min={0}
@@ -1833,8 +1961,17 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
         )
     }
 
-    const renderScoreTool = (cfg: ScoreToolConfig | null, mostrarTitulo: boolean) => {
+    const renderScoreTool = (cfg: ScoreToolConfig | null, mostrarTitulo: boolean, grupoId: string) => {
         if (!cfg) return null
+        if (cfg.questions.length === 0) {
+            return (<>
+                {mostrarTitulo && <div style={styles.title}>{cfg.title}</div>}
+                {mostrarTitulo && <div style={styles.subtitle}>{cfg.subtitle}</div>}
+                <div className="prevent-root">
+                    <div className="prevent-fields-grid">{renderQuestionRows(cfg)}</div>
+                </div>
+            </>)
+        }
         const currentRange = cfg.ranges.find((r) => cfg.total <= r.max) || cfg.ranges[cfg.ranges.length - 1]
         const pct = cfg.maxScore > 0 ? (cfg.total / cfg.maxScore) * 100 : 0
         return (<>
@@ -1852,9 +1989,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                             border: `1px solid ${currentRange.nivel.linha}`,
                         }}
                     >
-                        <span className="prevent-badge-risco" style={{ background: currentRange.nivel.cor, color: currentRange.nivel.texto, border: `1px solid ${currentRange.nivel.cor}` }}>
-                            {currentRange.label}
-                        </span>
+                        <div style={styles.resultHeader}>
+                            <span className="prevent-badge-risco" style={{ background: currentRange.nivel.cor, color: currentRange.nivel.texto, border: `1px solid ${currentRange.nivel.cor}` }}>
+                                {currentRange.label}
+                            </span>
+                            <BotaoCopiarResultado texto={getOutputRef.current(grupoId) || ""} />
+                        </div>
                         <div style={styles.label}>Pontuação</div>
                         <div style={styles.scoreValue}>{cfg.total}<span style={{ fontSize: "16px", fontWeight: 400, color: "var(--prevent-text-muted)" }}> / {cfg.maxScore}</span></div>
                         <div style={{ marginTop: "8px", borderRadius: "6px", overflow: "hidden", height: "6px", background: "var(--prevent-border)" }}>
@@ -1882,16 +2022,16 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
             <div className="prevent-fields-grid">
                 <div style={styles.sectionLabel}>Carga tabágica</div>
                 <div style={styles.inputGroup}>
-                    <label style={styles.label}>Cigarros por dia</label>
-                    <input type="text" inputMode="decimal" placeholder="Ex: 20" value={cigarrosDia} onChange={(e) => setCigarrosDia(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} style={styles.input} />
+                    <label htmlFor={`${uid}-cigarros-dia`} style={styles.label}>Cigarros por dia</label>
+                    <input type="text" inputMode="decimal" placeholder="Ex: 20" id={`${uid}-cigarros-dia`} value={cigarrosDia} onChange={(e) => setCigarrosDia(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} style={styles.input} />
                 </div>
                 <div style={styles.inputGroup}>
-                    <label style={styles.label}>Anos de tabagismo</label>
-                    <input type="text" inputMode="decimal" placeholder="Ex: 15" value={anosTabagismo} onChange={(e) => setAnosTabagismo(e.target.value.replace(/[^0-9.]/g, "").slice(0, 4))} style={styles.input} />
+                    <label htmlFor={`${uid}-anos-tabagismo`} style={styles.label}>Anos de tabagismo</label>
+                    <input type="text" inputMode="decimal" placeholder="Ex: 15" id={`${uid}-anos-tabagismo`} value={anosTabagismo} onChange={(e) => setAnosTabagismo(e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "").slice(0, 4))} style={styles.input} />
                 </div>
                 <div style={styles.inputGroup}>
-                    <label style={styles.label}>Tempo até o 1º cigarro do dia (horas)</label>
-                    <input type="text" inputMode="decimal" placeholder="Ex: 2" value={tempoPrimeiroCigarro} onChange={(e) => setTempoPrimeiroCigarro(e.target.value.replace(/[^0-9.]/g, "").slice(0, 4))} style={styles.input} />
+                    <label htmlFor={`${uid}-tempo-primeiro-cigarro`} style={styles.label}>Tempo até o 1º cigarro do dia (horas)</label>
+                    <input type="text" inputMode="decimal" placeholder="Ex: 2" id={`${uid}-tempo-primeiro-cigarro`} value={tempoPrimeiroCigarro} onChange={(e) => setTempoPrimeiroCigarro(e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "").slice(0, 4))} style={styles.input} />
                 </div>
 
                 <div style={{ ...styles.sectionLabel, marginTop: "20px" }}>Fagerström (Dependência à Nicotina)</div>
@@ -1912,7 +2052,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--prevent-conduta-border)" }}>
                         <div style={styles.label}>Fagerström</div>
                         <div style={{ fontSize: "20px", fontWeight: 700, color: "var(--prevent-text)", marginBottom: "4px" }}>
-                            {fagerstrom.total} <span style={{ fontSize: "12px", fontWeight: 400, color: "var(--prevent-text-muted)" }}>/{fagerstrom.maxScore}</span> · {fagerstromSeverity}
+                            {fagerstromQuestions.length > 0 ? <>{fagerstrom.total} <span style={{ fontSize: "12px", fontWeight: 400, color: "var(--prevent-text-muted)" }}>/{fagerstrom.maxScore}</span> · {fagerstromSeverity}</> : "—"}
                         </div>
                         {fagerstrom.total > 0 && <div style={{ fontSize: "12px", color: "var(--prevent-text-muted)", marginBottom: "12px" }}>
                             {fagerstrom.total <= 2 ? "Dependência muito baixa" : fagerstrom.total <= 4 ? "Dependência baixa" : fagerstrom.total <= 5 ? "Dependência moderada" : fagerstrom.total <= 7 ? "Dependência alta" : "Dependência muito alta"}
@@ -1923,7 +2063,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 </div>
             </div>
         </div>
-    </>) : renderScoreTool(toolConfig[activeTab], true)
+    </>) : renderScoreTool(toolConfig[activeTab], true, activeTab)
 
     const markTouched = () => { touchedRef.current = true }
 
@@ -1956,7 +2096,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.sectionLabel}>Antropometria</div>
 
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-idade`}>
                             Idade (30-79 anos){" "}
                             <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
@@ -1964,7 +2104,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 58"
-                            value={idade}
+                            id={`${uid}-idade`} value={idade}
                             onChange={(e) => setIdade(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -1980,12 +2120,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-sexo`}>
                             Sexo Biológico{" "}
                             <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
                         <select
-                            value={sexo}
+                            id={`${uid}-sexo`} value={sexo}
                             onChange={(e) => setSexo(e.target.value)}
                             style={styles.select}
                         >
@@ -1995,12 +2135,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         </select>
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>Peso (kg)</label>
+                        <label htmlFor={`${uid}-peso`} style={styles.label}>Peso (kg)</label>
                         <input
                             type="text"
                             inputMode="decimal"
-                            placeholder="Ex: 82.5"
-                            value={peso}
+                            placeholder="Ex: 82,5"
+                            id={`${uid}-peso`} value={peso}
                             onChange={(e) => { const valor = e.target.value.replace(/,/g, "."); setPeso(valor); broadcastFieldSync("escores", { peso: valor }) }}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2016,12 +2156,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>Altura (cm)</label>
+                        <label htmlFor={`${uid}-altura`} style={styles.label}>Altura (cm)</label>
                         <input
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 175"
-                            value={altura}
+                            id={`${uid}-altura`} value={altura}
                             onChange={(e) => { const valor = e.target.value.replace(/[^0-9]/g, ""); setAltura(valor); broadcastFieldSync("escores", { altura: valor }) }}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2037,13 +2177,13 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>IMC (kg/m²)</label>
+                        <label htmlFor={`${uid}-imc`} style={styles.label}>IMC (kg/m²)</label>
                         <div style={{ position: "relative", width: "100%" }}>
                             <input
                                 type="text"
                                 inputMode="decimal"
                                 placeholder="Calculado"
-                                value={imc}
+                                id={`${uid}-imc`} value={imc}
                                 onChange={(e) => setImc(e.target.value.replace(/,/g, "."))}
                                 onBlur={() =>
                                     setCamposTocados({
@@ -2074,11 +2214,11 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         </div>
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>Sup. Corporal (m²)</label>
+                        <label htmlFor={`${uid}-asc`} style={styles.label}>Sup. Corporal (m²)</label>
                         <input
                             type="text"
                             placeholder="Calculado"
-                            value={asc}
+                            id={`${uid}-asc`} value={asc}
                             readOnly
                             style={{
                                 ...styles.input,
@@ -2092,12 +2232,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.sectionLabel}>Hemodinâmica</div>
 
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>Creatinina (mg/dL)</label>
+                        <label htmlFor={`${uid}-creatinina`} style={styles.label}>Creatinina (mg/dL)</label>
                         <input
                             type="text"
                             inputMode="decimal"
-                            placeholder="Ex: 0.95"
-                            value={creatinina}
+                            placeholder="Ex: 0,95"
+                            id={`${uid}-creatinina`} value={creatinina}
                             onChange={(e) => setCreatinina(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2113,7 +2253,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-tfg`}>
                             {peso && altura
                                 ? "TFG Absoluta (mL/min)"
                                 : "TFG (mL/min/1.73m²)"}
@@ -2123,7 +2263,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                 type="text"
                                 inputMode="decimal"
                                 placeholder="Calculado"
-                                value={tfg}
+                                id={`${uid}-tfg`} value={tfg}
                                 onChange={(e) => setTfg(e.target.value.replace(/,/g, "."))}
                                 style={obterEstiloTfg()}
                             />
@@ -2148,7 +2288,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         </div>
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-pas`}>
                             PAS (mmHg){" "}
                             <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
@@ -2156,7 +2296,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 138"
-                            value={pas}
+                            id={`${uid}-pas`} value={pas}
                             onChange={(e) => { const valor = e.target.value.replace(/,/g, "."); setPas(valor); broadcastFieldSync("escores", { pa: valor }) }}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2172,12 +2312,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>RAC (mg/g)</label>
+                        <label htmlFor={`${uid}-rac`} style={styles.label}>RAC (mg/g)</label>
                         <input
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 10"
-                            value={rac}
+                            id={`${uid}-rac`} value={rac}
                             onChange={(e) => setRac(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2196,7 +2336,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                     <div style={styles.sectionLabel}>Perfil Metabólico</div>
 
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-col-total`}>
                             Col. Total (mg/dL){" "}
                             <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
@@ -2204,7 +2344,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 230"
-                            value={colTotal}
+                            id={`${uid}-col-total`} value={colTotal}
                             onChange={(e) => setColTotal(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2220,7 +2360,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-hdl`}>
                             HDL (mg/dL){" "}
                             <span style={{ color: "var(--danger)" }}>*</span>
                         </label>
@@ -2228,7 +2368,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 42"
-                            value={hdl}
+                            id={`${uid}-hdl`} value={hdl}
                             onChange={(e) => setHdl(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2244,14 +2384,14 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>
+                        <label style={styles.label} htmlFor={`${uid}-triglicerideos`}>
                             Triglicerídeos (mg/dL)
                         </label>
                         <input
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 150"
-                            value={triglicerideos}
+                            id={`${uid}-triglicerideos`} value={triglicerideos}
                             onChange={(e) => setTriglicerideos(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2270,7 +2410,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>LDL-c (mg/dL)</label>
+                        <label htmlFor={`${uid}-ldl`} style={styles.label}>LDL-c (mg/dL)</label>
                         <input
                             type="text"
                             placeholder={
@@ -2278,18 +2418,18 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                     ? "Dosagem Direta"
                                     : "Calculado"
                             }
-                            value={ldl}
+                            id={`${uid}-ldl`} value={ldl}
                             readOnly
                             style={obterEstiloLdl()}
                         />
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>HbA1c (%)</label>
+                        <label htmlFor={`${uid}-hba1c`} style={styles.label}>HbA1c (%)</label>
                         <input
                             type="text"
                             inputMode="decimal"
-                            placeholder="Ex: 5.4"
-                            value={hba1c}
+                            placeholder="Ex: 5,4"
+                            id={`${uid}-hba1c`} value={hba1c}
                             onChange={(e) => setHba1c(e.target.value.replace(/,/g, "."))}
                             onBlur={() =>
                                 setCamposTocados({
@@ -2363,9 +2503,9 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         Agravantes
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>Escore CAC (UA)</label>
+                        <label htmlFor={`${uid}-cac`} style={styles.label}>Escore CAC (UA)</label>
                         <select
-                            value={cac}
+                            id={`${uid}-cac`} value={cac}
                             onChange={(e) => setCac(e.target.value)}
                             style={styles.select}
                         >
@@ -2376,12 +2516,12 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         </select>
                     </div>
                     <div style={styles.inputGroup}>
-                        <label style={styles.label}>Lp(a) (mg/dL)</label>
+                        <label htmlFor={`${uid}-lpa`} style={styles.label}>Lp(a) (mg/dL)</label>
                         <input
                             type="text"
                             inputMode="decimal"
                             placeholder="Ex: 20"
-                            value={lpa}
+                            id={`${uid}-lpa`} value={lpa}
                             onChange={(e) => setLpa(e.target.value.replace(/,/g, "."))}
                             style={styles.input}
                         />
@@ -2439,44 +2579,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                 >
                                     Risco Global: {resultado.categoriaRisco}
                                 </span>
-                                <button
-                                    onClick={copiarTextoRisco}
-                                    title={copiado ? "Copiado!" : "Copiar PREVENT"}
-                                    style={{
-                                        flexShrink: 0,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        width: "34px",
-                                        height: "34px",
-                                        borderRadius: "8px",
-                                        border: "1px solid var(--prevent-border)",
-                                        background: copiado
-                                            ? "var(--ok-soft)"
-                                            : "var(--prevent-input-bg)",
-                                        color: copiado
-                                            ? "var(--ok)"
-                                            : "var(--prevent-text-muted)",
-                                        cursor: "pointer",
-                                        transition: "var(--transition-feedback)",
-                                        padding: "0",
-                                        borderColor: copiado
-                                            ? "var(--ok-line)"
-                                            : undefined,
-                                        fontFamily: "inherit",
-                                    }}
-                                >
-                                    {copiado ? (
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                            <polyline points="20 6 9 17 4 12" />
-                                        </svg>
-                                    ) : (
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                                        </svg>
-                                    )}
-                                </button>
+                                <BotaoCopiarResultado texto={textoOutputRisco(resultado)} titulo="Copiar PREVENT" />
                             </div>
                             <div style={styles.label}>
                                 Estimativa em 10 Anos

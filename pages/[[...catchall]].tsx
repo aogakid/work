@@ -8,6 +8,7 @@ import {
 import type { GetStaticPaths, GetStaticProps } from "next";
 
 import Error from "next/error";
+import Head from "next/head";
 import { useRouter } from "next/router";
 import { PLASMIC } from "@/plasmic-init";
 import { AllProviders } from "@/components/contexts/AppContext";
@@ -31,13 +32,29 @@ export default function PlasmicLoaderPage(props: {
     return () => mediaQuery.removeEventListener('change', listener);
   }, []);
 
+  if (router.isFallback) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, fontFamily: "var(--font-sans)", color: "var(--text-muted)", background: "var(--canvas)" }}>
+        <p style={{ margin: 0, fontSize: 14 }}>Carregando…</p>
+      </main>
+    );
+  }
   if (!plasmicData || plasmicData.entryCompMetas.length === 0) {
     return <Error statusCode={404} />;
   }
   const pageMeta = plasmicData.entryCompMetas[0];
+  const pageMetadata = pageMeta.pageMetadata;
 
   return (
   <AllProviders>
+    <Head>
+      {pageMetadata?.title ? <title>{pageMetadata.title}</title> : null}
+      {pageMetadata?.title ? <meta property="og:title" content={pageMetadata.title} /> : null}
+      {pageMetadata?.description ? <meta name="description" content={pageMetadata.description} /> : null}
+      {pageMetadata?.description ? <meta property="og:description" content={pageMetadata.description} /> : null}
+      {pageMetadata?.openGraphImageUrl ? <meta property="og:image" content={pageMetadata.openGraphImageUrl} /> : null}
+      {pageMetadata?.canonical ? <link rel="canonical" href={pageMetadata.canonical} /> : null}
+    </Head>
     <PlasmicRootProvider
       loader={PLASMIC}
       prefetchedData={plasmicData}
@@ -56,9 +73,11 @@ export default function PlasmicLoaderPage(props: {
 export const getStaticProps: GetStaticProps = async (context) => {
   const { catchall } = context.params ?? {};
   const plasmicPath = typeof catchall === 'string' ? catchall : Array.isArray(catchall) ? `/${catchall.join('/')}` : '/';
-  const plasmicData = await PLASMIC.maybeFetchComponentData(plasmicPath);
-  if (!plasmicData) {
-    return { props: {} };
+  // deferChunks: o código do design sai dos props (era ~800 kB de JSON
+  // embutido em toda página) e carrega via script cacheável do Plasmic.
+  const plasmicData = await PLASMIC.maybeFetchComponentData([plasmicPath], { deferChunks: true });
+  if (!plasmicData || plasmicData.entryCompMetas.length === 0) {
+    return { notFound: true, revalidate: 60 };
   }
   const pageMeta = plasmicData.entryCompMetas[0];
   

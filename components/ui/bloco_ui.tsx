@@ -4,13 +4,6 @@ import { createPortal } from "react-dom"
 import { createClient } from "@supabase/supabase-js"
 import { useEditor, useTimer } from "../contexts/AppContext"
 import { COMPANIONS, type CompanionConfig, type CompanionRef } from "../companions/registry"
-import GeriatriaUI from "./geriatria_ui"
-import PsiquiatriaUI from "./psiquiatria_ui"
-import CalculadoraPREVENT from "./escores_ui"
-import ExamesUI from "./exames_ui"
-import RastreiosPreventivos from "./rastreios_ui"
-import PuericulturaUI from "./puericultura_ui"
-import CalculadoraGestacional from "./prenatal_ui"
 import { CONTEXTO_VAZIO, definirSexoContexto, extrairContexto } from "../../lib/contexto-paciente"
 import { DadosBaseForm, ListaProblemasForm } from "./dados_base_ui"
 import { CaixaParagrafos } from "./caixa_paragrafos"
@@ -24,15 +17,12 @@ import { clearFieldSync } from "../companions/field-sync"
 import { extrairLinhaId } from "../../lib/dados-base"
 import { compositarObjetivo, parseObjetivo } from "../../lib/objetivo"
 import { alfa } from "../../lib/paletas"
+import { cifrarConteudo, criarMaterialCripto, decifrarMaterial, normalizarUsername, senhaObvia, temMaterialCripto, type CamposCripto } from "../../lib/bloco-cripto"
 
 const COR_SECAO_CONCLUIDA = "var(--danger)"
 
 function SafeCompanion({ component, id, companionRefs }: { component: React.ElementType; id: string; companionRefs: React.MutableRefObject<Record<string, CompanionRef>> }) {
     const Comp = component
-    return <Comp ref={(el: CompanionRef | null) => { if (el) companionRefs.current[id] = el }} />
-}
-
-function DirectCompanion({ Comp, id, companionRefs }: { Comp: React.ElementType; id: string; companionRefs: React.MutableRefObject<Record<string, CompanionRef>> }) {
     return <Comp ref={(el: CompanionRef | null) => { if (el) companionRefs.current[id] = el }} />
 }
 
@@ -60,9 +50,13 @@ class CompanionErrorBoundary extends React.Component<
     }
 }
 
+/* Sessão só em memória (computador compartilhado): recarregar pede login de
+   novo e nenhum token fica no localStorage. A chave de criptografia também
+   vive só em memória — ver lib/bloco-cripto.ts. */
 const supabase = createClient(
     "https://odqdzyqjpufitvahrhiq.supabase.co",
-    "sb_publishable_5ftHtUIl4DlyHy9KQ-jvGw_AfnhQn1Q"
+    "sb_publishable_5ftHtUIl4DlyHy9KQ-jvGw_AfnhQn1Q",
+    { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } }
 )
 
 const traduzirErroAuth = (msg: string) => {
@@ -78,27 +72,27 @@ const traduzirErroAuth = (msg: string) => {
 const USUARIO_TESTE = "teste"
 const ehUsuarioTeste = (nome: string) => nome.trim().toLowerCase() === USUARIO_TESTE
 
-async function authenticateWithUsername(username: string, password: string) {
+/* Entra ou cria a conta; devolve o auth_id. A página em si é criada/carregada
+   na carga (já cifrada, se nova; migrada, se legada) — nada de upsert vazio
+   aqui, que poderia pisar numa linha existente. */
+async function authenticateWithUsername(username: string, password: string): Promise<string> {
     const fakeEmail = `${username}@aoga.local`
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email: fakeEmail, password })
-    if (!signInError) return
+    const { data: signIn, error: signInError } = await supabase.auth.signInWithPassword({ email: fakeEmail, password })
+    if (!signInError && signIn.user) return signIn.user.id
+    /* Login falhou: ou a conta não existe (cadastro novo) ou a senha está
+       errada. Senha óbvia só é barrada aqui, antes de criar conta nova —
+       quem já tem conta entra com a senha que tem. */
+    if (senhaObvia(password, username)) {
+        throw new Error("senha muito óbvia — escolha outra (se a conta já existe, confira a senha)")
+    }
     const { data, error: signUpError } = await supabase.auth.signUp({ email: fakeEmail, password })
-    if (signUpError) {
-        const retry = await supabase.auth.signInWithPassword({ email: fakeEmail, password })
-        if (retry.error) throw new Error("Senha inválida")
-        return
-    }
-    if (data.user && !data.session) {
-        const retry = await supabase.auth.signInWithPassword({ email: fakeEmail, password })
-        if (retry.error) throw new Error(traduzirErroAuth(retry.error.message) || "Conta criada, mas falhou ao entrar.")
-    }
-    if (!data.user) throw new Error("Erro ao criar conta")
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error("Sessão não encontrada")
-    const { error: upsertError } = await supabase
-        .from("pages")
-        .upsert({ id: username, auth_id: user.id }, { onConflict: "id" })
-    if (upsertError) throw new Error(upsertError.message || "Erro ao salvar dados")
+    if (!signUpError && data.session && data.user) return data.user.id
+    /* Sem sessão no cadastro = conta já existia (resposta anti-enumeração do
+       Supabase) ou confirmação pendente: tenta entrar de novo pra distinguir. */
+    const retry = await supabase.auth.signInWithPassword({ email: fakeEmail, password })
+    if (!retry.error && retry.data.user) return retry.data.user.id
+    if (signUpError) throw new Error(traduzirErroAuth(signUpError.message))
+    throw new Error("Senha inválida")
 }
 
 /* ── Types ───────────────────────────────────────────────────────── */
@@ -164,6 +158,55 @@ function limparTextoInvisivel(txt: string): string {
         .join("\n")
 }
 
+/* ── Exemplos do modal de primeiro acesso ────────────────────────────
+   Miniaturas estáticas dos dois formatos, com o mesmo visual dos campos
+   reais (cores de SECTION_META, cartão branco interno, editor de texto
+   corrido) e o mesmo conteúdo fictício nos dois, pra comparação direta. */
+function ExemploModular() {
+    const cartao = (id: string, linhas: string[]) => {
+        const meta = SECTION_META.find(m => m.id === id)!
+        return (
+            <div key={id} style={{ background: meta.bg, border: `1px solid ${meta.border}`, borderRadius: "6px", padding: "4px 6px 6px", marginBottom: "5px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px", marginBottom: "3px" }}>
+                    <span style={{ fontWeight: 800, color: meta.color, fontSize: "8px", fontFamily: 'var(--font-sans)', width: "9px", textAlign: "center" }}>{meta.letter}</span>
+                    <span style={{ fontWeight: 600, fontSize: "8.5px", color: "var(--editor-text)", fontFamily: 'var(--font-display)' }}>{meta.label}</span>
+                </div>
+                <div style={{ background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "4px", padding: "4px 6px", fontSize: "7.5px", lineHeight: 1.45, color: "var(--editor-text)", fontFamily: 'var(--font-sans)' }}>
+                    {linhas.map((linha, i) => <div key={i}>{linha}</div>)}
+                </div>
+            </div>
+        )
+    }
+    return (
+        <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "38% 1fr", gap: "0 6px", alignItems: "start", pointerEvents: "none", userSelect: "none" }}>
+            <div>
+                {cartao("dados_base", ["Maria Exemplo, 42 anos", "casada, residente em Fortaleza"])}
+                {cartao("lista_problemas", ["1. Hipertensão arterial", "2. Diabetes tipo 2"])}
+            </div>
+            <div>
+                {cartao("subjetivo", ["\"dor de cabeça há 3 dias\"", "piora no fim do dia, sem febre"])}
+                {cartao("objetivo", ["PA 130x80 · FC 72 bpm", "sem sinais de alarme"])}
+                {cartao("avaliacao", ["Cefaleia tensional"])}
+                {cartao("plano", ["Orientações gerais", "Retorno em 30 dias"])}
+            </div>
+        </div>
+    )
+}
+
+function ExemploTextoCorrido() {
+    return (
+        <div aria-hidden="true" style={{ pointerEvents: "none", userSelect: "none" }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: "13px", fontWeight: 900, color: "var(--editor-text)", marginBottom: "6px" }}>bloco de notas</div>
+            <div style={{ background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "6px", padding: "8px 10px", fontSize: "8.5px", lineHeight: 1.55, color: "var(--editor-text)", fontFamily: 'var(--font-sans)' }}>
+                <div style={{ marginBottom: "4px" }}>Maria Exemplo, 42 anos, hipertensa e diabética. Vem por dor de cabeça há 3 dias, pior no fim do dia, sem febre nem vômitos.</div>
+                <div style={{ marginBottom: "4px" }}>PA 130x80, FC 72 bpm, sem sinais de alarme ao exame.</div>
+                <div style={{ marginBottom: "4px" }}>Impressão: cefaleia tensional.</div>
+                <div>Orientações gerais e retorno em 30 dias.</div>
+            </div>
+        </div>
+    )
+}
+
 /* ── Component ───────────────────────────────────────────────────── */
 const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const editor = useEditor()
@@ -172,13 +215,21 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     /* ── Title ── */
     const [title, setTitle] = React.useState("")
     const [recolherGruposTrigger, setRecolherGruposTrigger] = React.useState(0)
+    const [expandirGruposTrigger, setExpandirGruposTrigger] = React.useState(0)
     const selecionarDemandaEspontanea = () => {
         setTitle("Demanda Espontânea")
         setRecolherGruposTrigger(prev => prev + 1)
     }
-
     /* ── Sections ── */
     const [sections, setSections] = React.useState<Section[]>(createDefaultSections)
+
+    /* Consulta agendada é o oposto da demanda espontânea: todos os campos
+       expandidos, nenhum grupo recolhido. */
+    const selecionarConsultaAgendada = () => {
+        setTitle("Consulta Agendada")
+        setExpandirGruposTrigger(prev => prev + 1)
+        setSections(prev => prev.map(s => ({ ...s, collapsed: false })))
+    }
 
     /* ── Editor refs ── */
 
@@ -204,15 +255,6 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         stickyIoRef.current.observe(el)
     }
 
-    const DIRETOS: Record<string, React.ElementType> = {
-        escores: CalculadoraPREVENT,
-        exames: ExamesUI,
-        rastreios: RastreiosPreventivos,
-        geriatria: GeriatriaUI,
-        psiquiatria: PsiquiatriaUI,
-        puericultura: PuericulturaUI,
-        prenatal: CalculadoraGestacional,
-    }
     const companionEverOpened = React.useRef<Record<string, boolean>>({})
 
     const toggleCompanion = (id: string, isSelected: boolean) => {
@@ -242,13 +284,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 <div style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "0 12px 12px 12px", overflow: "visible" }}>
                     {shouldMount && (
                         <CompanionErrorBoundary name={c.label}>
-                            {c.id === "geriatria" ? (
-                                <GeriatriaUI ref={el => { if (el) companionRefs.current[c.id] = el }} />
-                            ) : DIRETOS[c.id] ? (
-                                <DirectCompanion Comp={DIRETOS[c.id]} id={c.id} companionRefs={companionRefs} />
-                            ) : (
-                                <SafeCompanion component={c.component} id={c.id} companionRefs={companionRefs} />
-                            )}
+                            <SafeCompanion component={c.component} id={c.id} companionRefs={companionRefs} />
                         </CompanionErrorBoundary>
                     )}
                 </div>
@@ -273,7 +309,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const resetAllCompanions = React.useCallback(() => {
         Object.values(companionRefs.current).forEach(ref => ref?.reset())
     }, [])
-    const [companionToast, setCompanionToast] = React.useState<string | null>(null)
+    const [companionToast, setCompanionToast] = React.useState<{ texto: string; erro?: boolean } | null>(null)
 
     /* ── Overlay (fullscreen) mode ── */
     const [isOverlay, setIsOverlay] = React.useState(false)
@@ -281,8 +317,15 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     /* ── Arrumador (paint brush) overlay ── */
     const [arrumadorAberto, setArrumadorAberto] = React.useState(false)
 
-    /* ── Plaintext mode ── */
+    /* ── Plaintext mode ──
+       plaintext=false é o prontuário modular (seções), true é o texto
+       corrido. A preferência mora na coluna pages.plaintext, gravada a cada
+       save — o botão "Texto corrido" e o modal de primeiro acesso alteram
+       esse mesmo estado, sem preferência paralela. */
     const [plaintext, setPlaintext] = React.useState(false)
+    /* Modal de escolha de formato: só no primeiro acesso (conta recém-criada
+       sem linha salva, ou usuário teste a cada entrada). */
+    const [mostrarEscolhaFormato, setMostrarEscolhaFormato] = React.useState(false)
     const [plainTextContent, setPlainTextContent] = React.useState("")
     const plainTextEditorRef = React.useRef<HTMLDivElement | null>(null)
     const plainTextVersionRef = React.useRef(0)
@@ -306,6 +349,21 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const [authLoading, setAuthLoading] = React.useState(false)
     const usernameInputRef = React.useRef<HTMLInputElement>(null)
     const initialContentRef = React.useRef<string | null>(null)
+    /* Carga do Supabase: sem carga ok, nada salva (auditoria item 1) — um erro
+       de leitura não pode virar bloco vazio que sobrescreve o salvo. */
+    const [erroCarga, setErroCarga] = React.useState<string | null>(null)
+    const [cargaOk, setCargaOk] = React.useState(false)
+    const [recarregando, setRecarregando] = React.useState(false)
+    const [erroSalvar, setErroSalvar] = React.useState(false)
+    const [tentativaSalvar, setTentativaSalvar] = React.useState(0)
+    /* Cripto: senha (só até derivar/migrar), auth_id, id real da linha (pode
+       ser legado com outra caixa) e chave de dados — tudo só em memória,
+       limpo no logout. */
+    const senhaRef = React.useRef<string | null>(null)
+    const authIdRef = React.useRef<string | null>(null)
+    const paginaIdRef = React.useRef<string | null>(null)
+    const chaveDeDadosRef = React.useRef<CryptoKey | null>(null)
+    const filaSalvarRef = React.useRef<Promise<void>>(Promise.resolve())
 
     React.useEffect(() => {
         if (!showUsernameInput) return
@@ -437,7 +495,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             setEdicaoIniciada(true)
         }
         const sectionLabel = plaintext ? "texto" : (SECTION_META.find(m => m.id === targetSection)?.title || targetSection)
-        setCompanionToast(`Adicionado a ${sectionLabel}`)
+        setCompanionToast({ texto: `Adicionado a ${sectionLabel}` })
     }, [plaintext])
 
     const [copiado, setCopiado] = React.useState<string | null>(null)
@@ -445,7 +503,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const copiarTexto = React.useCallback((texto: string, chave: string) => {
         void (async () => {
             const ok = await escreverClipboard(texto)
-            if (!ok) return
+            if (!ok) {
+                setCompanionToast({ texto: "erro ao copiar — o conteúdo antigo continua na área de transferência", erro: true })
+                return
+            }
             setCopiado(chave)
             if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current)
             copiedTimerRef.current = window.setTimeout(() => setCopiado(null), 1500)
@@ -518,7 +579,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     /* ── Auth modal ── */
     const usuarioTesteDigitado = ehUsuarioTeste(inputUsername)
     const entrar = () => {
-        const n = inputUsername.trim()
+        const n = normalizarUsername(inputUsername)
         const p = inputPassword.trim()
         if (!n) return
         setAuthError(null)
@@ -537,9 +598,43 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         }
         setAuthLoading(true)
         authenticateWithUsername(n, p).then(
-            () => { setUsername(n) },
+            authId => {
+                authIdRef.current = authId
+                senhaRef.current = p
+                setInputPassword("")
+                setUsername(n)
+            },
             err => { setAuthError(err instanceof Error ? err.message : "Erro ao autenticar"); setAuthLoading(false) },
         )
+    }
+    /* Logout visível: limpa chave, senha, sessão e o conteúdo da tela
+       (computador compartilhado). */
+    const sair = () => {
+        const executar = () => {
+            chaveDeDadosRef.current = null
+            senhaRef.current = null
+            authIdRef.current = null
+            paginaIdRef.current = null
+            initialContentRef.current = null
+            void supabase.auth.signOut()
+            setTitle("")
+            setSections(createDefaultSections())
+            setPlaintext(false)
+            setMostrarEscolhaFormato(false)
+            setPlainTextContent("")
+            setCargaOk(false)
+            setErroCarga(null)
+            setErroSalvar(false)
+            setSaveTime(null)
+            setInputPassword("")
+            setUsername(null)
+            setShowUsernameInput(true)
+        }
+        if (erroSalvar) {
+            setConfirmAction({ message: "há alterações não salvas. sair mesmo assim?", onConfirm: executar })
+        } else {
+            executar()
+        }
     }
     const focarSenha = () => {
         if (ehUsuarioTeste(inputUsername)) {
@@ -555,25 +650,22 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     }
 
     /* ── Load / Save ── */
-    async function load() {
-        if (!username) return
-        if (ehUsuarioTeste(username)) {
-            initialContentRef.current = "\x00"
-            return
-        }
-        const { data } = await supabase
-            .from("pages")
-            .select("*")
-            .eq("id", username)
-            .maybeSingle()
-        if (data?.plaintext && data.content) {
+    type LinhaPagina = {
+        id: string
+        content: string | null
+        plaintext: boolean | null
+        updated_at: string | null
+    } & Partial<CamposCripto>
+
+    const aplicarConteudo = (conteudo: string, modoPlaintext: boolean) => {
+        if (modoPlaintext && conteudo) {
             setPlaintext(true)
-            setPlainTextContent(data.content)
-            initialContentRef.current = "\x00" + data.content
+            setPlainTextContent(conteudo)
+            initialContentRef.current = "\x00" + conteudo
             externalUpdateRef.current = true
             plainTextVersionRef.current++
-        } else if (data?.content) {
-            const cleaned = limparTextoInvisivel(data.content)
+        } else if (conteudo) {
+            const cleaned = limparTextoInvisivel(conteudo)
             const parsed = parseSections(cleaned)
             setTitle(parsed.title)
             setSections(parsed.sections)
@@ -585,6 +677,168 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         }
     }
 
+    /* Migração legado → cifrado, em duas fases pra nunca perder o texto:
+       1) grava o material cifrado MANTENDO o plaintext; relê do banco e
+          decifra conferindo com o original;
+       2) só então apaga o plaintext, com guarda no ciphertext verificado.
+       Qualquer falha mantém o estado anterior e bloqueia a edição. */
+    async function migrarParaCifrado(linha: LinhaPagina, textoPuro: string): Promise<boolean> {
+        const authId = authIdRef.current
+        const senha = senhaRef.current
+        if (!authId || !senha) return false
+        const { campos, chaveDeDados } = await criarMaterialCripto(senha, authId, textoPuro)
+        const fase1 = await supabase.from("pages")
+            .update({ ...campos })
+            .eq("id", linha.id).eq("auth_id", authId)
+            .select("id")
+        if (fase1.error || !fase1.data?.length) return false
+        const relida = await supabase.from("pages").select("*")
+            .eq("id", linha.id).eq("auth_id", authId).maybeSingle()
+        if (relida.error || !relida.data || !temMaterialCripto(relida.data)) return false
+        const conferencia = await decifrarMaterial(senha, authId, relida.data)
+        if (conferencia.textoPuro !== textoPuro) return false
+        const fase2 = await supabase.from("pages")
+            .update({ content: null })
+            .eq("id", linha.id).eq("auth_id", authId)
+            .eq("content_ciphertext", campos.content_ciphertext)
+            .select("id")
+        if (fase2.error || !fase2.data?.length) return false
+        chaveDeDadosRef.current = chaveDeDados
+        return true
+    }
+
+    async function load(): Promise<boolean> {
+        if (!username) return false
+        if (ehUsuarioTeste(username)) {
+            initialContentRef.current = "\x00"
+            /* Teste também passa pela escolha de formato, valendo só pra
+               sessão (nada é salvo, como já era). */
+            setMostrarEscolhaFormato(true)
+            setErroCarga(null)
+            setCargaOk(true)
+            return true
+        }
+        const authId = authIdRef.current
+        const senha = senhaRef.current
+        if (!authId || !senha) {
+            setErroCarga("sessão não encontrada — entre de novo")
+            setCargaOk(false)
+            return false
+        }
+        let linhas: LinhaPagina[]
+        try {
+            /* Por auth_id (dono), não só pelo nome: adota linha legada com
+               outra caixa e nunca lê página de outro usuário. */
+            const resultado = await supabase.from("pages").select("*").eq("auth_id", authId)
+            if (resultado.error) throw resultado.error
+            linhas = (resultado.data || []) as LinhaPagina[]
+        } catch {
+            setErroCarga("não foi possível carregar seu bloco salvo")
+            setCargaOk(false)
+            return false
+        }
+        const linha = linhas.find(l => l.id === username)
+            || linhas.slice().sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0]
+        try {
+            if (!linha) {
+                /* Conta nova (ou página ainda não criada): já nasce cifrada. */
+                const { campos, chaveDeDados } = await criarMaterialCripto(senha, authId, "")
+                const inserida = await supabase.from("pages")
+                    .insert({ id: username, auth_id: authId, content: null, plaintext: false, ...campos })
+                    .select("id")
+                if (inserida.error || !inserida.data?.length) throw inserida.error || new Error("insert vazio")
+                paginaIdRef.current = username
+                chaveDeDadosRef.current = chaveDeDados
+                aplicarConteudo("", false)
+                /* Primeiro acesso: conta sem linha/preferência salva escolhe
+                   o formato no modal. Quem já tem linha nunca vê. */
+                setMostrarEscolhaFormato(true)
+            } else {
+                paginaIdRef.current = linha.id
+                const textoLegado = linha.content || ""
+                if (textoLegado) {
+                    /* Plaintext presente é a fonte da verdade (legado, migração
+                       interrompida ou cliente antigo que voltou a gravar texto
+                       puro): mostra ele e (re)migra antes de liberar edição. */
+                    if (!(await migrarParaCifrado(linha, textoLegado))) {
+                        throw new Error("migração não confirmada")
+                    }
+                    aplicarConteudo(textoLegado, !!linha.plaintext)
+                } else if (temMaterialCripto(linha)) {
+                    const { textoPuro, chaveDeDados } = await decifrarMaterial(senha, authId, linha)
+                    chaveDeDadosRef.current = chaveDeDados
+                    aplicarConteudo(textoPuro, !!linha.plaintext)
+                } else {
+                    /* Linha vazia legada: cifra o vazio pra nascer no esquema novo. */
+                    if (!(await migrarParaCifrado(linha, ""))) throw new Error("migração não confirmada")
+                    aplicarConteudo("", !!linha.plaintext)
+                }
+                /* Normaliza o id legado (outra caixa) se estiver livre; se
+                   conflitar, mantém o id atual — saves usam paginaIdRef. */
+                if (paginaIdRef.current !== username) {
+                    const renomeada = await supabase.from("pages")
+                        .update({ id: username })
+                        .eq("id", paginaIdRef.current).eq("auth_id", authId)
+                        .select("id")
+                    if (!renomeada.error && renomeada.data?.length) paginaIdRef.current = username
+                }
+            }
+        } catch {
+            /* Decifrar/migrar falhou: nada foi apagado nem sobrescrito, e a
+               edição segue bloqueada até resolver. */
+            chaveDeDadosRef.current = null
+            setErroCarga("não foi possível abrir seu bloco com esta senha")
+            setCargaOk(false)
+            return false
+        }
+        /* Senha só era necessária pra derivar/migrar; a chave fica em memória. */
+        senhaRef.current = null
+        setErroCarga(null)
+        setCargaOk(true)
+        return true
+    }
+
+    const tentarCarregarDeNovo = async () => {
+        setRecarregando(true)
+        try {
+            await load()
+        } finally {
+            setRecarregando(false)
+        }
+    }
+
+    /* Escolha do modal de primeiro acesso: grava a mesma preferência que o
+       botão "Texto corrido" altera (estado plaintext → pages.plaintext).
+       A gravação imediata cobre fechar a aba antes do save com debounce;
+       o save normal também escreve a coluna, então uma falha aqui aparece
+       no chip de "não salvo" e pode ser tentada de novo. */
+    const escolherFormato = (textoCorrido: boolean) => {
+        setPlaintext(textoCorrido)
+        if (textoCorrido) {
+            setPlainTextContent("")
+            externalUpdateRef.current = true
+            plainTextVersionRef.current++
+        }
+        setMostrarEscolhaFormato(false)
+        if (!username || ehUsuarioTeste(username)) return
+        const authId = authIdRef.current
+        const paginaId = paginaIdRef.current
+        if (!authId || !paginaId) return
+        void supabase.from("pages")
+            .update({ plaintext: textoCorrido })
+            .eq("id", paginaId).eq("auth_id", authId)
+            .select("id")
+            .then(({ data, error }) => {
+                if (error || !data?.length) {
+                    /* Força o próximo save a escrever mesmo com conteúdo
+                       vazio igual ao inicial, senão o retry do chip não
+                       gravaria a preferência. */
+                    initialContentRef.current = "\x00"
+                    setErroSalvar(true)
+                }
+            })
+    }
+
     React.useEffect(() => {
         if (!username) return
         load().then(() => { setAuthLoading(false); setShowUsernameInput(false) })
@@ -592,7 +846,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         /* ── Assign context methods (so Plasmic HOCs & external events work) ── */
         editor.copiar = () => {
             const textoLimpo = plaintext ? limparTextoInvisivel(plainTextContent) : limparTextoInvisivel(mergeSections(title, sections))
-            navigator.clipboard.writeText(textoLimpo)
+            copiarTexto(textoLimpo, "all")
         }
         editor.colar = () => { void colarDoClipboard() }
         editor.substituir = substituirConteudo
@@ -626,7 +880,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         window.addEventListener("framerCopiar", lidarComCopiarOuvinte)
         const lidarComColarOuvinte = () => {
             const active = document.activeElement
-            if (active instanceof HTMLElement && active.closest('input, textarea, select, [contenteditable="true"]')) return
+            if (active instanceof HTMLElement && (active.isContentEditable || active.closest('input, textarea, select, [contenteditable]'))) return
             setConfirmAction({ message: "deseja substituir o conteúdo atual pelo texto copiado?", onConfirm: () => editor.colar() })
         }
         window.addEventListener("framerColar", lidarComColarOuvinte)
@@ -645,29 +899,41 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [username])
 
-    /* Debounced save */
+    /* Debounced save — sempre cifrado, nunca plaintext; serializado pra um
+       save lento não pousar depois de um mais novo. */
     React.useEffect(() => {
-        if (initialContentRef.current === null || !username || ehUsuarioTeste(username)) return
+        if (!cargaOk || initialContentRef.current === null || !username || ehUsuarioTeste(username)) return
         const conteudoSalvar = plaintext ? limparTextoInvisivel(plainTextContent) : limparTextoInvisivel(mergeSections(title, sections))
         if (conteudoSalvar === initialContentRef.current) return
         setShowSavePopup(false)
-        const timeout = setTimeout(async () => {
-            const { data: { user } } = await supabase.auth.getUser()
-            const { error: saveError } = await supabase.from("pages").upsert({
-                id: username,
-                content: conteudoSalvar,
-                updated_at: new Date(),
-                plaintext,
-                ...(user ? { auth_id: user.id } : {}),
+        const timeout = setTimeout(() => {
+            filaSalvarRef.current = filaSalvarRef.current.then(async () => {
+                try {
+                    const authId = authIdRef.current
+                    const paginaId = paginaIdRef.current
+                    const chaveDeDados = chaveDeDadosRef.current
+                    if (!authId || !paginaId || !chaveDeDados) throw new Error("sem chave em memória")
+                    const cifrado = await cifrarConteudo(chaveDeDados, authId, conteudoSalvar)
+                    const { data, error: saveError } = await supabase.from("pages")
+                        .update({ ...cifrado, content: null, updated_at: new Date(), plaintext })
+                        .eq("id", paginaId).eq("auth_id", authId)
+                        .select("id")
+                    if (saveError) throw saveError
+                    if (!data?.length) throw new Error("nenhuma linha atualizada (sessão expirada?)")
+                } catch {
+                    setShowSavePopup(false)
+                    setErroSalvar(true)
+                    return
+                }
+                setErroSalvar(false)
+                initialContentRef.current = conteudoSalvar
+                const agora = new Date()
+                setSaveTime(`${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`)
+                setSaveTick(t => t + 1)
             })
-            if (saveError) return
-            initialContentRef.current = conteudoSalvar
-            const agora = new Date()
-            setSaveTime(`${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`)
-            setSaveTick(t => t + 1)
         }, 800)
         return () => clearTimeout(timeout)
-    }, [contentHash, username]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [contentHash, username, cargaOk, tentativaSalvar]) // eslint-disable-line react-hooks/exhaustive-deps
 
     React.useEffect(() => {
         if (!saveTime) return
@@ -690,10 +956,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
     /* ── Imperative handle ── */
     useImperativeHandle(ref, () => ({
-        copiar: () => {
-            const textoLimpo = limparTextoInvisivel(mergeSections(title, sections))
-            navigator.clipboard.writeText(textoLimpo)
-        },
+        copiar: () => copiarTexto(textoDoBloco, "all"),
         colar: () => { void colarDoClipboard() },
         substituir: (texto: string) => {
             const cleaned = limparTextoInvisivel(texto || "")
@@ -762,12 +1025,20 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
     /* ── Global paste: replace all sections ── */
     const handleGlobalPaste = useCallback((e: React.ClipboardEvent) => {
-        const target = e.target instanceof HTMLElement ? e.target : null
-        /* `isContentEditable` cobre tanto contentEditable="true" quanto
-           "plaintext-only" (o CaixaParagrafos); antes o seletor só pegava
-           "true" e o Ctrl/Cmd+V dentro da seção abria o "substituir tudo". */
-        if (target?.isContentEditable) return
-        if (target?.closest('input, textarea, select')) return
+        /* O alvo do paste nem sempre é o campo: com o cursor num parágrafo
+           vazio, o navegador pode mirar o <br> (que não é contentEditable) e
+           o evento sobe até aqui como se fosse fora de campo — era isso que
+           abria o "substituir tudo" colando dentro de um campo. Por isso a
+           checagem olha o caminho inteiro do evento, o elemento focado e a
+           seleção atual, não só e.target. */
+        const caminho = typeof e.nativeEvent.composedPath === "function" ? e.nativeEvent.composedPath() : []
+        const emCampo = (no: EventTarget | null) =>
+            no instanceof HTMLElement && (no.isContentEditable || !!no.closest('input, textarea, select, [contenteditable]'))
+        if (caminho.some(emCampo)) return
+        if (emCampo(document.activeElement)) return
+        const selecao = typeof window !== "undefined" ? window.getSelection() : null
+        const ancora = selecao?.anchorNode
+        if (ancora && emCampo(ancora instanceof HTMLElement ? ancora : ancora.parentElement)) return
         e.preventDefault()
         const text = limparTextoInvisivel(e.clipboardData.getData("text/plain"))
         const doPaste = () => {
@@ -1010,7 +1281,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const colarDoClipboard = useCallback(async () => {
         const texto = await lerClipboard()
         if (texto === null) {
-            setCompanionToast(AVISO_CLIPBOARD_BLOQUEADO)
+            setCompanionToast({ texto: AVISO_CLIPBOARD_BLOQUEADO, erro: true })
             return
         }
         requestConfirm("deseja substituir o conteúdo atual pelo texto copiado?", () => {
@@ -1096,13 +1367,13 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         {meta.formulario ? (
                             <div style={{ position: "relative", zIndex: 1 }}>
                                 {meta.formulario === "dados_base" ? (
-                                    <DadosBaseForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleDadosBaseChange} idade={contextoPaciente.idade} onSexoChange={handleSexoChange} expandirNaoVazios={contentVersionRef.current[s.id] || 0} recolherCampos={recolherGruposTrigger || undefined} />
+                                    <DadosBaseForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleDadosBaseChange} idade={contextoPaciente.idade} onSexoChange={handleSexoChange} expandirNaoVazios={(contentVersionRef.current[s.id] || 0) + expandirGruposTrigger} recolherCampos={recolherGruposTrigger || undefined} />
                                 ) : meta.formulario === "lista_problemas" ? (
                                     <ListaProblemasForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleListaProblemasChange} onSendToAssessment={enviarListaProblemasParaAvaliacao} />
                                 ) : meta.formulario === "subjetivo" ? (
                                     <SubjetivoForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleSubjetivoChange} onMotivoBlur={sugerirTimerAoSairDoMotivo} />
                                 ) : (
-                                    <ObjetivoForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleObjetivoChange} idade={contextoPaciente.idade} mostrarPrenatal={contextoPaciente.sexo === "F" && contextoPaciente.idade !== null && contextoPaciente.idade > 14} mostrarPuericultura={mostrarCrescimentoDesenvolvimento} expandirNaoVazios={contentVersionRef.current[s.id] || 0} recolherCampos={recolherGruposTrigger || undefined} />
+                                    <ObjetivoForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleObjetivoChange} idade={contextoPaciente.idade} mostrarPrenatal={contextoPaciente.sexo === "F" && contextoPaciente.idade !== null && contextoPaciente.idade > 14} mostrarPuericultura={mostrarCrescimentoDesenvolvimento} expandirNaoVazios={(contentVersionRef.current[s.id] || 0) + expandirGruposTrigger} recolherCampos={recolherGruposTrigger || undefined} />
                                 )}
                             </div>
                         ) : (
@@ -1111,6 +1382,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                             <CaixaParagrafos
                                 key={`${s.id}-${contentVersionRef.current[s.id] || 0}`}
                                 value={s.content}
+                                ariaLabel={meta.label || s.title}
                                 dados={{ "data-section-id": s.id }}
                                 onChange={valor => handleSectionChange(s.id, valor)}
                                 style={{ position: "relative", zIndex: 1 }}
@@ -1251,6 +1523,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 .gas-plaintext-concluido,
                 .gas-plaintext-concluido div { color: var(--editor-text) !important; }
 
+                .bloco-formato-opcao { transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s; }
+                .bloco-formato-opcao:hover { border-color: var(--accent) !important; box-shadow: 0 4px 18px rgba(0,0,0,0.10); }
+                .bloco-formato-opcao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+                .bloco-formato-opcao:active { transform: scale(0.99); }
                 .bloco-icon-btn { transition: background 0.15s, color 0.15s, opacity 0.15s, transform 0.1s; }
                 .bloco-icon-btn:hover { background: var(--meta-bg) !important; color: var(--editor-text) !important; opacity: 1 !important; }
                 .bloco-icon-btn:active { transform: scale(0.9); }
@@ -1265,14 +1541,55 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(8px)", zIndex: 30, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
                     <div style={{ background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "20px", padding: "24px", width: "280px", maxWidth: "90vw", boxShadow: "0 10px 40px rgba(0,0,0,0.2)", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
                         <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--editor-text)", marginBottom: "16px", fontFamily: 'var(--font-sans)' }}>entre ou crie sua conta</div>
-                        <input ref={usernameInputRef} type="text" placeholder="usuário" value={inputUsername} onChange={e => setInputUsername(e.target.value)} autoFocus onKeyDown={e => { if (e.key === "Enter") focarSenha() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: 'var(--font-sans)', outline: "none", marginBottom: "10px", boxSizing: "border-box" }} />
-                        {usuarioTesteDigitado ? null : (
-                        <input data-auth-pw type="password" placeholder="senha" value={inputPassword} onChange={e => { setInputPassword(e.target.value); if (authError) setAuthError(null) }} onKeyDown={e => { if (e.key === "Enter") entrarComEnter() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: authError ? "1px solid var(--danger)" : "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: 'var(--font-sans)', outline: "none", marginBottom: "12px", boxSizing: "border-box" }} />
+                        <form onSubmit={e => { e.preventDefault(); if (usuarioTesteDigitado || inputPassword.trim()) entrar(); else focarSenha() }} style={{ display: "flex", flexDirection: "column" }}>
+                        <label htmlFor="bloco-usuario" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>usuário</label>
+                        <input id="bloco-usuario" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} ref={usernameInputRef} type="text" placeholder="usuário" value={inputUsername} onChange={e => setInputUsername(e.target.value)} autoFocus onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); focarSenha() } }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: 'var(--font-sans)', outline: "none", marginBottom: "10px", boxSizing: "border-box" }} />
+                        {usuarioTesteDigitado ? null : (<>
+                        <label htmlFor="bloco-senha" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>senha</label>
+                        <input id="bloco-senha" name="password" autoComplete="current-password" data-auth-pw type="password" placeholder="senha" value={inputPassword} onChange={e => { setInputPassword(e.target.value); if (authError) setAuthError(null) }} onKeyDown={e => { if (e.key === "Enter") entrarComEnter() }} style={{ width: "100%", padding: "10px 12px", borderRadius: "12px", border: authError ? "1px solid var(--danger)" : "1px solid var(--editor-border)", background: "var(--editor-bg)", color: "var(--editor-text)", fontSize: "13px", fontFamily: 'var(--font-sans)', outline: "none", marginBottom: "12px", boxSizing: "border-box" }} />
+                        </>)}
+                        {authError && <div role="alert" style={{ fontSize: "11px", color: "var(--danger)", marginBottom: "10px", fontFamily: 'var(--font-sans)' }}>{authError}</div>}
+                        <button type="submit" data-auth-btn className="gas-scale-hover" disabled={!inputUsername.trim() || (!usuarioTesteDigitado && !inputPassword.trim()) || authLoading} style={{ width: "100%", padding: "10px", borderRadius: "12px", border: "none", background: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--accent)" : "rgba(120,113,108,0.2)", color: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--text-on-accent)" : "var(--meta-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "pointer" : "not-allowed", fontFamily: 'var(--font-sans)', boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>{authLoading ? <svg className="bloco-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> : "acessar"}</button>
+                        </form>
+                        {!usuarioTesteDigitado && (
+                            <div style={{ fontSize: "11px", lineHeight: 1.5, color: "var(--meta-text)", fontFamily: 'var(--font-sans)', marginTop: "12px" }}>seu bloco é criptografado com sua senha e salvo na sua conta. se esquecer a senha, não dá pra recuperar o conteúdo.</div>
                         )}
-                        {authError && <div style={{ fontSize: "11px", color: "var(--danger)", marginBottom: "10px", fontFamily: 'var(--font-sans)' }}>{authError}</div>}
-                        <button data-auth-btn className="gas-scale-hover" disabled={!inputUsername.trim() || (!usuarioTesteDigitado && !inputPassword.trim()) || authLoading} onClick={entrar} style={{ width: "100%", padding: "10px", borderRadius: "12px", border: "none", background: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--accent)" : "rgba(120,113,108,0.2)", color: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--text-on-accent)" : "var(--meta-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "pointer" : "not-allowed", fontFamily: 'var(--font-sans)', boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>{authLoading ? <svg className="bloco-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> : "acessar"}</button>
         </div>
     </div>
+            )}
+
+            {/* ── ERRO DE CARGA: bloqueia edição/salvamento até carregar (item 1) ── */}
+            {!showUsernameInput && erroCarga && (
+                <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(8px)", zIndex: 30, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
+                    <div role="alert" style={{ background: "var(--editor-bg)", border: "1px solid var(--danger-line)", borderRadius: "20px", padding: "24px", width: "320px", maxWidth: "90vw", boxShadow: "0 10px 40px rgba(0,0,0,0.2)", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "10px", fontFamily: 'var(--font-sans)' }}>
+                        <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--danger)" }}>{erroCarga}</div>
+                        <div style={{ fontSize: "12px", lineHeight: 1.5, color: "var(--meta-text)" }}>nada foi apagado: seu texto continua salvo. a edição fica bloqueada até o bloco carregar, pra um bloco vazio não sobrescrever o que está guardado.</div>
+                        <button type="button" className="gas-scale-hover" disabled={recarregando} onClick={() => { void tentarCarregarDeNovo() }} style={{ width: "100%", padding: "10px", borderRadius: "12px", border: "none", background: "var(--accent)", color: "var(--text-on-accent)", fontSize: "13px", fontWeight: 600, cursor: recarregando ? "wait" : "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box", opacity: recarregando ? 0.6 : 1 }}>{recarregando ? "carregando…" : "tentar de novo"}</button>
+                        <button type="button" disabled={recarregando} onClick={sair} style={{ width: "100%", padding: "8px", borderRadius: "12px", border: "1px solid var(--editor-border)", background: "transparent", color: "var(--meta-text)", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box" }}>entrar com outro usuário</button>
+                    </div>
+                </div>
+            )}
+
+            {/* ── PRIMEIRO ACESSO: escolha do formato (modular x texto corrido) ── */}
+            {!showUsernameInput && cargaOk && !erroCarga && mostrarEscolhaFormato && (
+                <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(8px)", zIndex: 31, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", padding: "16px", overflowY: "auto" }}>
+                    <div role="dialog" aria-modal="true" aria-label="escolha o formato do prontuário" style={{ background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "20px", padding: "24px", width: "640px", maxWidth: "94vw", maxHeight: "100%", overflowY: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.2)", boxSizing: "border-box", fontFamily: 'var(--font-sans)' }}>
+                        <div style={{ fontSize: "16px", fontWeight: 700, color: "var(--editor-text)", marginBottom: "4px" }}>como você prefere escrever?</div>
+                        <div style={{ fontSize: "12px", lineHeight: 1.5, color: "var(--meta-text)", marginBottom: "16px" }}>escolha o formato do prontuário. dá pra trocar depois pelo botão “Texto corrido” na barra superior.</div>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "12px", alignItems: "start" }}>
+                            <button type="button" className="bloco-formato-opcao" onClick={() => escolherFormato(false)} style={{ textAlign: "left", background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "14px", padding: "14px", cursor: "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box", width: "100%" }}>
+                                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--editor-text)", marginBottom: "2px" }}>prontuário modular</div>
+                                <div style={{ fontSize: "11.5px", lineHeight: 1.45, color: "var(--meta-text)", marginBottom: "10px" }}>seções guiadas: dados base, subjetivo, objetivo, avaliação e plano.</div>
+                                <ExemploModular />
+                            </button>
+                            <button type="button" className="bloco-formato-opcao" onClick={() => escolherFormato(true)} style={{ textAlign: "left", background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "14px", padding: "14px", cursor: "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box", width: "100%" }}>
+                                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--editor-text)", marginBottom: "2px" }}>texto corrido</div>
+                                <div style={{ fontSize: "11.5px", lineHeight: 1.45, color: "var(--meta-text)", marginBottom: "10px" }}>uma caixa de texto livre, sem seções — você escreve do seu jeito.</div>
+                                <ExemploTextoCorrido />
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* ── TIMER SETUP POPUP ── */}
@@ -1397,7 +1714,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         <div style={{ fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 900, color: "var(--editor-text)", padding: 0, minWidth: "160px", flex: 1 }}>bloco de notas</div>
                     ) : (
                         <div aria-label="Tipo de consulta" style={{ display: "flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "999px", border: "1px solid var(--editor-border)", background: "var(--meta-bg)", flexShrink: 0 }}>
-                            <button type="button" onClick={() => setTitle("Consulta Agendada")} title="Consulta Agendada" aria-label="Consulta Agendada" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Consulta Agendada" ? "var(--accent-soft)" : "transparent", color: title === "Consulta Agendada" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
+                            <button type="button" onClick={selecionarConsultaAgendada} title="Consulta Agendada" aria-label="Consulta Agendada" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Consulta Agendada" ? "var(--accent-soft)" : "transparent", color: title === "Consulta Agendada" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
                             </button>
                             <button type="button" onClick={selecionarDemandaEspontanea} title="Demanda Espontânea" aria-label="Demanda Espontânea" style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Demanda Espontânea" ? "var(--accent-soft)" : "transparent", color: title === "Demanda Espontânea" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
@@ -1411,6 +1728,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                             value={title}
                             onChange={e => setTitle(e.target.value)}
                             placeholder="título"
+                            aria-label="título da consulta"
                             style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 900, color: "var(--editor-text)", padding: 0, minWidth: "160px" }}
                         />
                     )}
@@ -1491,6 +1809,9 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                                 }}
                                 className={`bloco-plaintext-editor ${secaoExtrapolada && !arquivadoManualmente ? "gas-plaintext-concluido" : ""}`}
                                 contentEditable
+                                role="textbox"
+                                aria-multiline="true"
+                                aria-label="texto do bloco"
                                 suppressContentEditableWarning
                                 data-placeholder="digite seu texto..."
                                 onInput={handlePlainTextInput}
@@ -1613,7 +1934,12 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
                 {/* Save chip + Copy all + character count */}
                 <div className="gas-ui-blockout gas-order-chars" style={{ display: "flex", alignItems: "center", gap: "8px", pointerEvents: "auto" }}>
-                    {showSavePopup && saveTime && (
+                    {erroSalvar && (
+                        <button type="button" role="alert" className="framer-timer-entrance gas-scale-hover" onClick={() => setTentativaSalvar(t => t + 1)} title="tentar salvar de novo" style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, background: "var(--danger-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--danger-line)", borderRadius: "8px", padding: "6px 10px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 700, color: "var(--danger)", cursor: "pointer", whiteSpace: "nowrap" }}>
+                            ⚠ não salvo — tentar de novo
+                        </button>
+                    )}
+                    {showSavePopup && saveTime && !erroSalvar && (
                         <div className="framer-timer-entrance bloco-save-chip" style={{ display: "flex", alignItems: "center", gap: 0, overflow: "hidden", flexShrink: 0, background: "rgba(34,197,94,0.12)", backdropFilter: "blur(12px)", border: "1px solid rgba(34,197,94,0.25)", borderRadius: "8px", padding: "6px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--ok)", pointerEvents: "auto", cursor: "default" }}>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                             <span className="bloco-save-time" style={{ opacity: 0, whiteSpace: "nowrap", fontSize: "10px", fontWeight: 400, marginLeft: "2px", maxWidth: 0, overflow: "hidden", transition: "opacity 0.15s ease, max-width 0.2s ease" }}>salvo às {saveTime}</span>
@@ -1625,11 +1951,16 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     <div style={{ background: limiteAtingido ? "rgba(239,68,68,0.15)" : "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", padding: "6px 10px", borderRadius: "6px", fontSize: "11px", fontFamily: 'var(--font-sans)', color: limiteAtingido ? "var(--limite-text)" : "var(--editor-text)", border: limiteAtingido ? "1px solid rgba(239,68,68,0.3)" : "1px solid rgba(120,113,108,0.2)", fontWeight: limiteAtingido ? 600 : 400, whiteSpace: "nowrap" }}>
                         {totalCaracteres} caracteres
                     </div>
+                    {username && (
+                        <button type="button" className="gas-scale-hover" onClick={sair} title={`sair (${username})`} style={{ background: "rgba(120,113,108,0.1)", backdropFilter: "blur(6px)", padding: "6px 10px", borderRadius: "6px", fontSize: "11px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid rgba(120,113,108,0.2)", cursor: "pointer", whiteSpace: "nowrap", fontWeight: 600 }}>
+                            sair
+                        </button>
+                    )}
                 </div>
             </div>
             {companionToast && (
-                <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: "16px", right: "16px", background: "var(--accent-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--accent-border)", borderRadius: "8px", padding: "6px 12px", zIndex: 5, fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--accent)", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <span>✓</span><span>{companionToast}</span>
+                <div role={companionToast.erro ? "alert" : undefined} className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", top: "16px", right: "16px", background: companionToast.erro ? "var(--danger-soft)" : "var(--accent-soft)", backdropFilter: "blur(12px)", border: `1px solid ${companionToast.erro ? "var(--danger-line)" : "var(--accent-border)"}`, borderRadius: "8px", padding: "6px 12px", zIndex: 5, fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: companionToast.erro ? "var(--danger)" : "var(--accent)", display: "flex", alignItems: "center", gap: "6px", maxWidth: "min(420px, 90%)" }}>
+                    <span>{companionToast.erro ? "⚠" : "✓"}</span><span>{companionToast.texto}</span>
                 </div>
             )}
 

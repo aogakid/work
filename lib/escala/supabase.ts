@@ -536,7 +536,10 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             escala.from("services").select("*"),
             escala.from("locations").select("*"),
         ])
-        if (residentes.error || meses.error || slots.error || alocacoes.error || residentesMes.error || requisitos.error || areas.error) {
+        // Qualquer erro de carga falha fechado (null → aviso + tentar novamente
+        // na UI): erro parcial virando lista vazia apresentaria dado incompleto
+        // como completo (ex.: slot fechado parecendo aberto sem slot_months).
+        if (residentes.error || meses.error || slots.error || slotsMes.error || alocacoes.error || residentesMes.error || requisitos.error || areas.error || pedidos.error || auditoria.error || servicos.error || locais.error) {
             return null
         }
 
@@ -603,14 +606,12 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             ativo: linha.active,
         }))
 
-        const slotsMesMapeados: SlotMes[] = slotsMes.error
-            ? []
-            : ((slotsMes.data || []) as unknown as LinhaSlotMes[]).map((linha) => ({
-                slotId: linha.slot_id,
-                mesId: linha.month_id,
-                estado: linha.state,
-                capacidadeSubstituida: linha.capacity_override,
-            }))
+        const slotsMesMapeados: SlotMes[] = ((slotsMes.data || []) as unknown as LinhaSlotMes[]).map((linha) => ({
+            slotId: linha.slot_id,
+            mesId: linha.month_id,
+            estado: linha.state,
+            capacidadeSubstituida: linha.capacity_override,
+        }))
 
         const alocacoesMapeadas: Alocacao[] = ((alocacoes.data || []) as unknown as LinhaAlocacao[]).map((linha) => ({
             id: linha.id,
@@ -649,32 +650,28 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             contaRequisito: true,
         }))
 
-        const pedidosMapeados: PedidoTroca[] = pedidos.error
-            ? []
-            : ((pedidos.data || []) as unknown as LinhaPedido[]).map((linha) => ({
-                id: linha.id,
-                residenteId: linha.resident_id,
-                mesId: linha.month_id,
-                alocacaoAtualId: linha.current_allocation_id,
-                slotDesejadoId: linha.desired_slot_id,
-                justificativa: linha.justification || "",
-                estado: linha.state,
-                notaDecisao: linha.decision_note || "",
-                criadoEm: linha.created_at,
-                decididoEm: linha.decided_at,
-            }))
+        const pedidosMapeados: PedidoTroca[] = ((pedidos.data || []) as unknown as LinhaPedido[]).map((linha) => ({
+            id: linha.id,
+            residenteId: linha.resident_id,
+            mesId: linha.month_id,
+            alocacaoAtualId: linha.current_allocation_id,
+            slotDesejadoId: linha.desired_slot_id,
+            justificativa: linha.justification || "",
+            estado: linha.state,
+            notaDecisao: linha.decision_note || "",
+            criadoEm: linha.created_at,
+            decididoEm: linha.decided_at,
+        }))
 
-        const auditoriaMapeada: RegistroAuditoria[] = auditoria.error
-            ? []
-            : ((auditoria.data || []) as unknown as LinhaAuditoria[]).map((linha) => ({
-                id: String(linha.id),
-                ator: atorAuditoria(linha.after) || atorAuditoria(linha.before) || "Coordenação",
-                acao: linha.action,
-                entidade: linha.entity,
-                entidadeId: linha.entity_id || "",
-                detalhe: detalheAuditoria(linha.after) || detalheAuditoria(linha.before),
-                criadoEm: linha.created_at,
-            }))
+        const auditoriaMapeada: RegistroAuditoria[] = ((auditoria.data || []) as unknown as LinhaAuditoria[]).map((linha) => ({
+            id: String(linha.id),
+            ator: atorAuditoria(linha.after) || atorAuditoria(linha.before) || "Coordenação",
+            acao: linha.action,
+            entidade: linha.entity,
+            entidadeId: linha.entity_id || "",
+            detalhe: detalheAuditoria(linha.after) || detalheAuditoria(linha.before),
+            criadoEm: linha.created_at,
+        }))
 
         return {
             fonte: "supabase",

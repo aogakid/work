@@ -1,6 +1,8 @@
 import * as React from "react"
 import { forwardRef, useImperativeHandle } from "react"
 import { useApp } from "../contexts/AppContext"
+import { AVISO_CLIPBOARD_BLOQUEADO, lerClipboard } from "../../lib/clipboard"
+import { AVISO_IA } from "../../lib/anonimizar"
 
 export interface FormularioInputActions {
     colarNoInput(): void
@@ -11,18 +13,22 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
     const app = useApp()
     const [input, setInput] = React.useState("")
     const [isStreaming, setIsStreaming] = React.useState(false)
+    const [avisoColar, setAvisoColar] = React.useState("")
+
+    const colarDoClipboard = React.useCallback(async () => {
+        const textoClp = await lerClipboard()
+        if (textoClp === null) {
+            setAvisoColar(AVISO_CLIPBOARD_BLOQUEADO)
+            return
+        }
+        setAvisoColar("")
+        setInput(textoClp)
+    }, [])
 
     React.useEffect(() => {
         app.textoInput = input
         app.setTextoInput = setInput
-        app.colarNoInput = async () => {
-            try {
-                const textoClp = await navigator.clipboard.readText()
-                setInput(textoClp)
-            } catch (e) {
-                console.error("Erro ao ler a área de transferência:", e)
-            }
-        }
+        app.colarNoInput = colarDoClipboard
 
         const lidarComColarOuvinte = () => {
             app.colarNoInput?.()
@@ -52,18 +58,11 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
 
     // Expose actions via useImperativeHandle
     useImperativeHandle(ref, () => ({
-        colarNoInput: async () => {
-            try {
-                const textoClp = await navigator.clipboard.readText()
-                setInput(textoClp)
-            } catch (e) {
-                console.error("Erro ao ler a área de transferência:", e)
-            }
-        },
+        colarNoInput: colarDoClipboard,
         executarPrompt: () => {
             app.executarPrompt?.()
         },
-    }), [app, setInput])
+    }), [app, colarDoClipboard])
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -71,20 +70,12 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
             app.executarPrompt?.()
         }
     }
-    const anonimizar = (texto: string): string => {
-        const match = texto.match(/Id:\s+([^,]+),\s*\d+\s*(?:anos?|mes(?:es)?|m[eê]s|dias?)/i)
-        if (!match) return texto
-        const nome = match[1].trim()
-        if (!nome || nome.length < 3) return texto
-        const escaped = nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        return texto.replace(new RegExp(escaped, "gi"), "[Nome do Paciente]")
-    }
-
+    /* Sem anonimizar no colar: o texto real fica local e a anonimização
+       roda na borda do envio (arrumador_ui_saida), com restauração depois. */
     const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
         e.preventDefault()
         const texto = e.clipboardData.getData("text/plain")
-        const anonimizado = anonimizar(texto)
-        document.execCommand("insertText", false, anonimizado)
+        document.execCommand("insertText", false, texto)
     }
     const totalInput = input.length
 
@@ -149,12 +140,23 @@ const FormularioInput = forwardRef<FormularioInputActions>(function FormularioIn
             <textarea
                 className="framer-custom-textarea"
                 placeholder="cole aqui o prontuário feio"
+                aria-label="prontuário de entrada"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => { setInput(e.target.value); if (avisoColar) setAvisoColar("") }}
                 onPaste={handlePaste}
                 onKeyDown={handleKeyDown}
                 disabled={isStreaming}
             />
+            {!avisoColar && (
+                <div style={{ position: "absolute", bottom: "12px", left: "14px", maxWidth: "calc(100% - 120px)", fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-sans)", pointerEvents: "none" }}>
+                    {AVISO_IA}
+                </div>
+            )}
+            {avisoColar && (
+                <div role="alert" style={{ position: "absolute", bottom: "12px", left: "14px", maxWidth: "calc(100% - 120px)", fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", borderRadius: "6px", padding: "6px 10px", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    {avisoColar}
+                </div>
+            )}
             <div
                 className={`framer-counter-tag ${totalInput > 4000 ? "warn" : ""}`}
             >

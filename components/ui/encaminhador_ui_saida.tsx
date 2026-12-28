@@ -2,6 +2,7 @@ import * as React from "react"
 import { forwardRef, useImperativeHandle } from "react"
 import { useEncaminha } from "../contexts/AppContext"
 import { executarEncaminhamento } from "../../lib/encaminhar"
+import { escreverClipboard } from "../../lib/clipboard"
 
 export interface EncaminhaOutputActions {
     executarEncaminhamento(): void
@@ -13,6 +14,18 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
     const enc = useEncaminha()
     const [rawText, setRawText] = React.useState("")
     const [isStreaming, setIsStreaming] = React.useState(false)
+    /* Erro fora da caixa copiável (item 9). */
+    const [erro, setErro] = React.useState("")
+    const [copiado, setCopiado] = React.useState(false)
+    const controladorRef = React.useRef<AbortController | null>(null)
+    const rawTextRef = React.useRef("")
+    const copiadoTimerRef = React.useRef<number | null>(null)
+    React.useEffect(() => { rawTextRef.current = rawText }, [rawText])
+
+    const parar = React.useCallback(() => {
+        controladorRef.current?.abort()
+        controladorRef.current = null
+    }, [])
 
     const dispararRequisicao = React.useCallback(async () => {
         if (isStreaming) return
@@ -20,36 +33,76 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
         const input = enc.textoInput?.trim()
         const specialty = enc.especialidade?.trim()
 
-        if (!input || !specialty) return
+        if (!specialty) {
+            setErro("escreva para qual especialidade é o encaminhamento")
+            return
+        }
+        if (!input) {
+            setErro("cole o prontuário antes de gerar o encaminhamento")
+            return
+        }
 
+        setErro("")
+        setCopiado(false)
         setIsStreaming(true)
         enc.isStreaming = true
         setRawText("")
+        const controlador = new AbortController()
+        controladorRef.current = controlador
 
         try {
             await executarEncaminhamento({
                 especialidade: specialty,
                 texto: input,
                 aoReceber: (acumulado) => { setRawText(acumulado) },
+                signal: controlador.signal,
             })
         } catch {
-            setRawText("erro ao gerar o encaminhamento.")
+            if (!controlador.signal.aborted) {
+                setErro("não foi possível gerar o encaminhamento agora — tente de novo")
+            } else if (rawTextRef.current.trim()) {
+                setErro("geração interrompida — o texto abaixo está parcial")
+            }
         } finally {
+            if (controladorRef.current === controlador) controladorRef.current = null
             setIsStreaming(false)
             enc.isStreaming = false
         }
     }, [enc, isStreaming])
 
+    const copiarOutput = React.useCallback(async () => {
+        if (!rawTextRef.current.trim()) {
+            setErro("nada para copiar ainda")
+            return
+        }
+        const ok = await escreverClipboard(rawTextRef.current)
+        if (!ok) {
+            setErro("erro ao copiar — o conteúdo antigo continua na área de transferência")
+            return
+        }
+        setErro("")
+        setCopiado(true)
+        if (copiadoTimerRef.current) window.clearTimeout(copiadoTimerRef.current)
+        copiadoTimerRef.current = window.setTimeout(() => setCopiado(false), 2000)
+    }, [])
+
+    const limparTudo = React.useCallback(() => {
+        /* Apaga prontuário, especialidade E saída (item 8): confirma quando
+           há conteúdo relevante. */
+        const temConteudo = !!(enc.textoInput?.trim() || enc.especialidade?.trim() || rawTextRef.current.trim())
+        if (temConteudo && !window.confirm("limpar o prontuário, a especialidade e o encaminhamento gerado?")) return
+        parar()
+        enc.setTextoInput("")
+        enc.setEspecialidade("")
+        setRawText("")
+        setErro("")
+        setCopiado(false)
+    }, [enc, parar])
+
     React.useEffect(() => {
         enc.executarEncaminhamento = () => dispararRequisicao()
-        enc.copiarOutput = () => {
-            if (rawText) navigator.clipboard.writeText(rawText)
-        }
-        enc.limparTudo = () => {
-            enc.setTextoInput("")
-            enc.setEspecialidade("")
-            setRawText("")
-        }
+        enc.copiarOutput = () => { void copiarOutput() }
+        enc.limparTudo = limparTudo
 
         const lidarComExecutarOuvinte = () => {
             enc.executarEncaminhamento?.()
@@ -75,20 +128,14 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
             window.removeEventListener("framerLimparEncaminhaSaida", lidarComLimparOuvinte)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [enc, rawText, dispararRequisicao])
+    }, [enc, dispararRequisicao, copiarOutput, limparTudo])
 
     // Expose actions via useImperativeHandle
     useImperativeHandle(ref, () => ({
         executarEncaminhamento: () => dispararRequisicao(),
-        copiarOutput: () => {
-            if (rawText) navigator.clipboard.writeText(rawText)
-        },
-        limparTudo: () => {
-            enc.setTextoInput("")
-            enc.setEspecialidade("")
-            setRawText("")
-        },
-    }), [enc, dispararRequisicao, rawText, setRawText])
+        copiarOutput: () => { void copiarOutput() },
+        limparTudo,
+    }), [dispararRequisicao, copiarOutput, limparTudo])
 
     const totalOutput = rawText.length
 
@@ -150,6 +197,8 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
 
             <div
                 className={`framer-encaminha-plain-output ${isStreaming ? "streaming-border" : ""}`}
+                role="region"
+                aria-label="encaminhamento gerado"
             >
                 {rawText ? (
                     rawText
@@ -167,6 +216,20 @@ const EncaminhaOutput = forwardRef<EncaminhaOutputActions>(function EncaminhaOut
                 )}
             </div>
 
+            {isStreaming && (
+                <button type="button" onClick={parar} style={{ position: "absolute", top: "12px", right: "14px", fontSize: "11px", fontWeight: 700, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", borderRadius: "999px", padding: "5px 12px", cursor: "pointer", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    parar
+                </button>
+            )}
+            {erro ? (
+                <div role="alert" style={{ position: "absolute", bottom: "12px", left: "14px", maxWidth: "calc(100% - 120px)", fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", borderRadius: "6px", padding: "6px 10px", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    {erro}
+                </div>
+            ) : copiado ? (
+                <div aria-live="polite" style={{ position: "absolute", bottom: "12px", left: "14px", fontSize: "11px", fontWeight: 700, color: "var(--ok)", background: "var(--ok-soft)", border: "1px solid var(--ok-line)", borderRadius: "6px", padding: "6px 10px", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    copiado ✓
+                </div>
+            ) : null}
             {totalOutput > 0 && (
                 <div className="framer-encaminha-out-counter">
                     {totalOutput.toLocaleString("pt-BR")} caract

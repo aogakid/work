@@ -2,6 +2,7 @@ import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import { PDFDocument, PDFForm, PDFName, PDFDict } from "pdf-lib"
 import { calcularIMC, maskPA } from "../../lib/objetivo"
+import { escreverClipboard } from "../../lib/clipboard"
 
 const PDF_IMPLANON = "/contents/ferramentas/procedimentos ambulatoriais/implanon/Implanon - termo e checklist.pdf"
 const FONTE_TEXTO_PDF = 11
@@ -799,7 +800,7 @@ function imprimirBytes(bytes: Uint8Array) {
 
 export default function ImplanonUI() {
     const [campos, setCampos] = useState<CamposImplanon>(criarCamposIniciais)
-    const [copiado, setCopiado] = useState(false)
+    const [copiado, setCopiado] = useState<"idle" | "ok" | "erro">("idle")
     const [imprimindo, setImprimindo] = useState(false)
     const [erroPdf, setErroPdf] = useState("")
     const outputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -897,11 +898,10 @@ export default function ImplanonUI() {
         atualizarCampo(chave, alvo.checked)
     }
 
-    function copiarTexto() {
-        navigator.clipboard.writeText(texto).then(function () {
-            setCopiado(true)
-            window.setTimeout(function () { setCopiado(false) }, 3000)
-        })
+    async function copiarTexto() {
+        const ok = await escreverClipboard(texto)
+        setCopiado(ok ? "ok" : "erro")
+        window.setTimeout(function () { setCopiado("idle") }, ok ? 3000 : 4000)
     }
 
     function imprimirTermo() {
@@ -917,14 +917,20 @@ export default function ImplanonUI() {
     }
 
     function limpar() {
+        const inicial = criarCamposIniciais()
+        const temConteudo = (Object.keys(inicial) as (keyof CamposImplanon)[]).some(function (chave) {
+            if (chave === "medico" || chave === "medicoCrm") return false
+            return campos[chave] !== inicial[chave]
+        })
+        if (temConteudo && !window.confirm("Limpar os dados da paciente e da avaliação? O nome do profissional e o nº do conselho são mantidos.")) return
         setCampos(function (prev) {
-            const inicial = criarCamposIniciais()
-            inicial.medico = prev.medico
-            inicial.medicoCrm = prev.medicoCrm
-            return inicial
+            const novo = criarCamposIniciais()
+            novo.medico = prev.medico
+            novo.medicoCrm = prev.medicoCrm
+            return novo
         })
         setErroPdf("")
-        setCopiado(false)
+        setCopiado("idle")
     }
 
     return (
@@ -935,135 +941,143 @@ export default function ImplanonUI() {
                 <div className="implanon-fields">
                     <div style={estilos.sectionLabel}>Identificação</div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "span 2" }}>
-                        <label style={estilos.label}>Nome</label>
-                        <input style={estilos.input} data-campo="nome" value={campos.nome} onChange={handleTexto} />
+                        <label style={estilos.label} htmlFor="implanon-nome">Nome</label>
+                        <input style={estilos.input} id="implanon-nome" data-campo="nome" value={campos.nome} onChange={handleTexto} />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>CPF</label>
-                        <input style={estilos.input} data-campo="cpf" value={campos.cpf} onChange={handleTexto} />
+                        <label style={estilos.label} htmlFor="implanon-cpf">CPF</label>
+                        <input style={estilos.input} id="implanon-cpf" data-campo="cpf" value={campos.cpf} onChange={handleTexto} />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Data de nascimento</label>
-                        <input type="date" style={estilos.input} data-campo="dataNascimento" value={dataBrParaIso(campos.dataNascimento)} onChange={handleData} max={dataHojeIso()} />
+                        <label style={estilos.label} htmlFor="implanon-dataNascimento">Data de nascimento</label>
+                        <input type="date" style={estilos.input} id="implanon-dataNascimento" data-campo="dataNascimento" value={dataBrParaIso(campos.dataNascimento)} onChange={handleData} max={dataHojeIso()} />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Idade</label>
-                        <input style={{ ...estilos.input, color: "var(--implanon-text-muted)", cursor: "default" }} value={calcularIdade(campos.dataNascimento)} readOnly placeholder="—" aria-label="Idade" />
+                        <label style={estilos.label} htmlFor="implanon-idade">Idade</label>
+                        <input id="implanon-idade" style={{ ...estilos.input, color: "var(--implanon-text-muted)", cursor: "default" }} value={calcularIdade(campos.dataNascimento)} readOnly placeholder="—" />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>PA</label>
-                        <input style={estilos.input} data-campo="pa" value={campos.pa} onChange={handleTexto} placeholder="120x80" />
+                        <label style={estilos.label} htmlFor="implanon-pa">PA</label>
+                        <input style={estilos.input} id="implanon-pa" data-campo="pa" value={campos.pa} onChange={handleTexto} placeholder="120x80" />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Peso (kg)</label>
-                        <input style={estilos.input} data-campo="peso" value={campos.peso} onChange={handleTexto} />
+                        <label style={estilos.label} htmlFor="implanon-peso">Peso (kg)</label>
+                        <input style={estilos.input} id="implanon-peso" data-campo="peso" value={campos.peso} onChange={handleTexto} />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Altura (m)</label>
-                        <input style={estilos.input} data-campo="altura" value={campos.altura} onChange={handleTexto} />
+                        <label style={estilos.label} htmlFor="implanon-altura">Altura (m)</label>
+                        <input style={estilos.input} id="implanon-altura" data-campo="altura" value={campos.altura} onChange={handleTexto} />
                     </div>
 
                     <div style={estilos.sectionLabel}>Antecedentes</div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Patologias</label>
-                        <input style={estilos.input} data-campo="patologiasTexto" value={campos.patologiasTexto} onChange={handleTexto} placeholder="nega" />
+                        <label style={estilos.label} htmlFor="implanon-patologiasTexto">Patologias</label>
+                        <input style={estilos.input} id="implanon-patologiasTexto" data-campo="patologiasTexto" value={campos.patologiasTexto} onChange={handleTexto} placeholder="nega" />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Medicações contínuas</label>
-                        <input style={estilos.input} data-campo="medicamentosTexto" value={campos.medicamentosTexto} onChange={handleTexto} placeholder="nega" />
+                        <label style={estilos.label} htmlFor="implanon-medicamentosTexto">Medicações contínuas</label>
+                        <input style={estilos.input} id="implanon-medicamentosTexto" data-campo="medicamentosTexto" value={campos.medicamentosTexto} onChange={handleTexto} placeholder="nega" />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Alergias medicamentosas</label>
-                        <input style={estilos.input} data-campo="alergiasTexto" value={campos.alergiasTexto} onChange={handleTexto} placeholder="nega" />
+                        <label style={estilos.label} htmlFor="implanon-alergiasTexto">Alergias medicamentosas</label>
+                        <input style={estilos.input} id="implanon-alergiasTexto" data-campo="alergiasTexto" value={campos.alergiasTexto} onChange={handleTexto} placeholder="nega" />
                     </div>
 
                     <div style={estilos.sectionLabel}>Contracepção e ciclo</div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>MAC prévio / contracepção atual</label>
-                        <div className="implanon-chips">
+                        <span id="implanon-grupo-macTipo" style={estilos.label}>MAC prévio / contracepção atual</span>
+                        <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-macTipo">
                             {OPCOES_MAC.filter(function (op) { return op.valor !== "" }).map(function (op) {
                                 return (
-                                    <div
+                                    <button
+                                        type="button"
                                         key={op.valor}
+                                        aria-pressed={campos.macTipo === op.valor}
                                         style={chipStyle(campos.macTipo === op.valor)}
                                         onClick={function () { selecionarChip("macTipo", op.valor) }}
                                     >
                                         {op.rotulo}
-                                    </div>
+                                    </button>
                                 )
                             })}
                         </div>
                     </div>
                     {campos.macTipo !== "" && campos.macTipo !== "sem_uso" ? (
                         <div style={estilos.inputGroup}>
-                            <label style={estilos.label}>{campos.macTipo === "diu" ? "Data de inserção" : "Última dose"}</label>
-                            <input type="date" style={estilos.input} data-campo="macUltimaDose" value={dataBrParaIso(campos.macUltimaDose)} onChange={handleData} max={dataHojeIso()} />
+                            <label style={estilos.label} htmlFor="implanon-macUltimaDose">{campos.macTipo === "diu" ? "Data de inserção" : "Última dose"}</label>
+                            <input type="date" style={estilos.input} id="implanon-macUltimaDose" data-campo="macUltimaDose" value={dataBrParaIso(campos.macUltimaDose)} onChange={handleData} max={dataHojeIso()} />
                         </div>
                     ) : null}
                     <div style={{ display: "grid", gridTemplateColumns: "minmax(150px, 220px) 1fr", gap: "12px", gridColumn: "1 / -1" }}>
                         <div style={estilos.inputGroup}>
-                            <label style={estilos.label}>DUM</label>
-                            <input type="date" style={estilos.input} data-campo="dum" value={dataBrParaIso(campos.dum)} onChange={handleData} max={dataHojeIso()} />
+                            <label style={estilos.label} htmlFor="implanon-dum">DUM</label>
+                            <input type="date" style={estilos.input} id="implanon-dum" data-campo="dum" value={dataBrParaIso(campos.dum)} onChange={handleData} max={dataHojeIso()} />
                         </div>
                         <div style={estilos.inputGroup}>
-                            <label style={estilos.label}>Ciclo</label>
-                            <div className="implanon-chips">
+                            <span id="implanon-grupo-ciclo" style={estilos.label}>Ciclo</span>
+                            <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-ciclo">
                                 {OPCOES_CICLO.map(function (op) {
-                                    return (
-                                        <div
-                                            key={op.valor}
-                                            style={chipStyle(campos.ciclo === op.valor)}
-                                            onClick={function () { selecionarChip("ciclo", op.valor) }}
-                                        >
-                                            {op.rotulo}
-                                        </div>
-                                    )
+                                return (
+                                    <button
+                                        type="button"
+                                        key={op.valor}
+                                        aria-pressed={campos.ciclo === op.valor}
+                                        style={chipStyle(campos.ciclo === op.valor)}
+                                        onClick={function () { selecionarChip("ciclo", op.valor) }}
+                                    >
+                                        {op.rotulo}
+                                    </button>
+                                )
                                 })}
                             </div>
                         </div>
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "minmax(150px, 220px) 1fr", gap: "12px", gridColumn: "1 / -1" }}>
                         <div style={estilos.inputGroup}>
-                            <label style={estilos.label}>Última relação sexual</label>
-                            <input type="date" style={estilos.input} data-campo="ultimaRelacao" value={dataBrParaIso(campos.ultimaRelacao)} onChange={handleData} max={dataHojeIso()} />
+                            <label style={estilos.label} htmlFor="implanon-ultimaRelacao">Última relação sexual</label>
+                            <input type="date" style={estilos.input} id="implanon-ultimaRelacao" data-campo="ultimaRelacao" value={dataBrParaIso(campos.ultimaRelacao)} onChange={handleData} max={dataHojeIso()} />
                         </div>
                         <div style={estilos.inputGroup}>
-                            <label style={estilos.label}>Tipo de última relação</label>
-                            <div className="implanon-chips">
+                            <span id="implanon-grupo-ultimaRelacaoTipo" style={estilos.label}>Tipo de última relação</span>
+                            <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-ultimaRelacaoTipo">
                                 {OPCOES_ULTIMA_RELACAO.map(function (op) {
-                                    return (
-                                        <div
-                                            key={op.valor}
-                                            style={chipStyle(campos.ultimaRelacaoTipo === op.valor)}
-                                            onClick={function () { selecionarChip("ultimaRelacaoTipo", op.valor) }}
-                                        >
-                                            {op.rotulo}
-                                        </div>
-                                    )
+                                return (
+                                    <button
+                                        type="button"
+                                        key={op.valor}
+                                        aria-pressed={campos.ultimaRelacaoTipo === op.valor}
+                                        style={chipStyle(campos.ultimaRelacaoTipo === op.valor)}
+                                        onClick={function () { selecionarChip("ultimaRelacaoTipo", op.valor) }}
+                                    >
+                                        {op.rotulo}
+                                    </button>
+                                )
                                 })}
                             </div>
                         </div>
                     </div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>Pós-parto / aborto</label>
+                        <span id="implanon-grupo-posPartoAbortoTipo" style={estilos.label}>Pós-parto / aborto</span>
                         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "flex-end" }}>
-                            <div className="implanon-chips">
+                            <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-posPartoAbortoTipo">
                                 {OPCOES_POS_PARTO_ABORTO.map(function (op) {
-                                    return (
-                                        <div
-                                            key={op.valor}
-                                            style={chipStyle(campos.posPartoAbortoTipo === op.valor)}
-                                            onClick={function () { selecionarChip("posPartoAbortoTipo", op.valor) }}
-                                        >
-                                            {op.rotulo}
-                                        </div>
-                                    )
+                                return (
+                                    <button
+                                        type="button"
+                                        key={op.valor}
+                                        aria-pressed={campos.posPartoAbortoTipo === op.valor}
+                                        style={chipStyle(campos.posPartoAbortoTipo === op.valor)}
+                                        onClick={function () { selecionarChip("posPartoAbortoTipo", op.valor) }}
+                                    >
+                                        {op.rotulo}
+                                    </button>
+                                )
                                 })}
                             </div>
                             {campos.posPartoAbortoTipo !== "" ? (
                                 <div style={{ ...estilos.inputGroup, minWidth: "180px", maxWidth: "220px" }}>
-                                    <label style={estilos.label}>Data</label>
-                                    <input type="date" style={estilos.input} data-campo="posPartoAbortoData" value={dataBrParaIso(campos.posPartoAbortoData)} onChange={handleData} max={dataHojeIso()} />
+                                    <label style={estilos.label} htmlFor="implanon-posPartoAbortoData">Data</label>
+                                    <input type="date" style={estilos.input} id="implanon-posPartoAbortoData" data-campo="posPartoAbortoData" value={dataBrParaIso(campos.posPartoAbortoData)} onChange={handleData} max={dataHojeIso()} />
                                 </div>
                             ) : null}
                         </div>
@@ -1071,8 +1085,8 @@ export default function ImplanonUI() {
 
                     <div style={estilos.sectionLabel}>Avaliação pré-inserção</div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>Indicação / observação no subjetivo</label>
-                        <div className="implanon-chips">
+                        <span id="implanon-grupo-indicacaoSubjetivo" style={estilos.label}>Indicação / observação no subjetivo</span>
+                        <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-indicacaoSubjetivo">
                             {OPCOES_INDICACAO_SUBJETIVO.map(function (op) {
                                 return (
                                     <button
@@ -1089,8 +1103,8 @@ export default function ImplanonUI() {
                         </div>
                     </div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>Contraindicações</label>
-                        <div className="implanon-chips">
+                        <span id="implanon-grupo-contraindicacoes" style={estilos.label}>Contraindicações</span>
+                        <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-contraindicacoes">
                             <button type="button" aria-pressed={campos.ciSangramento} style={chipStyle(campos.ciSangramento)} onClick={function () { toggleBoolChip("ciSangramento") }}>Sangramento vaginal inexplicado</button>
                             <button type="button" aria-pressed={campos.ciTrombo} style={chipStyle(campos.ciTrombo)} onClick={function () { toggleBoolChip("ciTrombo") }}>TVP/TEP</button>
                             <button type="button" aria-pressed={campos.ciLupus} style={chipStyle(campos.ciLupus)} onClick={function () { toggleBoolChip("ciLupus") }}>Lúpus com antifosfolípideo</button>
@@ -1099,17 +1113,19 @@ export default function ImplanonUI() {
                         </div>
                     </div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>Teste rápido de gravidez</label>
-                        <div className="implanon-chips">
+                        <span id="implanon-grupo-trgStatus" style={estilos.label}>Teste rápido de gravidez</span>
+                        <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-trgStatus">
                             {OPCOES_TRG.map(function (op) {
                                 return (
-                                    <div
+                                    <button
+                                        type="button"
                                         key={op.valor}
+                                        aria-pressed={campos.trgStatus === op.valor}
                                         style={chipStyle(campos.trgStatus === op.valor)}
                                         onClick={function () { selecionarChip("trgStatus", op.valor) }}
                                     >
                                         {op.rotulo}
-                                    </div>
+                                    </button>
                                 )
                             })}
                         </div>
@@ -1117,46 +1133,48 @@ export default function ImplanonUI() {
 
                     <div style={estilos.sectionLabel}>Procedimento</div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>Braço não dominante</label>
-                        <div className="implanon-chips">
+                        <span id="implanon-grupo-braco" style={estilos.label}>Braço não dominante</span>
+                        <div className="implanon-chips" role="group" aria-labelledby="implanon-grupo-braco">
                             {OPCOES_BRACO.map(function (op) {
                                 return (
-                                    <div
+                                    <button
+                                        type="button"
                                         key={op.valor}
+                                        aria-pressed={campos.braco === op.valor}
                                         style={chipStyle(campos.braco === op.valor)}
                                         onClick={function () { selecionarChip("braco", op.valor) }}
                                     >
                                         {op.rotulo}
-                                    </div>
+                                    </button>
                                 )
                             })}
                         </div>
                     </div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "span 2" }}>
-                        <label style={estilos.label}>Nome do profissional</label>
-                        <input style={estilos.input} data-campo="medico" value={campos.medico} onChange={handleTexto} />
+                        <label style={estilos.label} htmlFor="implanon-medico">Nome do profissional</label>
+                        <input style={estilos.input} id="implanon-medico" data-campo="medico" value={campos.medico} onChange={handleTexto} />
                     </div>
                     <div style={estilos.inputGroup}>
-                        <label style={estilos.label}>Nº Conselho/UF</label>
-                        <input style={estilos.input} data-campo="medicoCrm" value={campos.medicoCrm} onChange={handleTexto} />
+                        <label style={estilos.label} htmlFor="implanon-medicoCrm">Nº Conselho/UF</label>
+                        <input style={estilos.input} id="implanon-medicoCrm" data-campo="medicoCrm" value={campos.medicoCrm} onChange={handleTexto} />
                     </div>
                     <div style={{ ...estilos.inputGroup, gridColumn: "1 / -1" }}>
-                        <label style={estilos.label}>Efeitos adversos</label>
-                        <div style={{ background: "var(--implanon-input-bg)", border: "1px solid var(--implanon-border)", borderRadius: "10px", padding: "12px 14px", fontSize: "12.5px", lineHeight: "1.55", color: "var(--implanon-text)", whiteSpace: "pre-wrap" as const }}>{TEXTO_EFEITOS_ADVERSOS}</div>
-                        <label style={{ ...estilos.checkboxRow, marginTop: "8px" }}><input type="checkbox" data-campo="cienteEfeitos" checked={campos.cienteEfeitos} onChange={handleCheck} />Ciente sobre possíveis efeitos adversos</label>
+                        <span id="implanon-efeitos-adversos" style={estilos.label}>Efeitos adversos</span>
+                        <div aria-labelledby="implanon-efeitos-adversos" style={{ background: "var(--implanon-input-bg)", border: "1px solid var(--implanon-border)", borderRadius: "10px", padding: "12px 14px", fontSize: "12.5px", lineHeight: "1.55", color: "var(--implanon-text)", whiteSpace: "pre-wrap" as const }}>{TEXTO_EFEITOS_ADVERSOS}</div>
+                        <label style={{ ...estilos.checkboxRow, marginTop: "8px" }} htmlFor="implanon-cienteEfeitos"><input id="implanon-cienteEfeitos" type="checkbox" data-campo="cienteEfeitos" checked={campos.cienteEfeitos} onChange={handleCheck} />Ciente sobre possíveis efeitos adversos</label>
                     </div>
                 </div>
 
                 <div className="implanon-result">
                     <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", alignItems: "center", marginBottom: "12px" }}>
-                        <button type="button" className="implanon-icon-btn" style={estilos.iconBtn} onClick={limpar} title="Limpar" aria-label="Limpar">
+                        <button type="button" className="implanon-icon-btn" style={estilos.iconBtn} onClick={limpar} title="Limpar dados da paciente e da avaliação (mantém profissional e conselho)" aria-label="Limpar dados da paciente e da avaliação, mantendo profissional e conselho">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" /><path d="M10 11v5M14 11v5" /></svg>
                         </button>
                         <button type="button" className="implanon-icon-btn" style={estilos.iconBtn} onClick={imprimirTermo} title={imprimindo ? "Gerando..." : "Imprimir termo"} aria-label="Imprimir termo">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
                         </button>
-                        <button type="button" className="implanon-icon-btn" style={estilos.iconBtn} onClick={copiarTexto} title={copiado ? "Copiado" : "Copiar texto"} aria-label="Copiar texto">
-                            {copiado
+                        <button type="button" className="implanon-icon-btn" style={copiado === "erro" ? { ...estilos.iconBtn, width: "auto", padding: "0 10px", color: "var(--danger)", borderColor: "var(--danger)", fontFamily: "inherit", fontSize: "12px", fontWeight: 600 } : estilos.iconBtn} onClick={copiarTexto} title={copiado === "erro" ? "Erro ao copiar — copie manualmente do texto abaixo" : copiado === "ok" ? "Copiado" : "Copiar texto"} aria-label={copiado === "erro" ? "Erro ao copiar" : copiado === "ok" ? "Copiado" : "Copiar texto"}>
+                            {copiado === "erro" ? "erro ao copiar" : copiado === "ok"
                                 ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
                                 : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>}
                         </button>

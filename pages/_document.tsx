@@ -6,6 +6,9 @@ export default function Document() {
       <Head>
         <meta name="theme-color" content="#FFFDF5" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0C0B" />
+        {/* Zoom desativado de propósito (decisão do Lucas, 2026-12-28): a
+            página é usada como web app no celular e não deve parecer site.
+            Não "corrigir" por acessibilidade sem falar com ele. */}
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -45,6 +48,12 @@ export default function Document() {
           html {
             scrollbar-width: none;
             -ms-overflow-style: none;
+          }
+          /* Fonte >= 16px em campos no mobile evita o auto-zoom do iOS ao focar. */
+          @media (max-width: 767px) {
+            input, select, textarea {
+              font-size: 16px !important;
+            }
           }
         `}</style>
       </Head>

@@ -189,7 +189,10 @@ const ImpressosUI = forwardRef<CompanionActions, Props>(function ImpressosUI({ s
 
     const abrirImpresso = (impresso: Impresso) => {
         setErro("")
-        window.open(resolverUrlPdf(impresso.arquivo), "_blank", "noopener,noreferrer")
+        const janela = window.open(resolverUrlPdf(impresso.arquivo), "_blank", "noopener,noreferrer")
+        if (!janela) {
+            setErro("o navegador bloqueou a abertura em nova guia — permita pop-ups para este site e tente de novo")
+        }
     }
 
     const aoMudarFiltro = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -223,6 +226,7 @@ const ImpressosUI = forwardRef<CompanionActions, Props>(function ImpressosUI({ s
             <div className={`${PREFIXO}-linha`}>
                 <input ref={inputRef} autoFocus className={`${PREFIXO}-input`} value={filtro} onChange={aoMudarFiltro} placeholder="Pesquisar impressos..." aria-label="Pesquisar impressos" />
             </div>
+            {erro ? <div className={`${PREFIXO}-erro`} role="alert">{erro}</div> : null}
 
             {!buscaAtiva ? (
                 <div className={`${PREFIXO}-navegacao`} aria-label="Pastas de impressos">
@@ -281,7 +285,6 @@ const ImpressosUI = forwardRef<CompanionActions, Props>(function ImpressosUI({ s
                     ) : null}
                 </div>
             </div>
-            {erro ? <div className={`${PREFIXO}-erro`}>{erro}</div> : null}
         </div>
         </>
     )

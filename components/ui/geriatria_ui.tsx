@@ -1,7 +1,8 @@
 import * as React from "react"
-import { forwardRef, useImperativeHandle, useState, useEffect, useCallback, useRef } from "react"
+import { forwardRef, useImperativeHandle, useState, useEffect, useCallback, useRef, useId } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { NIVEL, type CorNivel } from "../../lib/paletas"
+import { escreverClipboard } from "../../lib/clipboard"
 
 const injectStyles = `
   .geriatria-container {
@@ -237,6 +238,9 @@ const styles = {
     padding: "8px 16px",
     borderRadius: "20px",
     fontSize: "13px",
+    fontFamily: "inherit",
+    textAlign: "center" as const,
+    appearance: "none" as const,
     cursor: "pointer",
     userSelect: "none" as const,
     background: active ? activeBg : "var(--geriatria-input-bg)",
@@ -907,8 +911,14 @@ function CDRWizard(props: {
 
 export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style }: Props, ref) {
   const [formFields, setFormFields] = useState<FormField[]>([])
+  const uid = useId().replace(/:/g, "")
+  const [estadoCarga, setEstadoCarga] = useState<"carregando" | "ok" | "erro" | "vazio">("carregando")
   const [markdownOutput, setMarkdownOutput] = useState<string>("")
-  const [copiado, setCopiado] = useState(false)
+  const [estadoCopia, setEstadoCopia] = useState<"idle" | "ok" | "erro">("idle")
+  const copiaTimerRef = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (copiaTimerRef.current) window.clearTimeout(copiaTimerRef.current)
+  }, [])
   const [activeTab, setActiveTab] = useState<"avaliacao" | "ivcf20" | "katzlawton" | "cage" | "gds15" | "cfs" | "cdr">("avaliacao")
   const mdTextareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -923,29 +933,33 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
   const [cfsEffort, setCfsEffort] = useState<"todo_tempo" | "as_vezes" | "raramente_nunca" | null>(null)
   const [cfsSports, setCfsSports] = useState<"sim" | "não" | null>(null)
   const originalDataRef = useRef<FormField[] | null>(null)
-  function handleFetchResponse(r: Response): Promise<FormField[]> {
-    if (!r.ok) { throw new Error("HTTP " + r.status) }
-    return r.json()
-  }
-  function handleFormData(data: FormField[]): void {
-    if (!Array.isArray(data)) { return }
-    originalDataRef.current = data
-    setFormFields(data.map(function(f) { return { ...f, value: Array.isArray(f.value) ? [...f.value] : f.value ?? "" } }))
-  }
-  function handleFetchError(e: unknown): void {
-    if (e instanceof Error) { console.warn("[GeriatriaUI]", e) }
-  }
-  useEffect(function() {
+  const carregarFormulario = useCallback(() => {
     const caminhos = ["/contents/geriatria.json", "contents/geriatria.json", "public/contents/geriatria.json"]
+    setEstadoCarga("carregando")
     function tentar(i: number): void {
-      if (i >= caminhos.length) return
+      if (i >= caminhos.length) {
+        setEstadoCarga("erro")
+        return
+      }
       fetch(caminhos[i], { cache: "no-store" })
-        .then(handleFetchResponse)
-        .then(handleFormData)
-        .catch(function(e) { if (i >= caminhos.length - 1) { handleFetchError(e) } else { tentar(i + 1) } })
+        .then(function(r) {
+          if (!r.ok) { throw new Error("HTTP " + r.status) }
+          return r.json()
+        })
+        .then(function(data: FormField[]) {
+          if (!Array.isArray(data)) { throw new Error("formato inesperado") }
+          originalDataRef.current = data
+          setFormFields(data.map(function(f) { return { ...f, value: Array.isArray(f.value) ? [...f.value] : f.value ?? "" } }))
+          setEstadoCarga(data.length === 0 ? "vazio" : "ok")
+        })
+        .catch(function() { tentar(i + 1) })
     }
     tentar(0)
   }, [])
+
+  useEffect(() => {
+    carregarFormulario()
+  }, [carregarFormulario])
 
   useEffect(() => {
     const el = mdTextareaRef.current
@@ -1073,7 +1087,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
   useImperativeHandle(ref, () => ({
     getOutput: (groupId: string) => getOutputRef.current(groupId),
     reset() {
-      setCopiado(false)
+      setEstadoCopia("idle")
       setCdrValues({})
       setCfsTerminal(null)
       setCfsAbvd(new Set())
@@ -1133,12 +1147,10 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
 
   const copyToClipboard = async () => {
     const md = generateMarkdown()
-    if (!md) return
-    try {
-      await navigator.clipboard.writeText(md)
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2000)
-    } catch { /* fallback */ }
+    const ok = md ? await escreverClipboard(md) : false
+    setEstadoCopia(ok ? "ok" : "erro")
+    if (copiaTimerRef.current) window.clearTimeout(copiaTimerRef.current)
+    copiaTimerRef.current = window.setTimeout(() => setEstadoCopia("idle"), ok ? 2000 : 4000)
   }
 
   const renderField = (field: FormField) => {
@@ -1194,19 +1206,21 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               ...(isLong ? { gridColumn: "1 / -1" } : {}),
             }}
           >
-            <label style={styles.label}>{field.label}</label>
-            <div className="geriatria-chips-grid" style={{ marginTop: "8px" }}>
+            <span id={`${uid}-${field.id}-label`} style={styles.label}>{field.label}</span>
+            <div className="geriatria-chips-grid" style={{ marginTop: "8px" }} role="group" aria-labelledby={`${uid}-${field.id}-label`}>
               {field.options?.map(opt => {
                 const isSelected = (field.value as string) === opt
                 const risco = isSelected && opcaoRisco(field, opt)
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={opt}
+                    aria-pressed={isSelected}
                     style={styles.chip(isSelected, risco ? "var(--danger)" : "var(--ok)", risco ? "var(--danger-soft)" : "var(--ok-soft)")}
                     onClick={() => updateFieldValue(field.id, isSelected ? "" : opt)}
                   >
                     {opt}
-                  </div>
+                  </button>
                 )
               })}
             </div>
@@ -1216,19 +1230,21 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
       case "multiple_choice":
         return (
           <div key={field.id} style={{ gridColumn: "1 / -1", minWidth: 0, overflow: "hidden" }}>
-            <label style={styles.label}>{field.label}</label>
-            <div className="geriatria-chips-grid" style={{ marginTop: "8px" }}>
+            <span id={`${uid}-${field.id}-label`} style={styles.label}>{field.label}</span>
+            <div className="geriatria-chips-grid" style={{ marginTop: "8px" }} role="group" aria-labelledby={`${uid}-${field.id}-label`}>
               {field.options?.map(opt => {
                 const isSelected = ((field.value as string[]) || []).includes(opt)
                 const risco = isSelected && opcaoRisco(field, opt)
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={opt}
+                    aria-pressed={isSelected}
                     style={styles.chip(isSelected, risco ? "var(--danger)" : "var(--ok)", risco ? "var(--danger-soft)" : "var(--ok-soft)")}
                     onClick={() => toggleMultipleChoice(field.id, opt)}
                   >
                     {opt}
-                  </div>
+                  </button>
                 )
               })}
             </div>
@@ -1356,7 +1372,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
               effort={cfsEffort} setEffort={setCfsEffort}
               sports={cfsSports} setSports={setCfsSports}
             />
-          ) : formFields.length > 0 && (
+          ) : formFields.length > 0 ? (
             <>
               {groupFieldsBySection(
                 activeTab === "ivcf20"
@@ -1377,12 +1393,51 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                 </React.Fragment>
               ))}
             </>
+          ) : (
+            <div
+              role={estadoCarga === "erro" ? "alert" : "status"}
+              style={{
+                gridColumn: "1 / -1",
+                padding: "16px",
+                borderRadius: "10px",
+                border: `1px solid ${estadoCarga === "erro" ? "var(--danger-line)" : "var(--geriatria-border)"}`,
+                background: estadoCarga === "erro" ? "var(--danger-soft)" : "var(--geriatria-input-bg)",
+                color: estadoCarga === "erro" ? "var(--danger)" : "var(--geriatria-text-muted)",
+                fontSize: "14px",
+                lineHeight: 1.5,
+              }}
+            >
+              {estadoCarga === "carregando" && "Carregando avaliação geriátrica…"}
+              {estadoCarga === "erro" && "Não foi possível carregar a avaliação geriátrica."}
+              {estadoCarga === "vazio" && "Nenhum campo encontrado na avaliação geriátrica."}
+              {estadoCarga !== "carregando" && (
+                <button
+                  type="button"
+                  onClick={carregarFormulario}
+                  style={{
+                    display: "block",
+                    marginTop: "10px",
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    border: "1px solid var(--geriatria-border)",
+                    background: "var(--geriatria-input-bg)",
+                    color: "var(--geriatria-text)",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    fontFamily: "inherit",
+                    cursor: "pointer",
+                  }}
+                >
+                  tentar de novo
+                </button>
+              )}
+            </div>
           )}
         </div>
 
         <div style={{ minWidth: 0 }}>
           <div className="geriatria-result-stack">
-          {formFields.length > 0 && (
+          {(formFields.length > 0 || activeTab === "cfs" || activeTab === "cdr") && (
             <>
 
               {activeTab === "avaliacao" ? (
@@ -1412,6 +1467,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                     Resultado
                   </div>
                   <button
+                    type="button"
                     onClick={copyToClipboard}
                     style={{
                       flexShrink: 0,
@@ -1422,18 +1478,25 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                       height: "34px",
                       borderRadius: "8px",
                       border: "1px solid var(--geriatria-border)",
-                      background: copiado ? "var(--ok-soft)" : "var(--geriatria-input-bg)",
-                      color: copiado ? "var(--ok)" : "var(--geriatria-text-muted)",
+                      background: estadoCopia === "ok" ? "var(--ok-soft)" : estadoCopia === "erro" ? "var(--danger-soft)" : "var(--geriatria-input-bg)",
+                      color: estadoCopia === "ok" ? "var(--ok)" : estadoCopia === "erro" ? "var(--danger)" : "var(--geriatria-text-muted)",
                       cursor: "pointer",
                       transition: "var(--transition-feedback)",
                       padding: "0",
-                      borderColor: copiado ? "var(--ok-line)" : undefined
+                      fontFamily: "inherit",
+                      borderColor: estadoCopia === "ok" ? "var(--ok-line)" : estadoCopia === "erro" ? "var(--danger)" : undefined
                     }}
-                    title={copiado ? "Copiado!" : "Copiar markdown"}
+                    title={estadoCopia === "ok" ? "Copiado!" : estadoCopia === "erro" ? "erro ao copiar" : "Copiar markdown"}
+                    aria-label={estadoCopia === "ok" ? "copiado" : estadoCopia === "erro" ? "erro ao copiar" : "copiar avaliação"}
                   >
-                    {copiado ? (
+                    {estadoCopia === "ok" ? (
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : estadoCopia === "erro" ? (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
                       </svg>
                     ) : (
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1441,6 +1504,9 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                       </svg>
                     )}
+                    <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+                      {estadoCopia === "ok" ? "copiado" : estadoCopia === "erro" ? "erro ao copiar" : ""}
+                    </span>
                   </button>
                 </div>
                 {markdownOutput && (

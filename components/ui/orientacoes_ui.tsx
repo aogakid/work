@@ -163,6 +163,7 @@ const OrientacoesUI = forwardRef<CompanionActions, Props>(function OrientacoesUI
     const fecharModal = () => {
         setAberta(null)
         setCopiado(false)
+        setErro("")
     }
     const modalRef = useDialogAccessibility<HTMLDivElement>(Boolean(aberta), fecharModal)
 
@@ -174,7 +175,10 @@ const OrientacoesUI = forwardRef<CompanionActions, Props>(function OrientacoesUI
     const abrirPdf = (o: Orientacao) => {
         if (!o.arquivo) return
         setErro("")
-        window.open(resolverUrlPublica(o.arquivo), "_blank", "noopener,noreferrer")
+        const janela = window.open(resolverUrlPublica(o.arquivo), "_blank", "noopener,noreferrer")
+        if (!janela) {
+            setErro("o navegador bloqueou a abertura em nova guia — permita pop-ups para este site e tente de novo")
+        }
     }
 
     const abrir = (o: Orientacao) => {
@@ -286,7 +290,7 @@ const OrientacoesUI = forwardRef<CompanionActions, Props>(function OrientacoesUI
                     ) : null}
                 </div>
 
-                {temErro ? <div className={`${PREFIXO}-erro`}>{erro}</div> : null}
+                {temErro && !aberta ? <div className={`${PREFIXO}-erro`} role="alert">{erro}</div> : null}
             </div>
 
             {aberta ? (
@@ -320,6 +324,7 @@ const OrientacoesUI = forwardRef<CompanionActions, Props>(function OrientacoesUI
                             </button>
                         </div>
                         <div className={`${PREFIXO}-modal-corpo`}>
+                            {temErro ? <div className={`${PREFIXO}-erro`} role="alert" style={{ marginBottom: 10 }}>{erro}</div> : null}
                             <div className={`${PREFIXO}-modal-texto`} aria-label="Texto da orientação">{textoModal}</div>
                         </div>
                     </div>

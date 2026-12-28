@@ -81,7 +81,7 @@ Prefira
 A cada 3 dias, observar a média das glicemias em jejum:
 Se abaixo de 70: reduzir 4 UI
 Se entre 80 e 130: manter a dose
-Se entre 130 e 150: aumentar 1 UI
+Se entre 131 e 150: aumentar 1 UI
 Se acima de 150: aumentar 2 UI`,
     },
     {
@@ -110,9 +110,13 @@ Comunicação
     },
 ]
 
-/** Filtra o catálogo por título (case-insensitive). */
+function normalizarBusca(texto: string): string {
+    return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+}
+
+/** Filtra o catálogo por título (sem distinguir caixa nem acento). */
 export function buscarOrientacoes(termo: string): Orientacao[] {
-    const alvo = termo.trim().toLowerCase()
+    const alvo = normalizarBusca(termo.trim())
     if (!alvo) return ORIENTACOES
-    return ORIENTACOES.filter((o) => o.titulo.toLowerCase().includes(alvo))
+    return ORIENTACOES.filter((o) => normalizarBusca(o.titulo).includes(alvo))
 }

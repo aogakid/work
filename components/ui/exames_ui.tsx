@@ -3,6 +3,7 @@ import { forwardRef, useImperativeHandle, useRef, useState, useCallback, useMemo
 import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { extrairExamesDePdf } from "../../lib/pdf-exames"
+import { escreverClipboard } from "../../lib/clipboard"
 
 const EXAMES_PREFIX = "exames"
 
@@ -681,7 +682,7 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
     return init
   })
   const [outros, setOutros] = useState("")
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<"idle" | "ok" | "erro">("idle")
   const [importando, setImportando] = useState(false)
   const [importStatus, setImportStatus] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null)
   const [pdfExamChecklist, setPdfExamChecklist] = useState<ImportedPdfExam[]>([])
@@ -825,15 +826,15 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
         return init
       })
       setOutros("")
-      setCopied(false)
+      setCopied("idle")
       setImportStatus(null)
       setPdfExamChecklist([])
       setAmpaStart(hoje)
-      setAmpaCopied(false)
+      setAmpaCopied("idle")
       setAmpaSlotCount(1)
       setActiveTab("exames")
-      setGlicemiaCopied(false)
-      setGlicemiaMetasCopied(false)
+      setGlicemiaCopied("idle")
+      setGlicemiaMetasCopied("idle")
       setAmpaMeasures(() => {
         const init: Record<string, string> = {}
         for (const day of AMPA_DAY_INDEXES) {
@@ -1155,42 +1156,38 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
     return `(${dateBr}): ${allParts.join(" | ")}`
   }, [date, values, outros, pdfExamChecklist])
 
-  const handleCopy = useCallback(() => {
-    if (!markdown) return
-    navigator.clipboard.writeText(markdown).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
+  const handleCopy = useCallback(async () => {
+    if (!markdown) { setCopied("erro"); return }
+    const ok = await escreverClipboard(markdown)
+    setCopied(ok ? "ok" : "erro")
+    setTimeout(() => setCopied("idle"), ok ? 1500 : 4000)
   }, [markdown])
 
-  const [ampaCopied, setAmpaCopied] = useState(false)
+  const [ampaCopied, setAmpaCopied] = useState<"idle" | "ok" | "erro">("idle")
 
-  const handleAmpaCopy = useCallback(() => {
+  const handleAmpaCopy = useCallback(async () => {
     const text = ampaOutput
-    if (!text) return
-    navigator.clipboard.writeText(text).then(() => {
-      setAmpaCopied(true)
-      setTimeout(() => setAmpaCopied(false), 1500)
-    })
+    if (!text) { setAmpaCopied("erro"); return }
+    const ok = await escreverClipboard(text)
+    setAmpaCopied(ok ? "ok" : "erro")
+    setTimeout(() => setAmpaCopied("idle"), ok ? 1500 : 4000)
   }, [ampaOutput])
 
-  const [glicemiaCopied, setGlicemiaCopied] = useState(false)
-  const [glicemiaMetasCopied, setGlicemiaMetasCopied] = useState(false)
+  const [glicemiaCopied, setGlicemiaCopied] = useState<"idle" | "ok" | "erro">("idle")
+  const [glicemiaMetasCopied, setGlicemiaMetasCopied] = useState<"idle" | "ok" | "erro">("idle")
 
-  const handleGlicemiaCopy = useCallback(() => {
+  const handleGlicemiaCopy = useCallback(async () => {
     const text = glicemiaOutput
-    if (!text) return
-    navigator.clipboard.writeText(text).then(() => {
-      setGlicemiaCopied(true)
-      setTimeout(() => setGlicemiaCopied(false), 1500)
-    })
+    if (!text) { setGlicemiaCopied("erro"); return }
+    const ok = await escreverClipboard(text)
+    setGlicemiaCopied(ok ? "ok" : "erro")
+    setTimeout(() => setGlicemiaCopied("idle"), ok ? 1500 : 4000)
   }, [glicemiaOutput])
 
-  function handleGlicemiaMetasCopy() {
-    navigator.clipboard.writeText(glicemiaMetas).then(() => {
-      setGlicemiaMetasCopied(true)
-      setTimeout(() => setGlicemiaMetasCopied(false), 1500)
-    })
+  async function handleGlicemiaMetasCopy() {
+    const ok = await escreverClipboard(glicemiaMetas)
+    setGlicemiaMetasCopied(ok ? "ok" : "erro")
+    setTimeout(() => setGlicemiaMetasCopied("idle"), ok ? 1500 : 4000)
   }
 
   const handleAtalhoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -1215,6 +1212,14 @@ export default forwardRef<CompanionActions, Props>(function ExamesUI({ style }: 
   }
 
   const handleClearAll = useCallback(() => {
+    const temConteudo =
+      Object.values(values).some((v) => v.trim() !== "") ||
+      outros.trim() !== "" ||
+      Object.values(ampaMeasures).some((v) => v.trim() !== "") ||
+      Object.values(glicemiaMeasures).some((v) => v.trim() !== "") ||
+      pdfExamChecklist.length > 0 ||
+      glicemiaRows.length > GLICEMIA_DAY_INDEXES.length
+    if (temConteudo && !window.confirm("Limpar exames, AMPA e mapa glicêmico? As datas e a quantidade de medidas são mantidas.")) return
     const init: Record<string, string> = {}
     for (const f of FIELDS) {
       if (isField(f)) init[fieldId(f.label)] = ""
@@ -1248,7 +1253,7 @@ setGlicemiaMeasures(() => {
       setGlicemiaRows(GLICEMIA_DAY_INDEXES)
       nextGlicemiaRowId.current = GLICEMIA_DAY_INDEXES.length
       setHoverGlicemiaRow(null)
-  }, [])
+  }, [values, outros, ampaMeasures, glicemiaMeasures, pdfExamChecklist, glicemiaRows])
 
   const s = useMemo(buildStyles, [])
 
@@ -1392,7 +1397,7 @@ setGlicemiaMeasures(() => {
               className={`${EXAMES_PREFIX}-atalho-btn`}
             >
               <IconeBookmark />
-              Atalho do Fastmedic
+              🧪 copiar exames
             </a>
             <button
               onClick={() => fileRef.current?.click()}
@@ -1437,7 +1442,8 @@ setGlicemiaMeasures(() => {
             </button>
             <button
             onClick={handleClearAll}
-            title="Limpar tudo"
+            title="Limpar exames, AMPA e glicemia (mantém as datas e a quantidade de medidas)"
+            aria-label="Limpar exames, AMPA e glicemia, mantendo as datas e a quantidade de medidas"
             style={{
               background: "var(--exames-input-bg)",
               border: "1px solid var(--exames-border)",
@@ -1465,7 +1471,7 @@ setGlicemiaMeasures(() => {
             }}
           >
             <IconeLixeira />
-            Limpar
+            Limpar tudo
           </button>
           </div>
         </div>
@@ -1623,11 +1629,14 @@ setGlicemiaMeasures(() => {
               <span style={s.label}>Medidas</span>
               <div style={{ display: "flex", gap: "2px", height: "46px", alignItems: "center" }}>
                 {([1, 2, 3] as Array<1 | 2 | 3>).map((n) => (
-                  <div
+                  <button
+                    type="button"
                     key={n}
+                    aria-pressed={ampaSlotCount === n}
                     onClick={() => setAmpaSlotCount(n)}
                     title={`${n} ${n === 1 ? "medida" : "medidas"} por vez`}
                     style={{
+                      fontFamily: "inherit",
                       padding: "7px 12px",
                       borderRadius: "8px",
                       fontSize: "12px",
@@ -1644,7 +1653,7 @@ setGlicemiaMeasures(() => {
                     }}
                   >
                     {n}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -1727,11 +1736,14 @@ setGlicemiaMeasures(() => {
               </div>
               {ampaOutput && (
                 <button
+                  type="button"
                   className={`${EXAMES_PREFIX}-copy-icon`}
                   onClick={handleAmpaCopy}
-                  title={ampaCopied ? "Copiado!" : "Copiar"}
+                  aria-label={ampaCopied === "erro" ? "Erro ao copiar" : ampaCopied === "ok" ? "Copiado" : "Copiar"}
+                  title={ampaCopied === "erro" ? "Erro ao copiar — copie manualmente do texto" : ampaCopied === "ok" ? "Copiado!" : "Copiar"}
+                  style={ampaCopied === "erro" ? { width: "auto", padding: "0 10px", color: "var(--danger)", borderColor: "var(--danger)", fontFamily: "inherit", fontSize: "12px", fontWeight: 600 } : undefined}
                 >
-                  {ampaCopied ? <IconeCheck /> : <IconeCopiar />}
+                  {ampaCopied === "erro" ? "erro ao copiar" : ampaCopied === "ok" ? <IconeCheck /> : <IconeCopiar />}
                 </button>
               )}
             </div>
@@ -1946,11 +1958,14 @@ setGlicemiaMeasures(() => {
               </div>
               {glicemiaOutput && (
                 <button
+                  type="button"
                   className={`${EXAMES_PREFIX}-copy-icon`}
                   onClick={handleGlicemiaCopy}
-                  title={glicemiaCopied ? "Copiado!" : "Copiar"}
+                  aria-label={glicemiaCopied === "erro" ? "Erro ao copiar" : glicemiaCopied === "ok" ? "Copiado" : "Copiar"}
+                  title={glicemiaCopied === "erro" ? "Erro ao copiar — copie manualmente do texto" : glicemiaCopied === "ok" ? "Copiado!" : "Copiar"}
+                  style={glicemiaCopied === "erro" ? { width: "auto", padding: "0 10px", color: "var(--danger)", borderColor: "var(--danger)", fontFamily: "inherit", fontSize: "12px", fontWeight: 600 } : undefined}
                 >
-                  {glicemiaCopied ? <IconeCheck /> : <IconeCopiar />}
+                  {glicemiaCopied === "erro" ? "erro ao copiar" : glicemiaCopied === "ok" ? <IconeCheck /> : <IconeCopiar />}
                 </button>
               )}
             </div>
@@ -1962,11 +1977,14 @@ setGlicemiaMeasures(() => {
                 {glicemiaMetas}
               </div>
               <button
+                type="button"
                 className={`${EXAMES_PREFIX}-copy-icon`}
                 onClick={handleGlicemiaMetasCopy}
-                title={glicemiaMetasCopied ? "Copiado!" : "Copiar"}
+                aria-label={glicemiaMetasCopied === "erro" ? "Erro ao copiar" : glicemiaMetasCopied === "ok" ? "Copiado" : "Copiar"}
+                title={glicemiaMetasCopied === "erro" ? "Erro ao copiar — copie manualmente do texto" : glicemiaMetasCopied === "ok" ? "Copiado!" : "Copiar"}
+                style={glicemiaMetasCopied === "erro" ? { width: "auto", padding: "0 10px", color: "var(--danger)", borderColor: "var(--danger)", fontFamily: "inherit", fontSize: "12px", fontWeight: 600 } : undefined}
               >
-                {glicemiaMetasCopied ? <IconeCheck /> : <IconeCopiar />}
+                {glicemiaMetasCopied === "erro" ? "erro ao copiar" : glicemiaMetasCopied === "ok" ? <IconeCheck /> : <IconeCopiar />}
               </button>
             </div>
           </div>
@@ -1997,11 +2015,14 @@ setGlicemiaMeasures(() => {
             </div>
             {markdown && (
               <button
+                type="button"
                 className={`${EXAMES_PREFIX}-copy-icon`}
                 onClick={handleCopy}
-                title={copied ? "Copiado!" : "Copiar"}
+                aria-label={copied === "erro" ? "Erro ao copiar" : copied === "ok" ? "Copiado" : "Copiar"}
+                title={copied === "erro" ? "Erro ao copiar — copie manualmente do texto" : copied === "ok" ? "Copiado!" : "Copiar"}
+                style={copied === "erro" ? { width: "auto", padding: "0 10px", color: "var(--danger)", borderColor: "var(--danger)", fontFamily: "inherit", fontSize: "12px", fontWeight: 600 } : undefined}
               >
-                {copied ? <IconeCheck /> : <IconeCopiar />}
+                {copied === "erro" ? "erro ao copiar" : copied === "ok" ? <IconeCheck /> : <IconeCopiar />}
               </button>
             )}
           </div>

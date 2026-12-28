@@ -191,6 +191,19 @@ const moverDataVisao = (valor: string, visualizacao: CalendarView, direcao: numb
 
 const rotuloMes = (valor: string): string => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(valor + "T12:00:00"))
 
+const dataIsoLocal = (valor: string): Date => {
+    const [ano, mes, dia] = valor.split("-").map(Number)
+    return new Date(ano, mes - 1, dia, 12)
+}
+
+/* Semana de segunda a domingo: é a referência pra dizer se dois dias
+   agendados estão "juntos" ou se houve um salto entre eles. */
+const inicioDaSemanaIso = (valor: string): string => {
+    const data = dataIsoLocal(valor)
+    const deslocamentoSegunda = (data.getDay() + 6) % 7
+    return isoLocal(new Date(data.getFullYear(), data.getMonth(), data.getDate() - deslocamentoSegunda, 12))
+}
+
 const feriadoNacional = (valor: string): string | null => {
     const feriadosFixos: Record<string, string> = {
         "01-01": "Confraternização Universal",
@@ -352,6 +365,27 @@ const carregarDetalhes = async (calendarId: string, data: string, cachedMetadata
     return { ...metadata, ...dayDetails }
 }
 
+/* Export completo pra impressão: tudo que está agendado de hoje em diante,
+   em ordem cronológica, paginando a leitura como nas contagens. */
+const carregarAgendamentosFuturos = async (calendarId: string): Promise<AppointmentRecord[]> => {
+    const pageSize = 1000
+    const rows: AppointmentRecord[] = []
+    let offset = 0
+    while (true) {
+        const { data, error } = await supabase.from("appointments").select("*")
+            .eq("calendar_id", calendarId).eq("status", "scheduled")
+            .gte("appointment_date", hojeIso())
+            .order("appointment_date").order("start_time").order("created_at")
+            .range(offset, offset + pageSize - 1)
+        if (error) throw error
+        const page = (data || []) as unknown as AppointmentRecord[]
+        rows.push(...page)
+        if (page.length < pageSize) break
+        offset += pageSize
+    }
+    return rows
+}
+
 const carregarMaximoHistoricoDeConsultas = async (calendarId: string): Promise<number> => {
     const pageSize = 1000
     const counts: Record<string, number> = {}
@@ -395,6 +429,8 @@ export default function CalendarUI() {
     const [calendarHours, setCalendarHours] = React.useState<CalendarHour[]>([])
     const [loading, setLoading] = React.useState(true)
     const [saving, setSaving] = React.useState(false)
+    const [printingSchedule, setPrintingSchedule] = React.useState(false)
+    const [printAppointments, setPrintAppointments] = React.useState<AppointmentRecord[] | null>(null)
     const [staffUnlocking, setStaffUnlocking] = React.useState(false)
     const [removingStaffId, setRemovingStaffId] = React.useState("")
     const [error, setError] = React.useState("")
@@ -910,6 +946,58 @@ export default function CalendarUI() {
         }
     }
 
+    const imprimirAgendaCompleta = async () => {
+        if (!activeCalendar || printingSchedule) return
+        setPrintingSchedule(true)
+        setError("")
+        try {
+            const futuros = await carregarAgendamentosFuturos(activeCalendar.id)
+            setPrintAppointments(futuros)
+            /* Espera a view de impressão montar antes de abrir o diálogo. */
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            window.print()
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Não foi possível carregar os agendamentos para impressão.")
+        } finally {
+            setPrintingSchedule(false)
+        }
+    }
+
+    /* Folha offline agrupada mês → dia. Cada dia guarda o salto em relação
+       ao dia agendado anterior quando ele cai fora da mesma semana, pra
+       folha deixar claro que os dias não são consecutivos. */
+    const printMonths = React.useMemo(() => {
+        if (!printAppointments) return []
+        const porDia = new Map<string, AppointmentRecord[]>()
+        printAppointments.forEach(appointment => {
+            const lista = porDia.get(appointment.appointment_date) || []
+            lista.push(appointment)
+            porDia.set(appointment.appointment_date, lista)
+        })
+        const dias = Array.from(porDia.entries()).map(([date, lista], index, todas) => {
+            const anterior = index > 0 ? todas[index - 1][0] : null
+            const salto = Boolean(anterior && inicioDaSemanaIso(anterior) !== inicioDaSemanaIso(date))
+            return { date, lista, salto }
+        })
+        const porMes = new Map<string, typeof dias>()
+        dias.forEach(dia => {
+            const chave = dia.date.slice(0, 7)
+            const lista = porMes.get(chave) || []
+            lista.push(dia)
+            porMes.set(chave, lista)
+        })
+        return Array.from(porMes.entries()).map(([key, diasDoMes]) => ({
+            key,
+            label: rotuloMes(`${key}-01`),
+            dias: diasDoMes,
+            total: diasDoMes.reduce((soma, dia) => soma + dia.lista.length, 0),
+        }))
+    }, [printAppointments])
+
+    const printFirstDate = printAppointments?.[0]?.appointment_date
+    const printLastDate = printAppointments?.[printAppointments.length - 1]?.appointment_date
+    const printTotalDays = printMonths.reduce((soma, mes) => soma + mes.dias.length, 0)
+
     const printAppointmentConfirmation = async (appointment: AppointmentRecord, printWindow: Window) => {
         const response = await fetch("/appointment-confirmation-template.pdf")
         if (!response.ok) throw new Error("Não foi possível carregar o modelo da confirmação.")
@@ -1401,7 +1489,7 @@ export default function CalendarUI() {
     const fecharToast = () => { setError(""); setNotice(""); setAppointmentNotice(""); if (appointmentNoticeTimer.current) clearTimeout(appointmentNoticeTimer.current) }
 
     return <main className="calendar-root" style={{ minHeight: "100vh", width: "100%", minWidth: 0, boxSizing: "border-box", borderRadius: 16, background: "var(--canvas)", padding: 24, color: "var(--text)", fontFamily: 'var(--font-sans)', colorScheme: "light dark" }}>
-        <style>{".calendar-root { --editor-bg: var(--surface); --editor-text: var(--text); --meta-text: var(--text-muted); --editor-border: var(--border-subtle); --meta-border: var(--border-subtle); --meta-bg: var(--fill-subtle); --calendar-input-bg: var(--fill-subtle); --editor-shadow: none; } .calendar-root h1, .calendar-root h2, .calendar-root h3, .calendar-root strong { font-family: inherit !important; } @media (max-width: 760px) { .calendar-agenda-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-content-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-page-title { font-size: 20px !important; } .calendar-date-display { font-size: 14px !important; } .calendar-date-display span { display: none !important; } } .calendar-surface { background: var(--editor-bg) !important; border-color: var(--editor-border) !important; color: var(--editor-text); box-shadow: var(--editor-shadow); } .calendar-muted { color: var(--meta-text) !important; } .calendar-page-title { font-family: inherit !important; font-size: 20px !important; } .calendar-agenda-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; } .calendar-view-dates { padding: 10px; } .calendar-action { transition: transform .15s ease, opacity .15s ease; } .calendar-action:hover { transform: translateY(-1px); } .calendar-create-modal { width: min(760px, 100%) !important; } .calendar-schedule-day { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(210px, 1fr) minmax(230px, 1.1fr); align-items: center; gap: 12px; } .calendar-session-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (max-width: 720px) { .calendar-schedule-day { grid-template-columns: minmax(0, 1fr); gap: 8px; } } .calendar-atalho-btn { background: var(--calendar-input-bg); border: 1.5px dashed var(--editor-border); border-radius: 8px; padding: 8px 12px; cursor: grab; color: var(--meta-text); display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; user-select: none; white-space: nowrap; } .calendar-atalho-btn:hover { color: var(--accent-strong); border-color: var(--accent-border); background: var(--accent-soft); } .calendar-atalho-btn:active { cursor: grabbing; background: var(--accent-soft); } @keyframes calendarToastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } .calendar-toast { animation: calendarToastIn .2s ease; } "}</style>
+        <style>{".calendar-root { --editor-bg: var(--surface); --editor-text: var(--text); --meta-text: var(--text-muted); --editor-border: var(--border-subtle); --meta-border: var(--border-subtle); --meta-bg: var(--fill-subtle); --calendar-input-bg: var(--fill-subtle); --editor-shadow: none; } .calendar-root h1, .calendar-root h2, .calendar-root h3, .calendar-root strong { font-family: inherit !important; } @media (max-width: 760px) { .calendar-agenda-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-content-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-page-title { font-size: 20px !important; } .calendar-date-display { font-size: 14px !important; } .calendar-date-display span { display: none !important; } } .calendar-surface { background: var(--editor-bg) !important; border-color: var(--editor-border) !important; color: var(--editor-text); box-shadow: var(--editor-shadow); } .calendar-muted { color: var(--meta-text) !important; } .calendar-page-title { font-family: inherit !important; font-size: 20px !important; } .calendar-agenda-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; } .calendar-view-dates { padding: 10px; } .calendar-action { transition: transform .15s ease, opacity .15s ease; } .calendar-action:hover { transform: translateY(-1px); } .calendar-create-modal { width: min(760px, 100%) !important; } .calendar-schedule-day { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(210px, 1fr) minmax(230px, 1.1fr); align-items: center; gap: 12px; } .calendar-session-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (max-width: 720px) { .calendar-schedule-day { grid-template-columns: minmax(0, 1fr); gap: 8px; } } .calendar-atalho-btn { background: var(--calendar-input-bg); border: 1.5px dashed var(--editor-border); border-radius: 8px; padding: 8px 12px; cursor: grab; color: var(--meta-text); display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; user-select: none; white-space: nowrap; } .calendar-atalho-btn:hover { color: var(--accent-strong); border-color: var(--accent-border); background: var(--accent-soft); } .calendar-atalho-btn:active { cursor: grabbing; background: var(--accent-soft); } @keyframes calendarToastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } .calendar-toast { animation: calendarToastIn .2s ease; } .calendar-print-sheet { display: none; } @page { size: A4 portrait; margin: 11mm 10mm 12mm; @bottom-right { content: \"página \" counter(page) \" de \" counter(pages); font-size: 8pt; color: #777; } } @media print { body * { visibility: hidden !important; } .calendar-print-sheet, .calendar-print-sheet * { visibility: visible !important; } .calendar-print-sheet { display: block !important; position: absolute; top: 0; left: 0; width: 100%; color: #111; background: #fff; font-family: var(--font-sans); font-size: 9.5pt; line-height: 1.25; } .calendar-print-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 14pt; border-bottom: 2.5pt solid #111; padding-bottom: 6pt; } .calendar-print-title { font-size: 17pt; font-weight: 850; line-height: 1.05; } .calendar-print-team { font-size: 10pt; margin-top: 2pt; } .calendar-print-printed { flex: 0 0 auto; text-align: right; font-size: 8pt; color: #555; padding-top: 2pt; } .calendar-print-printed strong { display: block; font-size: 9pt; color: #111; margin-top: 1pt; } .calendar-print-summary { display: flex; justify-content: space-between; gap: 12pt; margin: 6pt 0 10pt; padding: 5pt 7pt; background: #f2f2f2; border-left: 3pt solid #111; font-size: 8.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-month { margin-bottom: 12pt; } .calendar-print-month-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; background: #111; color: #fff; padding: 5pt 8pt; margin-bottom: 7pt; break-after: avoid; page-break-after: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-month-title { font-size: 11.5pt; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; } .calendar-print-month-meta { flex: 0 0 auto; font-size: 8pt; color: #ddd; text-align: right; } .calendar-print-day { border: 1pt solid #c9c9c9; border-radius: 4pt; margin-bottom: 7pt; } .calendar-print-day-head { display: flex; align-items: center; gap: 8pt; background: #ececec; border-bottom: 1pt solid #c9c9c9; padding: 4pt 7pt; break-after: avoid; page-break-after: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-day-number { flex: 0 0 auto; min-width: 24pt; text-align: center; background: #fff; border: 1pt solid #aaa; border-radius: 3pt; padding: 1pt 0; font-size: 14pt; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; } .calendar-print-day-title { font-size: 10pt; font-weight: 750; } .calendar-print-day-title::first-letter { text-transform: uppercase; } .calendar-print-day-count { flex: 0 0 auto; margin-left: auto; background: #fff; border: 1pt solid #bbb; border-radius: 999pt; padding: 1pt 6pt; font-size: 8pt; color: #444; white-space: nowrap; } .calendar-print-appointment { display: grid; grid-template-columns: 48pt minmax(0, 1fr); gap: 8pt; padding: 4.5pt 7pt; border-bottom: 1pt solid #e3e3e3; break-inside: avoid; page-break-inside: avoid; } .calendar-print-appointment-alt { background: #f1f1f1; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-appointment:last-child { border-bottom: none; } .calendar-print-time { font-size: 9.5pt; font-weight: 800; font-variant-numeric: tabular-nums; padding-top: 1pt; } .calendar-print-time-empty { color: #888; font-weight: 400; } .calendar-print-patient { font-size: 10pt; font-weight: 750; overflow-wrap: anywhere; } .calendar-print-meta { font-size: 9pt; color: #333; margin-top: 1pt; overflow-wrap: anywhere; } .calendar-print-field-label { font-size: 7pt; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #666; } .calendar-print-gap { margin: 7pt 0; border-top: 1pt dashed #aaa; break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; } } "}</style>
         <div style={{ width: "100%", minWidth: 0, boxSizing: "border-box" }}>
             <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
                 <h1 className="calendar-page-title" style={{ margin: 0, fontSize: 20, letterSpacing: "normal", fontWeight: 700 }}>Agenda - Equipe {teamId}</h1>
@@ -1415,7 +1503,7 @@ export default function CalendarUI() {
                         className="calendar-atalho-btn"
                     >
                         <IconeBookmarkAgenda />
-                        Atalho do Fastmedic
+                        🖨️ imprimir agenda
                     </a>
                     <button type="button" style={buttonStyle} onClick={() => { setTeamId(null); setError(""); setNotice("") }}>Trocar equipe</button>
                 </div>
@@ -1488,6 +1576,7 @@ export default function CalendarUI() {
                         <strong style={{ minWidth: 150, textAlign: "center", textTransform: "capitalize", fontFamily: 'var(--font-display)', fontSize: 16 }}>{calendarView === "month" ? rotuloMes(selectedDate) : new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(new Date(periodDates[0] + "T12:00:00")) + " – " + new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(periodDates[6] + "T12:00:00"))}</strong>
                         <button type="button" aria-label="Próximo período" style={buttonStyle} onClick={() => navigatePeriod(1)}>›</button>
                         <button type="button" style={buttonStyle} onClick={irParaHoje}>Hoje</button>
+                        <button type="button" disabled={printingSchedule} title="Imprimir todos os agendamentos a partir de hoje" style={{ ...buttonStyle, opacity: printingSchedule ? 0.65 : 1, cursor: printingSchedule ? "wait" : "pointer" }} onClick={() => void imprimirAgendaCompleta()}>{printingSchedule ? "Preparando…" : "Imprimir agenda"}</button>
                         <div role="group" aria-label="Visualização do calendário" style={{ display: "flex", marginLeft: "auto", padding: 3, borderRadius: 8, border: "1px solid var(--meta-border, var(--editor-border, #e7e5e4))", background: "var(--meta-bg, rgba(120,113,108,0.1))" }}>
                             <button type="button" aria-pressed={calendarView === "month"} onClick={openMonthView} style={{ ...buttonStyle, minHeight: 30, border: 0, background: calendarView === "month" ? "var(--editor-bg, Canvas)" : "transparent", boxShadow: calendarView === "month" ? "0 1px 3px rgba(0,0,0,.12)" : "none" }}>Mês</button>
                             <button type="button" aria-pressed={calendarView === "week"} onClick={() => setCalendarView("week")} style={{ ...buttonStyle, minHeight: 30, border: 0, background: calendarView === "week" ? "var(--editor-bg, Canvas)" : "transparent", boxShadow: calendarView === "week" ? "0 1px 3px rgba(0,0,0,.12)" : "none" }}>Semana</button>
@@ -1560,6 +1649,64 @@ export default function CalendarUI() {
                 </div>
                 </div>
             </> : null}
+
+            {/* Folha offline: só existe na impressão. Todos os agendamentos
+                futuros do calendário atual, agrupados por mês e dia, com
+                todos os campos — autossuficiente pra consultar sem o site.
+                Salto fora da mesma semana ganha separador explícito. */}
+            {activeCalendar && printAppointments ? <div className="calendar-print-sheet" aria-hidden="true">
+                <div className="calendar-print-header">
+                    <div>
+                        <div className="calendar-print-title">{activeCalendar.name}</div>
+                        <div className="calendar-print-team">Equipe {teamId}</div>
+                    </div>
+                    <div className="calendar-print-printed">
+                        impresso em
+                        <strong>{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date())}</strong>
+                    </div>
+                </div>
+                {printMonths.length ? <>
+                    <div className="calendar-print-summary">
+                        <span><strong>{printAppointments.length}</strong> agendamento{printAppointments.length === 1 ? "" : "s"} em <strong>{printTotalDays}</strong> dia{printTotalDays === 1 ? "" : "s"}</span>
+                        {printFirstDate && printLastDate ? <span>{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dataIsoLocal(printFirstDate))} a {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dataIsoLocal(printLastDate))}</span> : null}
+                    </div>
+                    {printMonths.map((mes, mesIndex) => <React.Fragment key={mes.key}>
+                        {mesIndex > 0 && mes.dias[0]?.salto ? <div className="calendar-print-gap" /> : null}
+                        <section className="calendar-print-month">
+                        <div className="calendar-print-month-head">
+                            <div className="calendar-print-month-title">{mes.label}</div>
+                            <div className="calendar-print-month-meta">
+                                {mes.total} agendamento{mes.total === 1 ? "" : "s"}
+                            </div>
+                        </div>
+                        {mes.dias.map((day, dayIndex) => <React.Fragment key={day.date}>
+                            {dayIndex > 0 && day.salto ? <div className="calendar-print-gap" /> : null}
+                            <section className="calendar-print-day">
+                                <div className="calendar-print-day-head">
+                                    <div className="calendar-print-day-number">{Number(day.date.slice(8, 10))}</div>
+                                    <div className="calendar-print-day-title">{rotuloData(day.date)}</div>
+                                    <div className="calendar-print-day-count">{day.lista.length} agendamento{day.lista.length === 1 ? "" : "s"}</div>
+                                </div>
+                                {day.lista.map((appointment, appointmentIndex) => {
+                                    const assigned = staff.find(person => person.id === appointment.staff_id)
+                                    const linhas = fields
+                                        .filter(field => appointment.custom_values[field.field_key] !== undefined && appointment.custom_values[field.field_key] !== "" && appointment.custom_values[field.field_key] !== null)
+                                        .map(field => ({ label: field.label, value: textoDoCampo(appointment.custom_values[field.field_key]) }))
+                                    return <div key={appointment.id} className={appointmentIndex % 2 === 1 ? "calendar-print-appointment calendar-print-appointment-alt" : "calendar-print-appointment"}>
+                                        <div className={appointment.start_time ? "calendar-print-time" : "calendar-print-time calendar-print-time-empty"}>{appointment.start_time ? rotuloHora(appointment.start_time) : "—"}</div>
+                                        <div>
+                                            <div className="calendar-print-patient">{appointment.patient_name}</div>
+                                            {assigned ? <div className="calendar-print-meta"><span className="calendar-print-field-label">Profissional:</span> {assigned.name}</div> : null}
+                                            {linhas.map(linha => <div key={linha.label} className="calendar-print-meta"><span className="calendar-print-field-label">{linha.label}:</span> {linha.value}</div>)}
+                                        </div>
+                                    </div>
+                                })}
+                            </section>
+                        </React.Fragment>)}
+                        </section>
+                    </React.Fragment>)}
+                </> : <p style={{ fontSize: "9.5pt", marginTop: "10pt" }}>Nenhum agendamento futuro neste calendário.</p>}
+            </div> : null}
         </div>
     </main>
 }

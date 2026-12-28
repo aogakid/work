@@ -1,6 +1,8 @@
 import * as React from "react"
 import { forwardRef, useImperativeHandle } from "react"
 import { useEncaminha } from "../contexts/AppContext"
+import { AVISO_CLIPBOARD_BLOQUEADO, lerClipboard } from "../../lib/clipboard"
+import { AVISO_IA } from "../../lib/anonimizar"
 
 export interface EncaminhaInputActions {
     colarNoInput(): void
@@ -11,19 +13,27 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
     const enc = useEncaminha()
     const [input, setInput] = React.useState("")
     const [isStreaming, setIsStreaming] = React.useState(false)
+    const [avisoColar, setAvisoColar] = React.useState("")
+
+    /* Sem anonimizar no colar: a anonimização roda na borda do envio
+       (lib/encaminhar.ts), com restauração na resposta. */
+    const colarDoClipboard = React.useCallback(async () => {
+        const textoClp = await lerClipboard()
+        if (textoClp === null) {
+            setAvisoColar(AVISO_CLIPBOARD_BLOQUEADO)
+            return
+        }
+        setAvisoColar("")
+        setInput(textoClp)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
 
     React.useEffect(() => {
         enc.textoInput = input
         enc.setTextoInput = setInput
 
-        enc.colarNoInput = async () => {
-            try {
-                const textoClp = await navigator.clipboard.readText()
-                setInput(anonimizar(textoClp))
-            } catch (e) {
-                console.error("Erro ao colar texto:", e)
-            }
-        }
+        enc.colarNoInput = colarDoClipboard
 
         const lidarComColarOuvinte = () => {
             enc.colarNoInput?.()
@@ -53,18 +63,11 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
 
     // Expose actions via useImperativeHandle
     useImperativeHandle(ref, () => ({
-        colarNoInput: async () => {
-            try {
-                const textoClp = await navigator.clipboard.readText()
-                setInput(anonimizar(textoClp))
-            } catch (e) {
-                console.error("Erro ao colar texto:", e)
-            }
-        },
+        colarNoInput: colarDoClipboard,
         executarEncaminhamento: () => {
             enc.executarEncaminhamento?.()
         },
-    }), [enc, setInput])
+    }), [enc, colarDoClipboard])
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -72,20 +75,10 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
             enc.executarEncaminhamento?.()
         }
     }
-    const anonimizar = (texto: string): string => {
-        const match = texto.match(/Id:\s+([^,]+),\s*\d+\s*anos/i)
-        if (!match) return texto
-        const nome = match[1].trim()
-        if (!nome || nome.length < 3) return texto
-        const escaped = nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        return texto.replace(new RegExp(escaped, "gi"), "[Nome do Paciente]")
-    }
-
     const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
         e.preventDefault()
         const texto = e.clipboardData.getData("text/plain")
-        const anonimizado = anonimizar(texto)
-        document.execCommand("insertText", false, anonimizado)
+        document.execCommand("insertText", false, texto)
     }
 
     const totalInput = input.length
@@ -153,12 +146,23 @@ const EncaminhaInput = forwardRef<EncaminhaInputActions>(function EncaminhaInput
             <textarea
                 className="framer-encaminha-textarea"
                 placeholder="cole aqui o prontuário do paciente"
+                aria-label="prontuário do paciente"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => { setInput(e.target.value); if (avisoColar) setAvisoColar("") }}
                 onPaste={handlePaste}
                 onKeyDown={handleKeyDown}
                 disabled={isStreaming}
             />
+            {!avisoColar && (
+                <div style={{ position: "absolute", bottom: "12px", left: "14px", maxWidth: "calc(100% - 120px)", fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-sans)", pointerEvents: "none" }}>
+                    {AVISO_IA}
+                </div>
+            )}
+            {avisoColar && (
+                <div role="alert" style={{ position: "absolute", bottom: "12px", left: "14px", maxWidth: "calc(100% - 120px)", fontSize: "11px", fontWeight: 600, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-line)", borderRadius: "6px", padding: "6px 10px", zIndex: 2, fontFamily: "var(--font-sans)" }}>
+                    {avisoColar}
+                </div>
+            )}
             <div
                 className={`framer-encaminha-counter ${totalInput > 4000 ? "warn" : ""}`}
             >
