@@ -1,8 +1,8 @@
 import * as React from "react"
 import { useEffect, useState } from "react"
 import { useEscala } from "../../lib/escala/estado"
-import { inconsistenciasGlobais } from "../../lib/escala/consultas"
-import { compararMeses, nomeResidenteLista } from "../../lib/escala/tipos"
+import { inconsistenciasGlobais, normalizarBusca } from "../../lib/escala/consultas"
+import { anoResidencia, compararMeses, nomeResidenteLista } from "../../lib/escala/tipos"
 import { entrarComUsuario, perfilAtual, sairEscala, type PerfilEscala } from "../../lib/escala/supabase"
 import { ESTILOS_ESCALA } from "../escala/estilos"
 import { Aviso, Vazio } from "../escala/comum"
@@ -20,11 +20,13 @@ type AbaCoordUi = AbaCoordenacao | "visao-residente"
 
 const ABAS_RESIDENTE: { id: AbaResidente; rotulo: string }[] = [
     { id: "minha-escala", rotulo: "Minha escala" },
+    { id: "visao-geral", rotulo: "Tabela" },
     { id: "opcoes", rotulo: "Encontrar opções" },
     { id: "controle", rotulo: "Requisitos" },
 ]
 
 const ABAS_COORDENACAO: { id: AbaCoordUi; rotulo: string }[] = [
+    { id: "tabela", rotulo: "Tabela" },
     { id: "pendencias", rotulo: "Pendências" },
     { id: "ambulatorios", rotulo: "Ambulatórios" },
     { id: "registro", rotulo: "Residentes" },
@@ -37,24 +39,6 @@ function slugResidente(nome: string): string {
     return partes.length > 1 ? `${partes[0]}-${partes[partes.length - 1]}` : partes[0] || ""
 }
 
-function SeletorEntrada({ onEscolher }: { onEscolher: (modo: Modo) => void }) {
-    return (
-        <section className="escala-acesso escala-acesso-simples" aria-label="Escolha de perfil">
-            <div className="escala-acesso-cartao">
-                <h2 className="escala-secao-titulo">Entrar na escala</h2>
-                <div className="escala-grade-2">
-                    <button type="button" className="escala-cartao escala-cartao-destaque" onClick={() => onEscolher("residente")} style={{ textAlign: "left", cursor: "pointer" }}>
-                        <h3 className="escala-cartao-titulo">Sou residente</h3>
-                    </button>
-                    <button type="button" className="escala-cartao" onClick={() => onEscolher("coordenacao")} style={{ textAlign: "left", cursor: "pointer" }}>
-                        <h3 className="escala-cartao-titulo">Sou coordenador</h3>
-                    </button>
-                </div>
-            </div>
-        </section>
-    )
-}
-
 function AcessoResidente({ residentes, residenteId, onSelecionar, onEntrar, onVoltar }: {
     residentes: import("../../lib/escala/tipos").Residente[]
     residenteId: string
@@ -62,18 +46,37 @@ function AcessoResidente({ residentes, residenteId, onSelecionar, onEntrar, onVo
     onEntrar: () => void
     onVoltar: () => void
 }) {
+    const [busca, setBusca] = useState("")
     const ativos = residentes.filter((r) => r.cohort === "R1" || r.cohort === "R2" || r.cohort === "R3").slice().sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto, "pt-BR"))
+    const termo = normalizarBusca(busca)
+    const filtrados = ativos.filter((item) => normalizarBusca(`${item.nomeCompleto} ${item.cohort}`).includes(termo))
+
+    function aoBuscar(valor: string) {
+        setBusca(valor)
+        const selecionado = ativos.find((item) => item.id === residenteId)
+        if (selecionado && !normalizarBusca(`${selecionado.nomeCompleto} ${selecionado.cohort}`).includes(normalizarBusca(valor))) onSelecionar("")
+    }
+
+    function aoTeclarBusca(evento: React.KeyboardEvent<HTMLInputElement>) {
+        if (evento.key === "Enter" && residenteId) onEntrar()
+    }
+
     return (
         <section className="escala-acesso escala-acesso-simples" aria-label="Acesso do residente">
             <div className="escala-acesso-cartao">
                 <h2 className="escala-secao-titulo">Sou residente</h2>
                 <label className="escala-campo-grupo">
                     <span className="escala-campo-rotulo">Nome</span>
-                    <select className="escala-campo" value={residenteId} onChange={(evento) => onSelecionar(evento.target.value)} autoFocus>
+                    <input className="escala-campo" type="search" inputMode="search" autoComplete="off" placeholder="Buscar nome" value={busca} onChange={(evento) => aoBuscar(evento.target.value)} onKeyDown={aoTeclarBusca} autoFocus />
+                </label>
+                <label className="escala-campo-grupo">
+                    <span className="escala-campo-rotulo">Residente</span>
+                    <select className="escala-campo" value={residenteId} onChange={(evento) => onSelecionar(evento.target.value)}>
                         <option value="">Selecione</option>
-                        {ativos.map((item) => (
+                        {filtrados.map((item) => (
                             <option key={item.id} value={item.id}>{nomeResidenteLista(item, ativos)}</option>
                         ))}
+                        {filtrados.length === 0 ? <option value="" disabled>Nenhum nome encontrado</option> : null}
                     </select>
                 </label>
                 <div className="escala-linha">
@@ -154,7 +157,8 @@ export default function EscalaUI() {
     const [residenteId, setResidenteId] = useState("")
     const [mesId, setMesId] = useState("")
     const [abaResidente, setAbaResidente] = useState<AbaResidente>("minha-escala")
-    const [abaCoordenacao, setAbaCoordenacao] = useState<AbaCoordUi>("pendencias")
+    const [abaCoordenacao, setAbaCoordenacao] = useState<AbaCoordUi>("tabela")
+    const [abaOrigemFicha, setAbaOrigemFicha] = useState<AbaCoordUi | null>(null)
 
     const meses = acervo.meses.slice().sort(compararMeses)
     const agora = new Date()
@@ -211,6 +215,30 @@ export default function EscalaUI() {
         }
     }, [])
 
+    useEffect(() => {
+        const aoTeclar = (evento: KeyboardEvent) => {
+            const cmdK = (evento.key === "k" || evento.key === "K") && (evento.metaKey || evento.ctrlKey) && !evento.altKey
+            if (!cmdK) {
+                if (evento.key !== "/" || evento.ctrlKey || evento.metaKey || evento.altKey) return
+                const alvo = evento.target as HTMLElement | null
+                if (alvo) {
+                    const tag = alvo.tagName
+                    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || alvo.isContentEditable) return
+                }
+            }
+            const campos = document.querySelectorAll('input[data-escala-busca="true"]')
+            if (campos.length === 0) return
+            const campo = campos[campos.length - 1] as HTMLInputElement
+            evento.preventDefault()
+            campo.focus()
+            campo.select()
+        }
+        window.addEventListener("keydown", aoTeclar)
+        return () => {
+            window.removeEventListener("keydown", aoTeclar)
+        }
+    }, [])
+
     const liberarAcesso = () => {
         perfilAtual().then((perfil) => {
             if (perfil && perfil.role === "coordinator") setCoordenador(perfil)
@@ -223,7 +251,8 @@ export default function EscalaUI() {
         setCoordenador(null)
         setAcessoLiberado(false)
         setModo(null)
-        setAbaCoordenacao("pendencias")
+        setAbaCoordenacao("tabela")
+        setAbaOrigemFicha(null)
         setResidenteConfirmado(false)
         setResidenteId("")
         setAbaResidente("minha-escala")
@@ -245,10 +274,15 @@ export default function EscalaUI() {
     }
 
     const verResidente = (id: string) => {
+        if (abaCoordenacao !== "visao-residente") setAbaOrigemFicha(abaCoordenacao)
         setResidenteId(id)
         setAbaResidente("minha-escala")
         setAbaCoordenacao("visao-residente")
     }
+
+    const abaOrigemEfetiva: AbaCoordUi = abaOrigemFicha && abaOrigemFicha !== "visao-residente" ? abaOrigemFicha : "registro"
+    const rotuloAbaOrigem = ABAS_COORDENACAO.find((aba) => aba.id === abaOrigemEfetiva)?.rotulo || "Residentes"
+    const voltarDaFicha = () => setAbaCoordenacao(abaOrigemEfetiva)
 
     const trocarAbaCoordenacao = (aba: AbaCoordUi) => {
         setAbaCoordenacao(aba)
@@ -272,17 +306,51 @@ export default function EscalaUI() {
     }))
 
     const semDados = !carregandoFonte && meses.length === 0
+    const mesesJanela = meses.filter(anoResidencia)
+    const mesVisao = acervo.meses.find((item) => item.id === mesEfetivo)
+    const indiceMesVisao = mesVisao ? mesesJanela.findIndex((item) => item.id === mesVisao.id) : -1
+    const abaLarga = (!carregandoFonte && !semDados) && (
+        modo === null
+        || (modo === "residente" && residenteConfirmado && abaResidente === "visao-geral")
+        || (modo === "coordenacao" && acessoLiberado && (
+            abaCoordenacao === "tabela"
+            || abaCoordenacao === "ambulatorios"
+            || abaCoordenacao === "catalogo"
+            || abaCoordenacao === "registro"
+            || abaCoordenacao === "controle"
+            || (abaCoordenacao === "visao-residente" && abaResidente === "visao-geral")
+        ))
+    )
+
+    const irMesAnteriorVisao = () => {
+        const anterior = indiceMesVisao > 0 ? mesesJanela[indiceMesVisao - 1] : undefined
+        if (anterior) setMesId(anterior.id)
+    }
+    const irMesProximoVisao = () => {
+        const proximo = indiceMesVisao >= 0 ? mesesJanela[indiceMesVisao + 1] : undefined
+        if (proximo) setMesId(proximo.id)
+    }
 
     return (
-        <div className="escala-app">
+        <div className={`escala-app${abaLarga ? " escala-app-larga" : ""}`}>
             <style dangerouslySetInnerHTML={{ __html: ESTILOS_ESCALA }} />
 
             <header className="escala-cabecalho">
                 <div className="escala-marca">
-                    <span className="escala-marca-kicker">MFC-CE · Residência em Medicina de Família e Comunidade</span>
+                    <span className="escala-marca-kicker">MFC-CE</span>
                     <h1 className="escala-titulo">Escala ambulatorial</h1>
                 </div>
                 <div className="escala-cabecalho-acoes">
+                    {modo === null && !carregandoFonte && !semDados ? (
+                        <>
+                            <button type="button" className="escala-botao escala-botao-suave escala-botao-pequeno" onClick={() => setModo("residente")}>
+                                Sou residente
+                            </button>
+                            <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={() => setModo("coordenacao")}>
+                                Sou coordenador
+                            </button>
+                        </>
+                    ) : null}
                     {modo === "residente" && residenteConfirmado ? (
                         <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={sairResidente}>
                             Trocar perfil
@@ -333,20 +401,20 @@ export default function EscalaUI() {
 
             {!carregandoFonte && !semDados && modo === null ? (
                 <>
-                    <SeletorEntrada onEscolher={setModo} />
-                    {(() => {
-                        const mes = acervo.meses.find((item) => item.id === mesEfetivo)
-                        const ordenados = acervo.meses.slice().sort(compararMeses)
-                        const indice = mes ? ordenados.findIndex((item) => item.id === mes.id) : -1
-                        return mes ? (
-                            <>
-                                <section className="escala-secao escala-secao-plana" aria-label="Mês da visão geral">
-                                    <NavegadorMes mes={mes} onAnterior={() => ordenados[indice - 1] && setMesId(ordenados[indice - 1].id)} onProximo={() => ordenados[indice + 1] && setMesId(ordenados[indice + 1].id)} />
-                                </section>
-                                <VisaoGeral acervo={acervo} mesId={mesEfetivo} />
-                            </>
-                        ) : null
-                    })()}
+                    {mesVisao ? (
+                        <>
+                            <section className="escala-secao escala-secao-plana escala-sticky-mes" aria-label="Mês da visão geral">
+                                <NavegadorMes
+                                    mes={mesVisao}
+                                    meses={mesesJanela}
+                                    onSelecionarMes={trocarMes}
+                                    onAnterior={irMesAnteriorVisao}
+                                    onProximo={irMesProximoVisao}
+                                />
+                            </section>
+                            <VisaoGeral acervo={acervo} mesId={mesEfetivo} />
+                        </>
+                    ) : null}
                 </>
             ) : null}
 
@@ -396,21 +464,24 @@ export default function EscalaUI() {
                 <>
                     <nav className="ui-tabs escala-abas-grupos" aria-label="Seções da coordenação">
                         {abasCoordenacao.map((aba) => (
-                            <React.Fragment key={aba.id}>
                             <button
                                 key={aba.id}
                                 type="button"
                                 className="ui-tab"
-                                aria-pressed={abaCoordenacao === aba.id || (aba.id === "registro" && abaCoordenacao === "visao-residente")}
+                                aria-pressed={abaCoordenacao === aba.id || (abaCoordenacao === "visao-residente" && aba.id === abaOrigemEfetiva)}
                                 onClick={() => trocarAbaCoordenacao(aba.id)}
                             >
                                 {aba.rotulo}
                             </button>
-                            </React.Fragment>
                         ))}
                     </nav>
                     {abaCoordenacao === "visao-residente" ? (
                         <>
+                            <div className="escala-linha">
+                                <button type="button" className="escala-botao escala-botao-fantasma escala-botao-pequeno" onClick={voltarDaFicha}>
+                                    ← Voltar para {rotuloAbaOrigem}
+                                </button>
+                            </div>
                             <nav className="ui-tabs" aria-label="Seções da ficha do residente">
                                 {ABAS_RESIDENTE.map((aba) => (
                                     <button

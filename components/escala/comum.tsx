@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useId } from "react"
+import { useEffect, useId, useState } from "react"
 import type { Mes } from "../../lib/escala/tipos"
 import { DIAS_SEMANA, rotuloDiaSemana } from "../../lib/escala/tipos"
 import type { ContagemTurno, SituacaoSlot } from "../../lib/escala/consultas"
@@ -26,6 +26,12 @@ export type NomeIcone =
     | "predio"
     | "lista"
     | "sincronizar"
+    | "download"
+    | "imprimir"
+    | "cadeado"
+    | "cadeado-aberto"
+    | "mais-vertical"
+    | "fechar-x"
 
 interface PropsIcone {
     nome: NomeIcone
@@ -95,6 +101,24 @@ export function Icone({ nome, tamanho = 16 }: PropsIcone) {
     if (nome === "lista") {
         return <svg {...comum}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></svg>
     }
+    if (nome === "download") {
+        return <svg {...comum}><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+    }
+    if (nome === "imprimir") {
+        return <svg {...comum}><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" /><rect x="7" y="14" width="10" height="6" rx="1" /></svg>
+    }
+    if (nome === "cadeado") {
+        return <svg {...comum}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+    }
+    if (nome === "cadeado-aberto") {
+        return <svg {...comum}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.6-1.7" /></svg>
+    }
+    if (nome === "mais-vertical") {
+        return <svg {...comum}><circle cx="12" cy="5" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="19" r="1.2" fill="currentColor" /></svg>
+    }
+    if (nome === "fechar-x") {
+        return <svg {...comum}><path d="M6 6 18 18M18 6 6 18" /></svg>
+    }
     return <svg {...comum}><path d="M20 11a8 8 0 1 0-2.3 6.3" /><path d="M20 5v6h-6" /></svg>
 }
 
@@ -150,27 +174,146 @@ export function MedidorCapacidade({ ocupadas, capacidade, situacao }: {
 
 /* ── Navegação de mês ──────────────────────────────────────────────── */
 
-export function NavegadorMes({ mes, onAnterior, onProximo, extra }: {
+function rotuloCurtoMes(mes: Mes): string {
+    const partes = mes.rotulo.split("/")
+    const nome = (partes[0] || "").slice(0, 3)
+    const ano = partes[1] || String(mes.ano).slice(2)
+    return `${nome}/${ano}`
+}
+
+export function NavegadorMes({ mes, meses, onSelecionarMes, onAnterior, onProximo, extra, onAlternarFechamentoMes }: {
     mes: Mes
+    meses?: Mes[]
+    onSelecionarMes?: (mesId: string) => void
     onAnterior: () => void
     onProximo: () => void
     extra?: React.ReactNode
+    onAlternarFechamentoMes?: (mes: Mes) => void
 }) {
+    const temFaixa = Boolean(meses && meses.length > 0 && onSelecionarMes)
+    const [menuAberto, setMenuAberto] = useState(false)
+    const [confirmando, setConfirmando] = useState(false)
+    const mesFechado = mes.estado === "closed"
+
+    useEffect(() => {
+        if (!menuAberto) return
+        const aoTeclar = (evento: KeyboardEvent) => {
+            if (evento.key === "Escape") {
+                setMenuAberto(false)
+                setConfirmando(false)
+            }
+        }
+        window.addEventListener("keydown", aoTeclar)
+        return () => window.removeEventListener("keydown", aoTeclar)
+    }, [menuAberto])
+
+    const fecharMenu = () => {
+        setMenuAberto(false)
+        setConfirmando(false)
+    }
+    const alternarMenu = () => {
+        setMenuAberto((atual) => !atual)
+        setConfirmando(false)
+    }
+    const confirmarFechamento = () => {
+        if (!onAlternarFechamentoMes) return
+        onAlternarFechamentoMes(mes)
+        fecharMenu()
+    }
+    const pedirConfirmacao = () => setConfirmando(true)
+
     return (
         <div className="escala-navegacao-mes">
-            <div className="escala-linha">
+            <div className={`escala-navegacao-setas${temFaixa ? " escala-navegacao-so-mobile" : ""}`}>
                 <button type="button" className="escala-botao escala-botao-icone escala-botao-pequeno" onClick={onAnterior} aria-label="Mês anterior" title="Mês anterior">
                     <Icone nome="seta-esquerda" tamanho={15} />
                 </button>
                 <div className="escala-navegacao-titulo">
-                    <h3 className="escala-navegacao-mes-nome">{mes.rotulo}</h3>
-
+                    <h3 className="escala-navegacao-mes-nome">
+                        {mes.rotulo}{mesFechado ? " (fechado)" : ""}
+                    </h3>
                 </div>
                 <button type="button" className="escala-botao escala-botao-icone escala-botao-pequeno" onClick={onProximo} aria-label="Próximo mês" title="Próximo mês">
                     <Icone nome="seta-direita" tamanho={15} />
                 </button>
             </div>
-            {extra ? <div className="escala-linha">{extra}</div> : null}
+            {temFaixa && meses && onSelecionarMes ? (
+                <nav className="escala-faixa-meses" aria-label="Selecionar mês">
+                    {meses.map((item) => {
+                        const ativo = item.id === mes.id
+                        const fechadoItem = item.estado === "closed"
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                className={`escala-mes-botao${fechadoItem ? " escala-mes-botao-fechado" : ""}`}
+                                aria-current={ativo ? "true" : undefined}
+                                title={fechadoItem ? `${item.rotulo} (fechado)` : item.rotulo}
+                                onClick={() => onSelecionarMes(item.id)}
+                            >
+                                {fechadoItem ? <Icone nome="cadeado" tamanho={11} /> : null}
+                                {rotuloCurtoMes(item)}
+                            </button>
+                        )
+                    })}
+                </nav>
+            ) : null}
+            {extra || onAlternarFechamentoMes ? (
+                <div className="escala-linha">
+                    {extra}
+                    {onAlternarFechamentoMes ? (
+                        <div className="escala-menu-mes">
+                            <button
+                                type="button"
+                                className="escala-botao escala-botao-icone escala-botao-pequeno"
+                                aria-label={`Opções de ${mes.rotulo}`}
+                                aria-expanded={menuAberto}
+                                title={`Opções de ${mes.rotulo}`}
+                                onClick={alternarMenu}
+                            >
+                                <Icone nome="mais-vertical" tamanho={15} />
+                            </button>
+                            {menuAberto ? (
+                                <>
+                                    <div className="escala-popover-fundo" onClick={fecharMenu} />
+                                    <div className="escala-menu-mes-popover" role="menu" aria-label={`Ações para ${mes.rotulo}`}>
+                                        <span className="escala-menu-mes-cabecalho">
+                                            {mes.rotulo}{mesFechado ? " · fechado" : " · aberto"}
+                                        </span>
+                                        {!confirmando ? (
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                className={`escala-menu-mes-item${mesFechado ? "" : " escala-menu-mes-item-perigo"}`}
+                                                onClick={pedirConfirmacao}
+                                            >
+                                                <Icone nome={mesFechado ? "cadeado-aberto" : "cadeado"} tamanho={14} />
+                                                {mesFechado ? `Reabrir ${mes.rotulo}` : `Fechar ${mes.rotulo}`}
+                                            </button>
+                                        ) : (
+                                            <div className="escala-menu-mes-confirmar">
+                                                <span className="escala-texto-mini">
+                                                    {mesFechado ? `Reabrir ${mes.rotulo}?` : `Fechar ${mes.rotulo}?`}
+                                                </span>
+                                                <div className="escala-linha">
+                                                    <button type="button" className="escala-botao escala-botao-pequeno" onClick={fecharMenu}>Cancelar</button>
+                                                    <button
+                                                        type="button"
+                                                        className={`escala-botao escala-botao-pequeno ${mesFechado ? "escala-botao-primario" : "escala-botao-perigo"}`}
+                                                        onClick={confirmarFechamento}
+                                                    >
+                                                        {mesFechado ? "Reabrir" : "Fechar"}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </>
+                            ) : null}
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
         </div>
     )
 }

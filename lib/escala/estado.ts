@@ -119,6 +119,13 @@ export interface AcoesEscala {
     }) => string | null
     decidirTroca: (id: string, aprovado: boolean, nota: string) => string | null
     alocar: (residenteId: string, slotId: string, mesId: string, observacao?: string) => string | null
+    moverAlocacao: (dados: {
+        residenteId: string
+        slotDestinoId: string
+        mesId: string
+        alocacaoRemoverIds: string[]
+        observacao?: string
+    }) => string | null
     atualizarObservacaoAlocacao: (alocacaoId: string, observacao: string) => void
     definirServicoExterno: (residenteId: string, mesId: string, status: StatusResidente | null) => string | null
     atribuirNomeBruto: (alocacaoId: string, residenteId: string) => string | null
@@ -198,7 +205,7 @@ function substituirStatus(
     }]
 }
 
-const STATUS_EXTERNOS: StatusResidente[] = ["vacation", "vacation_rotation", "pics_surgery", "elective", "leave", "palliative_care"]
+const STATUS_EXTERNOS: StatusResidente[] = ["vacation", "vacation_rotation", "pics_surgery", "elective", "leave", "palliative_care", "immersion"]
 
 function statusExternoDoMes(residentesMes: AcervoEscala["residentesMes"], residenteId: string, mesId: string) {
     return residentesMes.find((linha) => linha.residenteId === residenteId && linha.mesId === mesId && STATUS_EXTERNOS.includes(linha.status))
@@ -487,6 +494,121 @@ export function useEscala(): EstadoEscala {
                 ...atual.auditoria,
             ],
         }))
+        return null
+    }
+
+    const moverAlocacao = (dados: {
+        residenteId: string
+        slotDestinoId: string
+        mesId: string
+        alocacaoRemoverIds: string[]
+        observacao?: string
+    }): string | null => {
+        const mes = acervo.meses.find((item) => item.id === dados.mesId)
+        const slot = acervo.slots.find((item) => item.id === dados.slotDestinoId)
+        const residente = acervo.residentes.find((item) => item.id === dados.residenteId)
+        if (!mes || !slot || !residente) return "Dados incompletos."
+        if (mes.estado === "closed") return "O mês está fechado."
+        if (!slot.ativo) return "O ambulatório está inativo."
+        const estadoSlot = acervo.slotsMes.find((item) => item.slotId === slot.id && item.mesId === mes.id)?.estado || "open"
+        if (estadoSlot === "closed") return "O ambulatório está fechado neste mês."
+
+        const removerSet = new Set(dados.alocacaoRemoverIds)
+        const ocupacoesRestantes = acervo.alocacoes.filter((item) => (
+            item.mesId === mes.id
+            && item.slotId === slot.id
+            && !removerSet.has(item.id)
+        ))
+        const capOverride = acervo.slotsMes.find((item) => item.slotId === slot.id && item.mesId === mes.id)?.capacidadeSubstituida
+        const capacidade = capOverride || slot.capacidade
+        if (ocupacoesRestantes.length >= capacidade) {
+            return "Sem vaga no destino; escolha quem substituir."
+        }
+
+        const jaNoMesmoSlot = ocupacoesRestantes.some((item) => item.residenteId === residente.id)
+        if (jaNoMesmoSlot) return "Residente já está neste ambulatório neste mês."
+
+        const alocacoesRestantesResidente = acervo.alocacoes.filter((item) => (
+            item.mesId === mes.id
+            && item.residenteId === residente.id
+            && !removerSet.has(item.id)
+        ))
+        const conflitoTurno = alocacoesRestantesResidente.some((item) => {
+            const outro = acervo.slots.find((s) => s.id === item.slotId)
+            return Boolean(outro && outro.diaSemana === slot.diaSemana && outro.turno === slot.turno)
+        })
+        if (conflitoTurno) return "Já existe outra alocação do residente no mesmo turno."
+        if (alocacoesRestantesResidente.length > 0 && residente.variante !== "taua") {
+            return "Residente já tem outro ambulatório neste mês."
+        }
+
+        const removidas = acervo.alocacoes.filter((item) => removerSet.has(item.id))
+        const observacaoLimpa = (dados.observacao || "").trim() || null
+        const novaAlocacao: Alocacao = {
+            id: novoId(),
+            residenteId: residente.id,
+            slotId: slot.id,
+            mesId: mes.id,
+            nomeBruto: null,
+            origem: "coordenacao",
+            observacao: observacaoLimpa,
+        }
+
+        removidas.forEach((item) => {
+            removerAlocacaoSupabase(item.id).catch((erro) => registrarFalha("Remoção na movimentação", erro))
+        })
+        criarAlocacaoSupabase(novaAlocacao.id, residente.id, slot.id, mes.id, "coordenacao", novaAlocacao.observacao)
+            .catch((erro) => registrarFalha("Nova alocação na movimentação", erro))
+        if (!statusExternoDoMes(acervo.residentesMes, residente.id, mes.id)) {
+            atualizarStatusSupabase(residente.id, mes.id, "rotation", slot.nome)
+                .catch((erro) => registrarFalha("Status do residente", erro))
+        }
+        const alocacoesPrevistas = [...acervo.alocacoes.filter((item) => !removerSet.has(item.id)), novaAlocacao]
+        const deslocadosSemAlocacao: string[] = []
+        removidas.forEach((item) => {
+            if (!item.residenteId || item.residenteId === residente.id) return
+            const aindaTem = alocacoesPrevistas.some((a) => a.residenteId === item.residenteId && a.mesId === mes.id)
+            const externo = statusExternoDoMes(acervo.residentesMes, item.residenteId, mes.id)
+            if (!aindaTem && !externo && !deslocadosSemAlocacao.includes(item.residenteId)) {
+                deslocadosSemAlocacao.push(item.residenteId)
+                atualizarStatusSupabase(item.residenteId, mes.id, "unregistered", null)
+                    .catch((erro) => registrarFalha("Status do residente", erro))
+            }
+        })
+
+        const detalheRemovidas = removidas.map((item) => {
+            const s = acervo.slots.find((sl) => sl.id === item.slotId)
+            const r = item.residenteId ? acervo.residentes.find((re) => re.id === item.residenteId) : undefined
+            if (item.residenteId === residente.id) return `saiu de ${s?.servico || "ambulatório"}`
+            return `substituiu ${r?.nomeCompleto || item.nomeBruto || "residente"}`
+        }).join(" · ")
+        const entradaAuditoria = auditar(
+            ator,
+            removidas.length > 0 ? "Moveu/substituiu residente" : "Alocou residente",
+            "allocation",
+            novaAlocacao.id,
+            `${residente.nomeCompleto} → ${slot.servico} · ${mes.rotulo}${detalheRemovidas ? ` (${detalheRemovidas})` : ""}${observacaoLimpa ? ` [${observacaoLimpa}]` : ""}`,
+        )
+
+        setAcervo((atual) => {
+            const alocacoes = [...atual.alocacoes.filter((item) => !removerSet.has(item.id)), novaAlocacao]
+            let residentesMes = statusExternoDoMes(atual.residentesMes, residente.id, mes.id)
+                ? atual.residentesMes
+                : substituirStatus(atual.residentesMes, residente.id, mes.id, "rotation", slot.nome)
+            deslocadosSemAlocacao.forEach((idDeslocado) => {
+                const aindaTem = alocacoes.some((a) => a.residenteId === idDeslocado && a.mesId === mes.id)
+                const externo = statusExternoDoMes(residentesMes, idDeslocado, mes.id)
+                if (!aindaTem && !externo) {
+                    residentesMes = substituirStatus(residentesMes, idDeslocado, mes.id, "unregistered", null)
+                }
+            })
+            return {
+                ...atual,
+                alocacoes,
+                residentesMes,
+                auditoria: [entradaAuditoria, ...atual.auditoria],
+            }
+        })
         return null
     }
 
@@ -902,6 +1024,7 @@ export function useEscala(): EstadoEscala {
             criarTroca,
             decidirTroca,
             alocar,
+            moverAlocacao,
             atualizarObservacaoAlocacao,
             definirServicoExterno,
             atribuirNomeBruto,

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useMemo, useState } from "react"
-import type { AcervoEscala, Mes, Slot, TipoServico } from "../../lib/escala/tipos"
+import type { AcervoEscala, Mes, TipoServico } from "../../lib/escala/tipos"
 import {
     TIPO_ROTULO,
     TROCA_ROTULO,
@@ -26,6 +26,7 @@ import {
     timelineDoResidente,
     alocacoesDoResidenteNoMes,
 } from "../../lib/escala/consultas"
+import { TabelaEscala } from "./tabela-escala"
 import {
     Aviso,
     Campo,
@@ -111,6 +112,18 @@ const TIPO_TIMELINE_ROTULO: Record<TipoMes, string> = {
     divergente: "divergente",
     vazio: "sem registro",
 }
+
+const TIPOS_TIMELINE_ORDEM: TipoMes[] = [
+    "ambulatorio",
+    "ferias",
+    "eletivo",
+    "pics",
+    "paliativos",
+    "imersao",
+    "licenca",
+    "divergente",
+    "vazio",
+]
 
 function mesesDaJanela(acervo: AcervoEscala): Mes[] {
     return acervo.meses.filter((mes) => mesNaJanela(mes) && anoResidencia(mes)).slice().sort(compararMeses)
@@ -649,10 +662,12 @@ function MeuControle({ acervo, residenteId }: { acervo: AcervoEscala; residenteI
                         ))}
                     </div>
                     <ul className="escala-legenda">
-                        <li><span className="escala-legenda-marca" data-tipo="ambulatorio" />ambulatório</li>
-                        <li><span className="escala-legenda-marca" data-tipo="ferias" />férias</li>
-                        <li><span className="escala-legenda-marca" data-tipo="pics" />PICS / cirurgia</li>
-                        <li><span className="escala-legenda-marca" data-tipo="vazio" />sem registro</li>
+                        {TIPOS_TIMELINE_ORDEM.map((tipo) => (
+                            <li key={tipo}>
+                                <span className="escala-legenda-marca" data-tipo={tipo} />
+                                {TIPO_TIMELINE_ROTULO[tipo]}
+                            </li>
+                        ))}
                     </ul>
 
                 </section>
@@ -664,138 +679,7 @@ function MeuControle({ acervo, residenteId }: { acervo: AcervoEscala; residenteI
 /* ── Visão geral ───────────────────────────────────────────────────── */
 
 export function VisaoGeral({ acervo, mesId }: { acervo: AcervoEscala; mesId: string }) {
-    const meses = mesesDaJanela(acervo)
-    const mesAtual = acervo.meses.find((item) => item.id === mesId) || meses[0]
-    const [servico, setServico] = useState("")
-    const [local, setLocal] = useState("")
-    const [tipo, setTipo] = useState<TipoServico | "todos">("todos")
-    const [turnos, setTurnos] = useState<string[]>([])
-
-    const servicos = areasDisponiveis(acervo)
-    const locais = locaisDisponiveis(acervo)
-    const contagens = mesAtual ? contagensPorTurno(acervo, mesAtual.id) : []
-    const slots = acervo.slots.filter((slot) => {
-        if (!slot.ativo) return false
-        if (servico && slot.servico !== servico) return false
-        if (local && slot.local !== local) return false
-        if (tipo !== "todos" && slot.tipo !== tipo) return false
-        if (turnos.length > 0 && !turnos.includes(`${slot.diaSemana}-${slot.turno}`)) return false
-        return true
-    }).slice().sort((a, b) => a.diaSemana - b.diaSemana || a.turno.localeCompare(b.turno) || a.servico.localeCompare(b.servico, "pt-BR"))
-    const moradores = new Map(acervo.residentes.map((residente) => [residente.id, residente]))
-    const grupos: { diaSemana: number; turno: "morning" | "afternoon"; slots: Slot[] }[] = []
-    slots.forEach((slot) => {
-        const ultimo = grupos[grupos.length - 1]
-        if (ultimo && ultimo.diaSemana === slot.diaSemana && ultimo.turno === slot.turno) ultimo.slots.push(slot)
-        else grupos.push({ diaSemana: slot.diaSemana, turno: slot.turno, slots: [slot] })
-    })
-
-    const limparFiltros = () => {
-        setServico("")
-        setLocal("")
-        setTipo("todos")
-        setTurnos([])
-    }
-    const alternarTurno = (chave: string) => {
-        setTurnos((atuais) => (atuais.includes(chave) ? atuais.filter((item) => item !== chave) : [...atuais, chave]))
-    }
-
-    return (
-        <div className="escala-conteudo">
-            <section className="escala-secao">
-                <GradeSemana contagens={contagens} selecionados={turnos} onAlternar={alternarTurno} />
-                <div className="escala-filtros">
-                    <Campo rotulo="Serviço">
-                        <select className="escala-campo" value={servico} onChange={(evento) => setServico(evento.target.value)}>
-                            <option value="">Todos os serviços</option>
-                            {servicos.map((item) => <option key={item} value={item}>{item}</option>)}
-                        </select>
-                    </Campo>
-                    <Campo rotulo="Local">
-                        <select className="escala-campo" value={local} onChange={(evento) => setLocal(evento.target.value)}>
-                            <option value="">Todos os locais</option>
-                            {locais.map((item) => <option key={item} value={item}>{item}</option>)}
-                        </select>
-                    </Campo>
-                    <Campo rotulo="Tipo">
-                        <select className="escala-campo" value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoServico | "todos")}>
-                            <option value="todos">Obrigatórios e opcionais</option>
-                            <option value="mandatory">Obrigatório</option>
-                            <option value="optional">Opcional</option>
-                        </select>
-                    </Campo>
-                    <button type="button" className="escala-botao escala-botao-fantasma" onClick={limparFiltros}>Limpar filtros</button>
-                </div>
-            </section>
-
-            <section className="escala-secao">
-                <div className="escala-secao-topo">
-                    <div className="escala-secao-cabecalho">
-                        <h3 className="escala-secao-titulo">Ambulatórios ao longo da residência</h3>
-                    </div>
-                </div>
-                {slots.length === 0 ? (
-                    <Vazio titulo="Nenhum ambulatório com esses filtros" texto="" />
-                ) : (
-                    <div className="escala-tabela-rolagem">
-                        <table className="escala-tabela escala-tabela-visao-geral">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Ambulatório</th>
-                                    <th scope="col">Dia e turno</th>
-                                    <th scope="col">Local</th>
-                                    <th scope="col">Capacidade</th>
-                                    {meses.map((item) => <th key={item.id} scope="col">{item.rotulo}</th>)}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {grupos.map((grupo) => (
-                                    <React.Fragment key={`${grupo.diaSemana}-${grupo.turno}`}>
-                                        <tr className="escala-tabela-grupo"><td colSpan={4 + meses.length}>{rotuloDiaSemana(grupo.diaSemana)} · {rotuloTurno(grupo.turno)}</td></tr>
-                                        {grupo.slots.map((slot) => (
-                                            <tr key={slot.id} className="escala-linha-local" style={{ "--local-cor": acervo.locais.find((item) => item.nome === slot.local)?.cor || "var(--border-strong)" } as React.CSSProperties}>
-                                                <td className="escala-celula-nome">
-                                                    <div className="escala-linha" style={{ gap: "var(--space-2)" }}>
-                                                        <span>{slot.servico}</span>
-                                                        <Chip tom={slot.tipo === "mandatory" ? "acento" : "neutro"}>{TIPO_ROTULO[slot.tipo]}</Chip>
-                                                    </div>
-                                                </td>
-                                                <td>{rotuloDiaSemana(slot.diaSemana)}, {slot.turno === "morning" ? "M" : "T"}{slot.horaInicio ? ` · ${slot.horaInicio}` : ""}</td>
-                                                <td>{slot.local || "a confirmar"}</td>
-                                                <td><Chip tom="neutro">{slot.capacidade}</Chip></td>
-                                                {meses.map((mes) => {
-                                                    const fechado = acervo.slotsMes.some((item) => item.slotId === slot.id && item.mesId === mes.id && item.estado === "closed")
-                                                    const alocados = acervo.alocacoes.filter((item) => item.slotId === slot.id && item.mesId === mes.id)
-                                                    const nomes = alocados.map((item) => {
-                                                        const residente = item.residenteId ? moradores.get(item.residenteId) : undefined
-                                                        const nome = residente ? nomeResidenteLista(residente, acervo.residentes).replace(/ \([^)]*\)$/, "") : `${item.nomeBruto || "Sem correspondência"} (planilha)`
-                                                        return `${nome}${item.observacao ? ` (${item.observacao})` : ""}`
-                                                    })
-                                                    return (
-                                                        <td key={mes.id}>
-                                                            {fechado ? (
-                                                                <span className="escala-texto-mini">fechado</span>
-                                                            ) : nomes.length === 0 ? (
-                                                                <span className="escala-texto-mini">—</span>
-                                                            ) : (
-                                                                <div className="escala-linha" style={{ gap: "var(--space-1)" }}>
-                                                                    {nomes.map((nome, indice) => <span key={`${mes.id}-${slot.id}-${indice}`} className="escala-texto-mini">{nome}</span>)}
-                                                                </div>
-                                                            )}
-                                                        </td>
-                                                    )
-                                                })}
-                                            </tr>
-                                        ))}
-                                    </React.Fragment>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </section>
-        </div>
-    )
+    return <TabelaEscala acervo={acervo} mesId={mesId} />
 }
 
 /* ── Painel ────────────────────────────────────────────────────────── */
@@ -826,6 +710,8 @@ export default function PainelResidente({ acervo, residenteId, setResidenteId, m
                 <section className="escala-secao escala-secao-plana escala-sticky-mes" aria-label="Mês selecionado">
                     <NavegadorMes
                         mes={mes}
+                        meses={meses}
+                        onSelecionarMes={setMesId}
                         onAnterior={() => navegar(-1)}
                         onProximo={() => navegar(1)}
                     />

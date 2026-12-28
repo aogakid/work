@@ -517,6 +517,25 @@ function atorAuditoria(valor: unknown): string | null {
     return typeof ator === "string" && ator.trim() ? ator : null
 }
 
+const TAMANHO_PAGINA = 1000
+
+async function buscarTodasPaginas<T>(
+    buscarPagina: (inicio: number, fim: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<{ data: T[] | null; error: unknown }> {
+    const todas: T[] = []
+    let inicio = 0
+    while (true) {
+        const fim = inicio + TAMANHO_PAGINA - 1
+        const resposta = await buscarPagina(inicio, fim)
+        if (resposta.error) return { data: null, error: resposta.error }
+        const lote = resposta.data || []
+        todas.push(...lote)
+        if (lote.length < TAMANHO_PAGINA) break
+        inicio += TAMANHO_PAGINA
+    }
+    return { data: todas, error: null }
+}
+
 export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
     const banco = cliente()
     if (!banco) return null
@@ -527,8 +546,12 @@ export async function carregarAcervoSupabase(): Promise<AcervoEscala | null> {
             escala.from("months").select("*"),
             escala.from("slots").select("*"),
             escala.from("slot_months").select("*"),
-            escala.from("allocations").select("*"),
-            escala.from("resident_months").select("*"),
+            buscarTodasPaginas<LinhaAlocacao>((inicio, fim) => (
+                escala.from("allocations").select("*").order("id", { ascending: true }).range(inicio, fim)
+            )),
+            buscarTodasPaginas<LinhaResidenteMes>((inicio, fim) => (
+                escala.from("resident_months").select("*").order("resident_id", { ascending: true }).order("month_id", { ascending: true }).range(inicio, fim)
+            )),
             escala.from("requirements").select("*"),
             escala.from("requirement_areas").select("*"),
             escala.from("swap_requests").select("*").order("created_at", { ascending: false }).limit(200),

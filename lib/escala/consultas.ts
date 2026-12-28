@@ -47,23 +47,37 @@ export interface OcupacaoSlot {
     nomesSemCorrespondencia: string[]
 }
 
+export type MotivoNaoAlocado =
+    | "unregistered"
+    | "divergente"
+    | "vacation"
+    | "leave"
+    | "elective"
+    | "pics_surgery"
+    | "palliative_care"
+    | "immersion"
+
 export interface LinhaNaoAlocado {
     residente: Residente
     status: StatusResidente
+    motivo: MotivoNaoAlocado
     textoOrigem: string | null
 }
 
 export interface GrupoNaoAlocado {
-    status: StatusResidente
+    status: MotivoNaoAlocado
     rotulo: string
+    exigeAcao: boolean
     linhas: LinhaNaoAlocado[]
 }
 
 export interface ResumoNaoAlocados {
     total: number
+    exigeAcao: number
     denominador: number
     grupos: GrupoNaoAlocado[]
     divergentes: LinhaNaoAlocado[]
+    foraDaContagem: LinhaNaoAlocado[]
 }
 
 export interface RequisitoDoResidente {
@@ -207,52 +221,115 @@ export function statusDoResidente(acervo: AcervoEscala, residenteId: string, mes
 
 /* ── Não alocados ────────────────────────────────────────────────────── */
 
-const ORDEM_STATUS: StatusResidente[] = ["unregistered"]
+const ORDEM_MOTIVOS: MotivoNaoAlocado[] = [
+    "unregistered",
+    "divergente",
+    "vacation",
+    "leave",
+    "elective",
+    "pics_surgery",
+    "palliative_care",
+    "immersion",
+]
+
+export const MOTIVO_NAO_ALOCADO_ROTULO: Record<MotivoNaoAlocado, string> = {
+    unregistered: "Sem registro",
+    divergente: "Divergente",
+    vacation: "Férias",
+    leave: "Licença",
+    elective: "Eletivo",
+    pics_surgery: "PICS+Cx",
+    palliative_care: "Paliativos",
+    immersion: "Imersão",
+}
+
+const MOTIVOS_EXIGEM_ACAO: Set<MotivoNaoAlocado> = new Set(["unregistered", "divergente"])
+
+function motivoDoStatusSemAlocacao(status: ResidenteMes | null): { status: StatusResidente; motivo: MotivoNaoAlocado } {
+    if (!status || status.status === "unregistered") return { status: "unregistered", motivo: "unregistered" }
+    if (status.status === "rotation") return { status: "rotation", motivo: "divergente" }
+    if (status.status === "vacation" || status.status === "vacation_rotation") return { status: status.status, motivo: "vacation" }
+    if (status.status === "leave") return { status: "leave", motivo: "leave" }
+    if (status.status === "elective") return { status: "elective", motivo: "elective" }
+    if (status.status === "pics_surgery") return { status: "pics_surgery", motivo: "pics_surgery" }
+    if (status.status === "palliative_care") return { status: "palliative_care", motivo: "palliative_care" }
+    return { status: "immersion", motivo: "immersion" }
+}
 
 export function naoAlocadosNoMes(acervo: AcervoEscala, mesId: string): ResumoNaoAlocados {
     const mesSelecionado = acervo.meses.find((mes) => mes.id === mesId)
-    if (!mesSelecionado || !anoResidencia(mesSelecionado)) return { total: 0, denominador: 0, grupos: [], divergentes: [] }
+    if (!mesSelecionado || !anoResidencia(mesSelecionado)) {
+        return { total: 0, exigeAcao: 0, denominador: 0, grupos: [], divergentes: [], foraDaContagem: [] }
+    }
     const elegiveis = acervo.residentes.filter((residente) => (
         residente.ativo && (residente.cohort === "R1" || residente.cohort === "R2") && residente.variante !== "taua"
+    ))
+    const extras = acervo.residentes.filter((residente) => (
+        residente.ativo
+        && residente.cohort !== "graduated"
+        && residente.cohort !== "inactive"
+        && (residente.cohort === "R3" || residente.variante === "taua")
     ))
     const comAlocacao = new Set(
         acervo.alocacoes.filter((alocacao) => alocacao.mesId === mesId && alocacao.residenteId)
             .map((alocacao) => alocacao.residenteId as string),
     )
-    const grupos = new Map<StatusResidente, LinhaNaoAlocado[]>()
+    const grupos = new Map<MotivoNaoAlocado, LinhaNaoAlocado[]>()
     const divergentes: LinhaNaoAlocado[] = []
 
     elegiveis.forEach((residente) => {
         if (comAlocacao.has(residente.id)) return
-        const status = statusDoResidenteNoMes(acervo, residente.id, mesId)
-        if (status) return
+        const registro = statusDoResidenteNoMes(acervo, residente.id, mesId)
+        const { status, motivo } = motivoDoStatusSemAlocacao(registro)
         const linha: LinhaNaoAlocado = {
             residente,
-            status: "unregistered",
-            textoOrigem: null,
+            status,
+            motivo,
+            textoOrigem: registro?.textoOrigem || null,
         }
-        const atuais = grupos.get(linha.status) || []
+        const atuais = grupos.get(motivo) || []
         atuais.push(linha)
-        grupos.set(linha.status, atuais)
+        grupos.set(motivo, atuais)
+        if (motivo === "divergente") divergentes.push(linha)
     })
 
+    const foraDaContagem: LinhaNaoAlocado[] = []
+    extras.forEach((residente) => {
+        if (comAlocacao.has(residente.id)) return
+        const registro = statusDoResidenteNoMes(acervo, residente.id, mesId)
+        const { status, motivo } = motivoDoStatusSemAlocacao(registro)
+        foraDaContagem.push({
+            residente,
+            status,
+            motivo,
+            textoOrigem: registro?.textoOrigem || null,
+        })
+    })
+    foraDaContagem.sort((a, b) => a.residente.cohort.localeCompare(b.residente.cohort) || a.residente.nomeCompleto.localeCompare(b.residente.nomeCompleto, "pt-BR"))
+
     const ordenados: GrupoNaoAlocado[] = []
-    ORDEM_STATUS.forEach((status) => {
-        const linhas = grupos.get(status)
+    ORDEM_MOTIVOS.forEach((motivo) => {
+        const linhas = grupos.get(motivo)
         if (!linhas || linhas.length === 0) return
         ordenados.push({
-            status,
-            rotulo: STATUS_ROTULO[status],
+            status: motivo,
+            rotulo: MOTIVO_NAO_ALOCADO_ROTULO[motivo],
+            exigeAcao: MOTIVOS_EXIGEM_ACAO.has(motivo),
             linhas: linhas.sort((a, b) => a.residente.nomeCompleto.localeCompare(b.residente.nomeCompleto, "pt-BR")),
         })
     })
 
-    const total = ordenados.reduce((soma, grupo) => soma + grupo.linhas.length, 0) + divergentes.length
+    const total = ordenados.reduce((soma, grupo) => soma + grupo.linhas.length, 0)
+    const exigeAcao = ordenados
+        .filter((grupo) => grupo.exigeAcao)
+        .reduce((soma, grupo) => soma + grupo.linhas.length, 0)
     return {
         total,
+        exigeAcao,
         denominador: elegiveis.length,
         grupos: ordenados,
-        divergentes: [],
+        divergentes: divergentes.sort((a, b) => a.residente.nomeCompleto.localeCompare(b.residente.nomeCompleto, "pt-BR")),
+        foraDaContagem,
     }
 }
 
@@ -488,7 +565,48 @@ function chaveArea(valor: string): string {
     return normalizarTextoArea(canonica || valor)
 }
 
-function areaCorresponde(areaDoMes: string, areaRequisito: string): boolean {
+export function normalizarBusca(valor: string): string {
+    return valor
+        .trim()
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+}
+
+export function slotCombinaBusca(
+    slot: Slot,
+    alocacoes: Alocacao[],
+    residentes: Map<string, Residente>,
+    termoNormalizado: string,
+): boolean {
+    if (!termoNormalizado) return true
+    const dia = rotuloDiaSemana(slot.diaSemana)
+    const turno = rotuloTurno(slot.turno)
+    const partes: string[] = [
+        slot.servico,
+        slot.nome,
+        slot.preceptor || "",
+        slot.local || "",
+        dia,
+        `${dia} ${turno}`,
+        turno,
+        slot.turno === "morning" ? "m" : "t",
+        slot.horaInicio || "",
+    ]
+    alocacoes.forEach((alocacao) => {
+        if (alocacao.observacao) partes.push(alocacao.observacao)
+        if (alocacao.nomeBruto) partes.push(alocacao.nomeBruto)
+        const residente = alocacao.residenteId ? residentes.get(alocacao.residenteId) : undefined
+        if (residente) {
+            partes.push(residente.nomeCompleto)
+            partes.push(residente.cohort)
+        }
+    })
+    return normalizarBusca(partes.join(" ")).includes(termoNormalizado)
+}
+
+export function areaCorresponde(areaDoMes: string, areaRequisito: string): boolean {
     const mes = chaveArea(areaDoMes)
     const req = chaveArea(areaRequisito)
     if (mes === req) return true
