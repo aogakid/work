@@ -92,7 +92,7 @@ export const ESTILOS_ESCALA = `
 
 /* ── Botões ────────────────────────────────────────────────────────── */
 
-.escala-botao { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-base); font-weight: var(--fw-semibold); line-height: 1; cursor: pointer; white-space: nowrap; transition: var(--transition-colors); }
+.escala-botao { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-base); font-weight: var(--fw-semibold); line-height: 1; cursor: pointer; white-space: nowrap; transition: var(--transition-colors); }
 .escala-botao:hover:enabled { border-color: var(--border-strong); background: var(--surface-sunken); }
 .escala-botao:disabled { opacity: 0.45; cursor: not-allowed; }
 .escala-botao-primario { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); }
@@ -142,7 +142,7 @@ export const ESTILOS_ESCALA = `
 .escala-faixa-meses { display: flex; gap: var(--space-1); overflow-x: auto; max-width: 100%; padding: 2px; scrollbar-width: thin; }
 .escala-conteudo:has(.escala-sticky-mes) { --escala-sticky-mes-altura: 64px; }
 .escala-sticky-mes { position: sticky; top: 0; z-index: 20; padding: var(--space-2) 0; background: var(--canvas); box-shadow: 0 1px 0 var(--border-subtle); }
-.escala-mes-botao { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 62px; min-height: var(--control-h-sm); padding: var(--space-1) var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface); color: var(--text-muted); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; transition: var(--transition-colors); }
+.escala-mes-botao { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 62px; min-height: var(--control-h-sm); padding: var(--space-1) var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--surface); color: var(--text-muted); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; transition: var(--transition-colors); }
 .escala-mes-botao:hover { border-color: var(--border-strong); color: var(--text); }
 .escala-mes-botao[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); font-weight: var(--fw-semibold); }
 .escala-mes-botao-fechado { border-style: dashed; opacity: 0.8; }

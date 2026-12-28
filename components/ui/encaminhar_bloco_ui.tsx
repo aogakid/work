@@ -43,7 +43,7 @@ const ESTILOS = `
 .${PREFIXO}-input:disabled { opacity: 0.6; }
 
 /* Os três botões (encaminhar, copiar, limpar) são irmãos: mesma caixa roxa. */
-.${PREFIXO}-botao { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; min-width: 38px; box-sizing: border-box; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--${PREFIXO}-borda); background: var(--${PREFIXO}-accent-suave); color: var(--${PREFIXO}-accent); font-family: var(--font-sans); font-size: var(--text-base); font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; }
+.${PREFIXO}-botao { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; min-width: 38px; box-sizing: border-box; padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--${PREFIXO}-borda); background: var(--${PREFIXO}-accent-suave); color: var(--${PREFIXO}-accent); font-family: var(--font-sans); font-size: var(--text-base); font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; }
 .${PREFIXO}-botao:disabled { opacity: 0.4; cursor: not-allowed; }
 .${PREFIXO}-botao:hover:enabled { background: var(--accent-border); }
 

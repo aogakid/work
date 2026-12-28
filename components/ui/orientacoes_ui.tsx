@@ -61,9 +61,9 @@ const ESTILOS = `
 
 .${PREFIXO}-modal-cabecalho { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
 .${PREFIXO}-modal-titulo { font-weight: var(--fw-semibold); font-size: var(--text-md); font-family: var(--font-sans); }
-.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 12px)); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: var(--radius-pill); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .${PREFIXO}-modal-copiar:hover { background: var(--accent-border); }
-.${PREFIXO}-modal-fechar { width: 34px; height: 34px; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 12px)); border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.${PREFIXO}-modal-fechar { width: 34px; height: 34px; border-radius: var(--radius-pill); border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 
 .${PREFIXO}-modal-corpo { flex: 1 1 auto; overflow: auto; padding: 16px; }
 .${PREFIXO}-modal-texto { margin: 0; color: var(--editor-text); font: var(--text-md)/var(--leading-relaxed) var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }

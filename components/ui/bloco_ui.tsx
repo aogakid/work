@@ -1623,7 +1623,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         </button>
 
                         {/* Right-side controls */}
-                        <div style={{ display: "flex", alignItems: "center", flexShrink: 0, gap: "4px", marginLeft: "auto" }}>
+                        <div style={{ display: "flex", alignItems: "center", flexShrink: 0, gap: "2px", marginLeft: "auto" }}>
                             {/* Objetivo toggle inside chip */}
                             {s.id === "objetivo" && (
                                 <button type="button" role="switch" aria-checked={s.enabled} aria-label="Ativar seção Objetivo" onClick={toggleObjetivo} style={{ width: "48px", height: "40px", padding: 0, border: 0, borderRadius: "var(--radius-pill)", background: "transparent", cursor: "pointer", position: "relative", flexShrink: 0 }}><span aria-hidden="true" style={{ position: "absolute", left: "2px", right: "2px", top: "6px", height: "28px", borderRadius: "var(--radius-pill)", background: s.enabled ? meta.color : "var(--fill-muted)", transition: "background-color 0.2s ease" }} />
@@ -1633,13 +1633,13 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
                             {/* Copy section button */}
                             {s.enabled && (
-                                <button className="bloco-icon-btn" onClick={e => { e.stopPropagation(); copiarTexto(`## ${s.title}${s.content.trim() ? `\n${s.content.trim()}` : ""}`, s.id) }} title={copiado === s.id ? "copiado" : "copiar seção"} aria-label={`copiar seção ${s.title}`} style={{ width: "40px", height: "40px", flexShrink: 0, borderRadius: "var(--radius-sm)", border: "none", background: "transparent", color: copiado === s.id ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, opacity: 0.85 }}>
+                                <button className="bloco-icon-btn bloco-secao-icon-btn" onClick={e => { e.stopPropagation(); copiarTexto(`## ${s.title}${s.content.trim() ? `\n${s.content.trim()}` : ""}`, s.id) }} title={copiado === s.id ? "copiado" : "copiar seção"} aria-label={`copiar seção ${s.title}`} style={{ width: "28px", height: "28px", flexShrink: 0, borderRadius: "var(--radius-pill)", border: "none", background: "transparent", color: copiado === s.id ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, opacity: 0.85 }}>
                                     {copiado === s.id ? <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
                                 </button>
                             )}
 
-                            <span aria-hidden="true" style={{ width: "1px", height: "20px", background: "var(--editor-border)", margin: "0 4px", flexShrink: 0 }} />
-                            <button className="bloco-icon-btn" onClick={e => { e.stopPropagation(); clearSection(s.id) }} style={{ width: "40px", height: "40px", flexShrink: 0, borderRadius: "var(--radius-sm)", border: "none", background: "transparent", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, opacity: 0.75 }} title={`limpar somente a seção ${s.title}`} aria-label={`limpar somente a seção ${s.title}`}>
+                            <span aria-hidden="true" style={{ width: "1px", height: "16px", background: "var(--editor-border)", margin: "0 2px", flexShrink: 0 }} />
+                            <button className="bloco-icon-btn bloco-secao-icon-btn" onClick={e => { e.stopPropagation(); clearSection(s.id) }} style={{ width: "28px", height: "28px", flexShrink: 0, borderRadius: "var(--radius-pill)", border: "none", background: "transparent", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, opacity: 0.75 }} title={`limpar somente a seção ${s.title}`} aria-label={`limpar somente a seção ${s.title}`}>
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
                             </button>
 
@@ -1785,10 +1785,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     .gas-section-progress { mix-blend-mode: screen; }
                 }
                 @media (max-width: 520px) {
-                    .gas-responsive-footer-bar { display: grid; grid-template-columns: auto 1fr; gap: 10px 0px; padding: 12px; }
-                    .gas-order-progress { grid-row: 1; grid-column: span 2; justify-self: start; width: max-content !important; }
-                    .gas-order-time { grid-row: 2; grid-column: 1; justify-self: start; width: max-content; }
-                    .gas-order-chars { grid-row: 2; grid-column: 2; justify-self: end; margin-left: 0 !important; }
+                    .gas-responsive-footer-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+                    .gas-order-progress { width: max-content !important; }
+                    .gas-order-time { width: max-content; }
+                    .gas-order-chars { justify-content: flex-end; flex: 1 1 auto; margin-left: 0 !important; }
                 }
 
                 /* Dashboard columns: the left one is narrower (structured data),
@@ -1815,8 +1815,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 .bloco-formato-opcao { transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s; }
                 .bloco-formato-opcao:hover { border-color: var(--accent) !important; box-shadow: 0 4px 18px rgba(0,0,0,0.10); }
                 .bloco-formato-opcao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-                                .bloco-icon-btn { transition: background 0.15s, color 0.15s, opacity 0.15s, transform 0.1s; }
+                .bloco-icon-btn { transition: background 0.15s, color 0.15s, opacity 0.15s, transform 0.1s; }
                 .bloco-icon-btn:hover { background: var(--meta-bg) !important; color: var(--editor-text) !important; opacity: 1 !important; }
+                .bloco-secao-icon-btn { position: relative; }
+                .bloco-secao-icon-btn::after { content: ""; position: absolute; inset: -6px; }
                                 .bloco-section-title { font-family: var(--font-display); }
                 .bloco-save-chip:hover .bloco-save-time { opacity: 1 !important; max-width: 200px !important; }
                 @keyframes bloco-spin { to { transform: rotate(360deg) } }
@@ -1843,13 +1845,13 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         </div>
                         </>)}
                         {authError && <div role="alert" style={{ fontSize: "11px", color: "var(--danger)", marginBottom: "10px", fontFamily: 'var(--font-sans)' }}>{authError}</div>}
-                        <button type="submit" data-auth-btn className="gas-scale-hover" disabled={!inputUsername.trim() || (!usuarioTesteDigitado && !inputPassword.trim()) || authLoading} style={{ width: "100%", minHeight: "40px", padding: "10px", borderRadius: "var(--radius-lg)", border: "none", background: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--accent)" : "var(--fill-muted)", color: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--text-on-accent)" : "var(--meta-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "pointer" : "not-allowed", fontFamily: 'var(--font-sans)', boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>{authLoading ? <svg className="bloco-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> : "entrar"}</button>
+                        <button type="submit" data-auth-btn className="gas-scale-hover" disabled={!inputUsername.trim() || (!usuarioTesteDigitado && !inputPassword.trim()) || authLoading} style={{ width: "100%", minHeight: "40px", padding: "10px", borderRadius: "var(--radius-pill)", border: "none", background: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--accent)" : "var(--fill-muted)", color: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "var(--text-on-accent)" : "var(--meta-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && (inputPassword.trim() || usuarioTesteDigitado) ? "pointer" : "not-allowed", fontFamily: 'var(--font-sans)', boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>{authLoading ? <svg className="bloco-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> : "entrar"}</button>
                         {!usuarioTesteDigitado && (
-                            <button type="button" className="gas-scale-hover" disabled={!inputUsername.trim() || !inputPassword.trim() || authLoading} onClick={criarConta} style={{ width: "100%", minHeight: "40px", padding: "10px", marginTop: "8px", borderRadius: "var(--radius-lg)", border: "1px solid var(--editor-border)", background: "transparent", color: "var(--editor-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && inputPassword.trim() ? "pointer" : "not-allowed", opacity: inputUsername.trim() && inputPassword.trim() ? 1 : 0.55, fontFamily: 'var(--font-sans)', boxSizing: "border-box" }}>criar conta</button>
+                            <button type="button" className="gas-scale-hover" disabled={!inputUsername.trim() || !inputPassword.trim() || authLoading} onClick={criarConta} style={{ width: "100%", minHeight: "40px", padding: "10px", marginTop: "8px", borderRadius: "var(--radius-pill)", border: "1px solid var(--editor-border)", background: "transparent", color: "var(--editor-text)", fontSize: "13px", fontWeight: 600, cursor: inputUsername.trim() && inputPassword.trim() ? "pointer" : "not-allowed", opacity: inputUsername.trim() && inputPassword.trim() ? 1 : 0.55, fontFamily: 'var(--font-sans)', boxSizing: "border-box" }}>criar conta</button>
                         )}
                         </form>
                         {!usuarioTesteDigitado && (
-                            <div style={{ fontSize: "11px", lineHeight: 1.5, color: "var(--meta-text)", fontFamily: 'var(--font-sans)', marginTop: "12px" }}>seu bloco é criptografado com sua senha e salvo na sua conta. se esquecer a senha, não dá pra recuperar o conteúdo.</div>
+                            <div style={{ fontSize: "11px", lineHeight: 1.5, color: "var(--meta-text)", fontFamily: 'var(--font-sans)', marginTop: "12px" }}>seu bloco é criptografado com sua senha e salvo na sua conta.</div>
                         )}
                         <div style={{ fontSize: "11px", lineHeight: 1.5, color: "var(--meta-text)", fontFamily: 'var(--font-sans)', marginTop: "8px" }}>sem conta? o usuário &quot;teste&quot; abre um rascunho que não salva.</div>
         </div>
@@ -1862,8 +1864,8 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     <div role="alert" style={{ background: "var(--editor-bg)", border: "1px solid var(--danger-line)", borderRadius: "var(--radius-lg)", padding: "24px", width: "320px", maxWidth: "90vw", boxShadow: "var(--shadow-lg)", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "10px", fontFamily: 'var(--font-sans)' }}>
                         <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--danger)" }}>{erroCarga}</div>
                         <div style={{ fontSize: "12px", lineHeight: 1.5, color: "var(--meta-text)" }}>nada foi apagado: seu texto continua salvo. a edição fica bloqueada até o bloco carregar, pra um bloco vazio não sobrescrever o que está guardado.</div>
-                        <button type="button" className="gas-scale-hover" disabled={recarregando} onClick={() => { void tentarCarregarDeNovo() }} style={{ width: "100%", padding: "10px", borderRadius: "var(--radius-lg)", border: "none", background: "var(--accent)", color: "var(--text-on-accent)", fontSize: "13px", fontWeight: 600, cursor: recarregando ? "wait" : "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box", opacity: recarregando ? 0.6 : 1 }}>{recarregando ? "carregando…" : "tentar de novo"}</button>
-                        <button type="button" disabled={recarregando} onClick={sair} style={{ width: "100%", padding: "8px", borderRadius: "var(--radius-lg)", border: "1px solid var(--editor-border)", background: "transparent", color: "var(--meta-text)", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box" }}>entrar com outro usuário</button>
+                        <button type="button" className="gas-scale-hover" disabled={recarregando} onClick={() => { void tentarCarregarDeNovo() }} style={{ width: "100%", padding: "10px", borderRadius: "var(--radius-pill)", border: "none", background: "var(--accent)", color: "var(--text-on-accent)", fontSize: "13px", fontWeight: 600, cursor: recarregando ? "wait" : "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box", opacity: recarregando ? 0.6 : 1 }}>{recarregando ? "carregando…" : "tentar de novo"}</button>
+                        <button type="button" disabled={recarregando} onClick={sair} style={{ width: "100%", padding: "8px", borderRadius: "var(--radius-pill)", border: "1px solid var(--editor-border)", background: "transparent", color: "var(--meta-text)", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', boxSizing: "border-box" }}>entrar com outro usuário</button>
                     </div>
                 </div>
             )}
@@ -1969,7 +1971,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     <div className="framer-timer-entrance gas-ui-blockout gas-maiusculo-card" style={{ position: "absolute", bottom: "56px", right: "16px", background: "var(--meta-bg)", backdropFilter: "blur(12px)", border: "1px solid var(--meta-border)", borderRadius: "var(--radius-lg)", padding: "10px 12px", zIndex: 25, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", gap: "8px", boxShadow: "var(--shadow-md)", boxSizing: "border-box", maxWidth: "260px" }}>
                         <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--meta-text)", lineHeight: 1.4 }}>Copiar tudo em maiúsculas?</div>
                         <div style={{ display: "flex", alignItems: "center" }}>
-                            <button className="gas-scale-hover" onClick={copiarTudoMaiusculo} title="copiar tudo em maiúsculas" style={{ background: "var(--accent)", color: "var(--text-on-accent)", border: "none", borderRadius: "var(--radius-sm)", padding: "6px 12px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }}>
+                            <button className="gas-scale-hover" onClick={copiarTudoMaiusculo} title="copiar tudo em maiúsculas" style={{ background: "var(--accent)", color: "var(--text-on-accent)", border: "none", borderRadius: "var(--radius-pill)", padding: "6px 12px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }}>
                                 copiar em maiúsculas
                             </button>
                         </div>
@@ -2025,34 +2027,6 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                             style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 600, color: "var(--editor-text)", padding: 0, minWidth: "160px" }}
                         />
                     )}
-                    <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px" }}>
-                    <button className="bloco-icon-btn" onClick={converterFormato}  style={{ flexShrink: 0, height: "40px", borderRadius: "var(--radius-sm)", border: `1px solid ${plaintext ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: plaintext ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(4px)", color: plaintext ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 10px", fontSize: "11px", fontWeight: 600, fontFamily: 'var(--font-sans)', gap: "4px" }} title={plaintext ? "modo seções" : "modo texto"}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
-                        Texto corrido
-                    </button>
-                    <button className="bloco-icon-btn" onClick={copiarTudo} style={{ flexShrink: 0, height: "40px", borderRadius: "var(--radius-sm)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: copiado === "all" ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", padding: "0 12px", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)' }} title="copiar tudo (ctrl+shift+c)">
-                        {copiado === "all" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
-                        {copiado === "all" ? "copiado" : "copiar"}
-                    </button>
-                    <button className="bloco-icon-btn" onClick={() => setArrumadorAberto(true)} style={{ flexShrink: 0, height: "40px", borderRadius: "var(--radius-sm)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", padding: "0 12px", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)' }} title="arrumar com IA (ctrl+shift+a)">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/><path d="M14.5 17.5 4.5 15"/></svg>
-                        arrumar
-                    </button>
-                    <button className="bloco-icon-btn" onClick={() => { void colarDoClipboard() }} style={{ flexShrink: 0, width: "40px", height: "40px", borderRadius: "var(--radius-sm)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="colar">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
-                    </button>
-                    <span aria-hidden="true" style={{ width: "1px", height: "24px", background: "var(--editor-border)", margin: "0 6px", flexShrink: 0 }} />
-                    <button className="bloco-icon-btn" onClick={() => requestConfirm("tem certeza que deseja limpar todo o conteúdo?", () => { limparTudo(); setCompanionToast({ texto: "bloco limpo", desfazer: historicoRef.current.length > 0 }) })} style={{ flexShrink: 0, width: "40px", height: "40px", borderRadius: "var(--radius-sm)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(4px)", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="limpar">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
-                    </button>
-                    <button className="bloco-icon-btn" onClick={() => setIsOverlay(prev => !prev)} style={{ flexShrink: 0, width: "40px", height: "40px", borderRadius: "var(--radius-sm)", border: `1px solid ${isOverlay ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: isOverlay ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(4px)", color: isOverlay ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={isOverlay ? "sair da tela cheia" : "tela cheia"}>
-                        {isOverlay ? (
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                        ) : (
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                        )}
-                    </button>
-                    </div>
                 </div>
 
                 {/* ═══ Plaintext editor ═══ */}
@@ -2193,28 +2167,53 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
                 {/* Timer trigger */}
                 {!cronometroAtivo && (
-                    <button className="gas-ui-blockout gas-hover-btn gas-order-time" onClick={() => { setPopupDispensado(false); setMostrarSetupRelogio(true); setMostrarPopupSugestao(false) }} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", padding: "6px 14px", borderRadius: "var(--radius-sm)", fontSize: "12px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", pointerEvents: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0, width: "auto", height: "auto" }}>
+                    <button className="gas-ui-blockout gas-hover-btn gas-order-time" onClick={() => { setPopupDispensado(false); setMostrarSetupRelogio(true); setMostrarPopupSugestao(false) }} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", padding: "6px 14px", borderRadius: "var(--radius-pill)", fontSize: "12px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", pointerEvents: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0, width: "auto", height: "36px" }}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><line x1="10" x2="14" y1="2" y2="2" /><line x1="12" x2="15" y1="14" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
                         Cronômetro
                     </button>
                 )}
 
-                {/* Save chip + Copy all + character count */}
-                <div className="gas-ui-blockout gas-order-chars" style={{ display: "flex", alignItems: "center", gap: "8px", pointerEvents: "auto" }}>
+                {/* Global actions + Save chip + character count + sair */}
+                <div className="gas-ui-blockout gas-order-chars" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px", pointerEvents: "auto" }}>
+                    <button className="bloco-icon-btn" onClick={converterFormato} style={{ flexShrink: 0, height: "36px", borderRadius: "var(--radius-pill)", border: `1px solid ${plaintext ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: plaintext ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(6px)", color: plaintext ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 12px", fontSize: "11px", fontWeight: 600, fontFamily: 'var(--font-sans)', gap: "4px", whiteSpace: "nowrap" }} title={plaintext ? "modo seções" : "modo texto"}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+                        Texto corrido
+                    </button>
+                    <button className="bloco-icon-btn" onClick={copiarTudo} style={{ flexShrink: 0, height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: copiado === "all" ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", padding: "0 12px", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="copiar tudo (ctrl+shift+c)">
+                        {copiado === "all" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
+                        {copiado === "all" ? "copiado" : "copiar"}
+                    </button>
+                    <button className="bloco-icon-btn" onClick={() => setArrumadorAberto(true)} style={{ flexShrink: 0, height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", padding: "0 12px", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="arrumar com IA (ctrl+shift+a)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/><path d="M14.5 17.5 4.5 15"/></svg>
+                        arrumar
+                    </button>
+                    <button className="bloco-icon-btn" onClick={() => { void colarDoClipboard() }} style={{ flexShrink: 0, width: "36px", height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="colar" aria-label="colar">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+                    </button>
+                    <button className="bloco-icon-btn" onClick={() => requestConfirm("tem certeza que deseja limpar todo o conteúdo?", () => { limparTudo(); setCompanionToast({ texto: "bloco limpo", desfazer: historicoRef.current.length > 0 }) })} style={{ flexShrink: 0, width: "36px", height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="limpar" aria-label="limpar tudo">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                    </button>
+                    <button className="bloco-icon-btn" onClick={() => setIsOverlay(prev => !prev)} style={{ flexShrink: 0, width: "36px", height: "36px", borderRadius: "var(--radius-pill)", border: `1px solid ${isOverlay ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: isOverlay ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(6px)", color: isOverlay ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={isOverlay ? "sair da tela cheia" : "tela cheia"} aria-label={isOverlay ? "sair da tela cheia" : "tela cheia"}>
+                        {isOverlay ? (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        ) : (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        )}
+                    </button>
                     {erroSalvar && (
-                        <button type="button" role="alert" className="framer-timer-entrance gas-scale-hover" onClick={() => setTentativaSalvar(t => t + 1)} title="tentar salvar de novo" style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, background: "var(--danger-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--danger-line)", borderRadius: "var(--radius-md)", padding: "6px 10px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 700, color: "var(--danger)", cursor: "pointer", whiteSpace: "nowrap" }}>
+                        <button type="button" role="alert" className="framer-timer-entrance gas-scale-hover" onClick={() => setTentativaSalvar(t => t + 1)} title="tentar salvar de novo" style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, height: "36px", background: "var(--danger-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--danger-line)", borderRadius: "var(--radius-pill)", padding: "0 12px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 700, color: "var(--danger)", cursor: "pointer", whiteSpace: "nowrap" }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> não salvo — tentar de novo
                         </button>
                     )}
                     {conflitoSalvar && (
-                        <div role="alert" className="framer-timer-entrance" style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, background: "var(--warn-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--warn-line)", borderRadius: "var(--radius-md)", padding: "6px 10px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--warn)", whiteSpace: "nowrap" }}>
+                        <div role="alert" className="framer-timer-entrance" style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, height: "36px", background: "var(--warn-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--warn-line)", borderRadius: "var(--radius-pill)", padding: "0 12px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--warn)", whiteSpace: "nowrap" }}>
                             <span>salvo em outra aba/aparelho</span>
                             <button type="button" onClick={() => { void recarregarVersaoSalva() }} style={{ border: "none", background: "transparent", color: "inherit", font: "inherit", fontWeight: 700, cursor: "pointer", padding: "4px 2px", textDecoration: "underline" }}>recarregar</button>
                             <button type="button" onClick={salvarPorCima} style={{ border: "none", background: "transparent", color: "inherit", font: "inherit", fontWeight: 700, cursor: "pointer", padding: "4px 2px", textDecoration: "underline" }}>salvar por cima</button>
                         </div>
                     )}
                     {!erroSalvar && !conflitoSalvar && estadoSalvar && (
-                        <div className="framer-timer-entrance" role="status" style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, background: "var(--ok-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--ok-line)", borderRadius: "var(--radius-md)", padding: "6px 10px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--ok)", whiteSpace: "nowrap" }}>
+                        <div className="framer-timer-entrance" role="status" style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, height: "36px", boxSizing: "border-box", background: "var(--ok-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--ok-line)", borderRadius: "var(--radius-pill)", padding: "0 12px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 600, color: "var(--ok)", whiteSpace: "nowrap" }}>
                             {estadoSalvar === "salvando"
                                 ? <svg className="bloco-spinner" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                                 : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>}
@@ -2222,12 +2221,12 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         </div>
                     )}
                     {totalCaracteres >= 3000 && (
-                    <div style={{ background: limiteAtingido ? "var(--danger-soft)" : "var(--fill-subtle)", backdropFilter: "blur(6px)", padding: "6px 10px", borderRadius: "var(--radius-sm)", fontSize: "11px", fontFamily: 'var(--font-sans)', color: limiteAtingido ? "var(--limite-text)" : "var(--editor-text)", border: limiteAtingido ? "1px solid var(--danger-line)" : "1px solid var(--border-subtle)", fontWeight: limiteAtingido ? 600 : 400, whiteSpace: "nowrap" }}>
+                    <div style={{ background: limiteAtingido ? "var(--danger-soft)" : "var(--fill-subtle)", backdropFilter: "blur(6px)", height: "36px", boxSizing: "border-box", display: "inline-flex", alignItems: "center", padding: "0 12px", borderRadius: "var(--radius-pill)", fontSize: "11px", fontFamily: 'var(--font-sans)', color: limiteAtingido ? "var(--limite-text)" : "var(--editor-text)", border: limiteAtingido ? "1px solid var(--danger-line)" : "1px solid var(--border-subtle)", fontWeight: limiteAtingido ? 600 : 400, whiteSpace: "nowrap" }}>
                         {totalCaracteres} / 4000 caracteres
                     </div>
                     )}
                     {username && (
-                        <button type="button" className="gas-scale-hover" onClick={sair} title={`sair (${username})`} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", padding: "6px 10px", borderRadius: "var(--radius-sm)", fontSize: "11px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", cursor: "pointer", whiteSpace: "nowrap", fontWeight: 600 }}>
+                        <button type="button" className="gas-scale-hover" onClick={sair} title={`sair (${username})`} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", height: "36px", padding: "0 14px", borderRadius: "var(--radius-pill)", fontSize: "11px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", cursor: "pointer", whiteSpace: "nowrap", fontWeight: 600 }}>
                             sair
                         </button>
                     )}

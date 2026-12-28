@@ -74,7 +74,7 @@ const ESTILOS = `
 
 .${PREFIXO}-modal-cabecalho { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
 .${PREFIXO}-modal-titulo { font-weight: var(--fw-semibold); font-size: var(--text-md); font-family: var(--font-sans); }
-.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: max(calc(var(--radius-lg) / 2), calc(var(--radius-lg) - 1px - 12px)); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.${PREFIXO}-modal-copiar { margin-left: auto; width: 34px; height: 34px; border-radius: var(--radius-pill); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .${PREFIXO}-modal-copiar:hover { background: var(--accent-border); }
 
 .${PREFIXO}-modal-corpo { flex: 1 1 auto; overflow: auto; padding: 16px; }
