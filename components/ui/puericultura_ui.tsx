@@ -4,6 +4,8 @@ import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { NIVEL, alfa, type CorNivel } from "../../lib/paletas"
 import { escreverClipboard } from "../../lib/clipboard"
+import { Spinner } from "./spinner"
+import { buscarJsonCacheado } from "../../lib/json-cacheado"
 
 import {
   Indicator,
@@ -78,6 +80,7 @@ const injectStyles = `
   .puericultura-chips-grid {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
     grid-column: 1 / -1;
   }
@@ -213,7 +216,11 @@ const styles = {
   }),
   chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
     fontFamily: "inherit",
-    padding: "8px 16px",
+    padding: "5px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
     borderRadius: "20px",
     fontSize: "13px",
     cursor: "pointer",
@@ -758,8 +765,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
 
   function loadPuericultura() {
     setErroCarga(false)
-    fetch("/contents/puericultura.json")
-      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+    buscarJsonCacheado<AgeGroupForm[]>("/contents/puericultura.json")
       .then(function(data) {
         if (!Array.isArray(data) || data.length === 0) throw new Error("puericultura.json vazio")
         puericulturaRef.current = data
@@ -771,8 +777,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
 
   function loadMchat() {
     setErroMchat(false)
-    fetch("/contents/mchat.json", { cache: "no-store" })
-      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+    buscarJsonCacheado<FormField[]>("/contents/mchat.json")
       .then(function(data) {
         if (!Array.isArray(data) || data.length === 0) throw new Error("mchat.json vazio")
         mchatRef.current = data
@@ -1283,7 +1288,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
       <div className="puericultura-root" style={activeTab === "mchat" ? { display: "none" } : undefined}>
         <div className="puericultura-fields-grid">
           {ageGroupForms.length === 0 && !erroCarga && (
-            <div style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--puericultura-text-muted)" }}>Carregando…</div>
+            <Spinner style={{ gridColumn: "1 / -1" }} />
           )}
           {erroCarga && (
             <div role="alert" style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--danger)", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -1555,7 +1560,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                         textAlign: "center" as const,
                         padding: "20px 0",
                       }}>
-                        Preencha os dados de desenvolvimento para visualizar a avaliação.
+                        —
                       </div>
                     )}
                   </div>
@@ -1714,7 +1719,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                         textAlign: "center" as const,
                         padding: "20px 0",
                       }}>
-                        Preencha os dados de crescimento para visualizar os gráficos.
+                        —
                       </div>
                     </div>
                   )}
@@ -1731,7 +1736,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
         <div className="puericultura-fields-grid">
           <div style={styles.sectionLabel}>M-CHAT-R — triagem de autismo (16 a 30 meses)</div>
           {mchatFields.length === 0 && !erroMchat && (
-            <div style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--puericultura-text-muted)" }}>Carregando…</div>
+            <Spinner style={{ gridColumn: "1 / -1" }} />
           )}
           {erroMchat && (
             <div role="alert" style={{ gridColumn: "1 / -1", fontSize: "13px", color: "var(--danger)", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

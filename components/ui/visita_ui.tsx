@@ -60,6 +60,7 @@ const injectStyles = `
   .visita-chips-grid {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
     grid-column: 1 / -1;
   }
@@ -157,7 +158,11 @@ const styles = {
         transition: "var(--transition-feedback)",
     }),
     chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
-        padding: "8px 16px",
+        padding: "5px 14px",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        lineHeight: 1.25,
         borderRadius: "20px",
         fontSize: "13px",
         cursor: "pointer",
@@ -711,7 +716,7 @@ export default function CalculadoraVisita({ style }: Props) {
                             textAlign: "center" as const,
                             padding: "20px 0",
                         }}>
-                            Preencha idade, funcionalidade, mobilidade e as dimensões do PPS para calcular o risco.
+                            —
                         </div>
                     </div>
                 )}

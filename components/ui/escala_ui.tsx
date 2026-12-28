@@ -8,7 +8,12 @@ import { ESTILOS_ESCALA } from "../escala/estilos"
 import { Aviso, Vazio } from "../escala/comum"
 import PainelResidente, { VisaoGeral, type AbaResidente } from "../escala/painel-residente"
 import { NavegadorMes } from "../escala/comum"
-import PainelCoordenacao, { type AbaCoordenacao } from "../escala/painel-coordenacao"
+import type { AbaCoordenacao } from "../escala/painel-coordenacao"
+import { Spinner } from "./spinner"
+
+// Painel de coordenação só baixa pra quem entra como coordenador;
+// residente (a maioria) não carrega esse código.
+const PainelCoordenacao = React.lazy(() => import("../escala/painel-coordenacao"))
 
 type Modo = "residente" | "coordenacao"
 type AbaCoordUi = AbaCoordenacao | "visao-residente"
@@ -63,9 +68,9 @@ function AcessoResidente({ residentes, residenteId, onSelecionar, onEntrar, onVo
             <div className="escala-acesso-cartao">
                 <h2 className="escala-secao-titulo">Sou residente</h2>
                 <label className="escala-campo-grupo">
-                    <span className="escala-campo-rotulo">Quem é você?</span>
+                    <span className="escala-campo-rotulo">Nome</span>
                     <select className="escala-campo" value={residenteId} onChange={(evento) => onSelecionar(evento.target.value)} autoFocus>
-                        <option value="">Selecione seu nome</option>
+                        <option value="">Selecione</option>
                         {ativos.map((item) => (
                             <option key={item.id} value={item.id}>{nomeResidenteLista(item, ativos)}</option>
                         ))}
@@ -432,6 +437,7 @@ export default function EscalaUI() {
                             />
                         </>
                     ) : (
+                        <React.Suspense fallback={<Spinner />}>
                         <PainelCoordenacao
                             acervo={acervo}
                             mesId={mesEfetivo}
@@ -442,6 +448,7 @@ export default function EscalaUI() {
                             falhas={falhas}
                             onVerResidente={verResidente}
                         />
+                        </React.Suspense>
                     )}
                 </>
             ) : null}

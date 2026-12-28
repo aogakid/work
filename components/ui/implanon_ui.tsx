@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useEffect, useRef, useState } from "react"
-import { PDFDocument, PDFForm, PDFName, PDFDict } from "pdf-lib"
+import type { PDFForm } from "pdf-lib"
 import { calcularIMC, maskPA } from "../../lib/objetivo"
 import { escreverClipboard } from "../../lib/clipboard"
 
@@ -213,6 +213,7 @@ const injectStyles = `
   .implanon-chips {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
   }
 
@@ -614,7 +615,7 @@ function setFonteCampo(form: PDFForm, nome: string, tamanho: number) {
     }
 }
 
-function setCheck(form: PDFForm, nome: string, marcado: boolean) {
+function setCheck(form: PDFForm, nome: string, marcado: boolean, PDFName: typeof import("pdf-lib").PDFName, PDFDict: typeof import("pdf-lib").PDFDict) {
     try {
         const campo = form.getCheckBox(nome)
         const onValue = PDFName.of("Yes")
@@ -647,7 +648,11 @@ function setCheck(form: PDFForm, nome: string, marcado: boolean) {
 }
 
 async function preencherPdf(c: CamposImplanon): Promise<Uint8Array> {
-    const resp = await fetch(PDF_IMPLANON)
+    // pdf-lib (~176 kB gz) só baixa ao gerar o PDF, não ao abrir a ferramenta.
+    const [resp, { PDFDocument, PDFName, PDFDict }] = await Promise.all([
+        fetch(PDF_IMPLANON),
+        import("pdf-lib"),
+    ])
     if (!resp.ok) throw new Error("Não foi possível carregar o PDF do Implanon.")
     const bytes = await resp.arrayBuffer()
     const pdf = await PDFDocument.load(bytes)
@@ -721,49 +726,49 @@ async function preencherPdf(c: CamposImplanon): Promise<Uint8Array> {
     setTextoCampo(form, "MedicoCRM", c.medicoCrm)
     setFonteCampo(form, "MedicoCRM", FONTE_TEXTO_PDF)
 
-    setCheck(form, "Check Box1", !alergiasPreenchida)
-    setCheck(form, "Check Box2", alergiasPreenchida)
-    setCheck(form, "Check Box3", !medicamentosPreenchida)
-    setCheck(form, "Check Box4", medicamentosPreenchida)
-    setCheck(form, "Check Box5", !patologiasPreenchida)
-    setCheck(form, "Check Box6", patologiasPreenchida)
+    setCheck(form, "Check Box1", !alergiasPreenchida, PDFName, PDFDict)
+    setCheck(form, "Check Box2", alergiasPreenchida, PDFName, PDFDict)
+    setCheck(form, "Check Box3", !medicamentosPreenchida, PDFName, PDFDict)
+    setCheck(form, "Check Box4", medicamentosPreenchida, PDFName, PDFDict)
+    setCheck(form, "Check Box5", !patologiasPreenchida, PDFName, PDFDict)
+    setCheck(form, "Check Box6", patologiasPreenchida, PDFName, PDFDict)
 
-    setCheck(form, "Check Box7", !c.ciSangramento)
-    setCheck(form, "Check Box8", !c.ciTrombo)
-    setCheck(form, "Check Box9", !c.ciLupus)
-    setCheck(form, "Check Box10", !c.ciCancer)
-    setCheck(form, "Check Box11", !c.ciCirrose)
-    setCheck(form, "Check Box12", c.ciSangramento)
-    setCheck(form, "Check Box13", c.ciTrombo)
-    setCheck(form, "Check Box14", c.ciLupus)
-    setCheck(form, "Check Box15", c.ciCancer)
-    setCheck(form, "Check Box16", c.ciCirrose)
+    setCheck(form, "Check Box7", !c.ciSangramento, PDFName, PDFDict)
+    setCheck(form, "Check Box8", !c.ciTrombo, PDFName, PDFDict)
+    setCheck(form, "Check Box9", !c.ciLupus, PDFName, PDFDict)
+    setCheck(form, "Check Box10", !c.ciCancer, PDFName, PDFDict)
+    setCheck(form, "Check Box11", !c.ciCirrose, PDFName, PDFDict)
+    setCheck(form, "Check Box12", c.ciSangramento, PDFName, PDFDict)
+    setCheck(form, "Check Box13", c.ciTrombo, PDFName, PDFDict)
+    setCheck(form, "Check Box14", c.ciLupus, PDFName, PDFDict)
+    setCheck(form, "Check Box15", c.ciCancer, PDFName, PDFDict)
+    setCheck(form, "Check Box16", c.ciCirrose, PDFName, PDFDict)
 
-    setCheck(form, "Check Box17", c.macTipo === "oral")
-    setCheck(form, "Check Box18", c.macTipo === "mensal")
-    setCheck(form, "Check Box19", c.macTipo === "trimestral")
-    setCheck(form, "Check Box20", c.macTipo === "diu")
-    setCheck(form, "Check Box21", c.macTipo === "sem_uso")
+    setCheck(form, "Check Box17", c.macTipo === "oral", PDFName, PDFDict)
+    setCheck(form, "Check Box18", c.macTipo === "mensal", PDFName, PDFDict)
+    setCheck(form, "Check Box19", c.macTipo === "trimestral", PDFName, PDFDict)
+    setCheck(form, "Check Box20", c.macTipo === "diu", PDFName, PDFDict)
+    setCheck(form, "Check Box21", c.macTipo === "sem_uso", PDFName, PDFDict)
 
-    setCheck(form, "Check Box22", c.posPartoAbortoTipo === "")
-    setCheck(form, "Check Box26", partoAtivo)
-    setCheck(form, "Check Box31", abortoAtivo)
+    setCheck(form, "Check Box22", c.posPartoAbortoTipo === "", PDFName, PDFDict)
+    setCheck(form, "Check Box26", partoAtivo, PDFName, PDFDict)
+    setCheck(form, "Check Box31", abortoAtivo, PDFName, PDFDict)
 
-    setCheck(form, "Check Box23", c.ciclo === "regular")
-    setCheck(form, "Check Box27", c.ciclo === "irregular")
-    setCheck(form, "Check Box32", c.ciclo === "amenorreia")
+    setCheck(form, "Check Box23", c.ciclo === "regular", PDFName, PDFDict)
+    setCheck(form, "Check Box27", c.ciclo === "irregular", PDFName, PDFDict)
+    setCheck(form, "Check Box32", c.ciclo === "amenorreia", PDFName, PDFDict)
 
-    setCheck(form, "Check Box24", c.ultimaRelacaoTipo === "nao_se_aplica")
-    setCheck(form, "Check Box28", c.ultimaRelacaoTipo === "protegida")
-    setCheck(form, "Check Box33", c.ultimaRelacaoTipo === "desprotegida")
+    setCheck(form, "Check Box24", c.ultimaRelacaoTipo === "nao_se_aplica", PDFName, PDFDict)
+    setCheck(form, "Check Box28", c.ultimaRelacaoTipo === "protegida", PDFName, PDFDict)
+    setCheck(form, "Check Box33", c.ultimaRelacaoTipo === "desprotegida", PDFName, PDFDict)
 
-    setCheck(form, "Check Box25", c.trgStatus === "nao_realizado")
-    setCheck(form, "Check Box29", c.trgStatus === "negativo")
-    setCheck(form, "Check Box30", c.trgStatus === "positivo")
+    setCheck(form, "Check Box25", c.trgStatus === "nao_realizado", PDFName, PDFDict)
+    setCheck(form, "Check Box29", c.trgStatus === "negativo", PDFName, PDFDict)
+    setCheck(form, "Check Box30", c.trgStatus === "positivo", PDFName, PDFDict)
 
-    setCheck(form, "Check Box34", c.braco === "esquerdo")
-    setCheck(form, "Check Box35", c.braco === "direito")
-    setCheck(form, "Check Box36", c.cienteEfeitos)
+    setCheck(form, "Check Box34", c.braco === "esquerdo", PDFName, PDFDict)
+    setCheck(form, "Check Box35", c.braco === "direito", PDFName, PDFDict)
+    setCheck(form, "Check Box36", c.cienteEfeitos, PDFName, PDFDict)
 
     try {
         form.updateFieldAppearances()
@@ -825,8 +830,12 @@ export default function ImplanonUI() {
 
     function chipStyle(active: boolean): React.CSSProperties {
         return {
-            padding: "8px 14px",
-            minHeight: "40px",
+            padding: "5px 14px",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            lineHeight: 1.25,
+            minHeight: "32px",
             borderRadius: "20px",
             fontSize: "13px",
             fontFamily: "inherit",

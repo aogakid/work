@@ -3,9 +3,8 @@ import { MOTIVO_VAZIO, SUBJETIVO_VAZIO, compositarSubjetivo, parseSubjetivo, typ
 import { CaixaParagrafos } from "./caixa_paragrafos"
 
 const estiloRotuloCampo: React.CSSProperties = {
-    fontSize: "10px",
+    fontSize: "var(--text-2xs)",
     fontWeight: 600,
-    letterSpacing: "0.01em",
     color: "var(--editor-text)",
     fontFamily: 'var(--font-sans)',
 }
@@ -16,7 +15,7 @@ const estiloCampo = {
     color: "var(--editor-text)",
     background: "var(--editor-bg)",
     border: "1px solid var(--editor-border)",
-    borderRadius: "6px",
+    borderRadius: "var(--radius-sm)",
     padding: "6px 8px",
     width: "100%",
     boxSizing: "border-box",
@@ -27,12 +26,13 @@ const estiloBotao: React.CSSProperties = {
     alignItems: "center",
     justifyContent: "center",
     gap: "6px",
-    padding: "5px 10px",
-    borderRadius: "6px",
+    minHeight: "40px",
+    padding: "8px 12px",
+    borderRadius: "var(--radius-sm)",
     border: "1px dashed var(--editor-border)",
     background: "transparent",
     color: "var(--meta-text)",
-    fontSize: "11px",
+    fontSize: "var(--text-xs)",
     fontWeight: 600,
     fontFamily: 'var(--font-sans)',
     cursor: "pointer",
@@ -114,23 +114,32 @@ export function SubjetivoForm({ value, onChange, onMotivoBlur }: SubjetivoFormPr
                     <div key={i} style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                             <div style={{ position: "relative", flex: "1 1 0", minWidth: 0 }}>
-                                <span
-                                    onMouseEnter={() => { if (deletavel) setHoverMotivo(i) }}
+                                <button
+                                    type="button"
+                                    disabled={!deletavel}
+                                    onMouseEnter={() => deletavel && setHoverMotivo(i)}
                                     onMouseLeave={() => setHoverMotivo(prev => (prev === i ? null : prev))}
-                                    onClick={() => { if (hovering) removerMotivo(i) }}
+                                    onFocus={() => setHoverMotivo(i)}
+                                    onBlur={() => setHoverMotivo(prev => (prev === i ? null : prev))}
+                                    onClick={() => removerMotivo(i)}
                                     title={deletavel ? "Clique para excluir motivo" : undefined}
+                                    aria-label={deletavel ? `Excluir motivo ${i + 1}` : undefined}
                                     style={{
-                                        position: "absolute", left: "9px", top: "50%", transform: "translateY(-50%)",
-                                        fontSize: "11px", fontWeight: 700,
+                                        position: "absolute", left: "-10px", top: "50%", transform: "translateY(-50%)",
+                                        width: "40px", height: "40px", display: "flex", alignItems: "center", justifyContent: "center",
+                                        padding: 0, border: "none", borderRadius: "var(--radius-sm)", background: "transparent", opacity: 1,
+                                        fontSize: "var(--text-xs)", fontWeight: 600,
                                         color: hovering ? "var(--danger)" : "var(--meta-text)",
                                         fontFamily: 'var(--font-sans)',
-                                        cursor: hovering ? "pointer" : "default", userSelect: "none",
-                                        transition: "color 120ms ease", zIndex: 1,
+                                        cursor: deletavel ? "pointer" : "default", userSelect: "none",
+                                        transition: "var(--transition-colors)", zIndex: 1,
                                     }}
                                 >
-                                    {hovering ? "−" : `${i + 1}.`}
-                                </span>
-                                <span aria-hidden="true" style={{ position: "absolute", left: "27px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", fontSize: "17px", lineHeight: 1, pointerEvents: "none" }}>❝</span>
+                                    {hovering ? (
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+                                    ) : `${i + 1}.`}
+                                </button>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: "absolute", left: "27px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", pointerEvents: "none" }}><path d="M10 7C7 7 5 9.2 5 12v4h5v-5H7.6C7.8 9.7 8.8 8.9 10 8.9V7zm9 0c-3 0-5 2.2-5 5v4h5v-5h-2.4c.2-1.3 1.2-2.1 2.4-2.1V7z" /></svg>
                                 <input
                                     data-motivo={i}
                                     value={motivo.motivo}
@@ -139,7 +148,7 @@ export function SubjetivoForm({ value, onChange, onMotivoBlur }: SubjetivoFormPr
                                     placeholder="motivo da consulta"
                                     style={{ ...estiloCampo, paddingLeft: "46px", paddingRight: "27px", outline: "none" }}
                                 />
-                                <span aria-hidden="true" style={{ position: "absolute", right: "9px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", fontSize: "17px", lineHeight: 1, pointerEvents: "none" }}>❞</span>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: "absolute", right: "9px", top: "50%", transform: "translateY(-50%) rotate(180deg)", color: "var(--accent)", pointerEvents: "none" }}><path d="M10 7C7 7 5 9.2 5 12v4h5v-5H7.6C7.8 9.7 8.8 8.9 10 8.9V7zm9 0c-3 0-5 2.2-5 5v4h5v-5h-2.4c.2-1.3 1.2-2.1 2.4-2.1V7z" /></svg>
                             </div>
                         </div>
                         <div>
@@ -154,7 +163,8 @@ export function SubjetivoForm({ value, onChange, onMotivoBlur }: SubjetivoFormPr
             })}
 
             <button type="button" onClick={adicionarMotivo} style={estiloBotao}>
-                + Adicionar motivo
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+                Adicionar motivo
             </button>
         </div>
     )

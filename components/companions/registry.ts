@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Spinner } from "../ui/spinner"
 import type { ComponentType, ForwardRefExoticComponent, RefAttributes } from "react"
 
 /* ── Types ────────────────────────────────────────────────────────── */
@@ -44,11 +45,7 @@ function preguicoso(
         return React.createElement(
             React.Suspense,
             {
-                fallback: React.createElement(
-                    "div",
-                    { "aria-busy": true, style: { padding: 16, fontSize: 13, color: "var(--text-muted)" } },
-                    "Carregando…"
-                ),
+                fallback: React.createElement(Spinner),
             },
             React.createElement(Lazy, { ref })
         )

@@ -2,16 +2,38 @@ import { initPlasmicLoader } from "@plasmicapp/loader-nextjs";
 import dynamic from "next/dynamic";
 import * as React from "react";
 
-// UI components com refActions ficam eager: o next/dynamic não repassa
-// ref pro componente interno, e os botões do Plasmic chamam essas ações
-// (colar/copiar/limpar/cronômetro) pela ref.
-import FormularioInput from "./components/ui/arrumador_ui_entrada";
-import FormularioOutput from "./components/ui/arrumador_ui_saida";
-import Bloco from "./components/ui/bloco_ui";
-import Preceptoria from "./components/ui/preceptoria_ui";
-import EncaminhaEspecialidade from "./components/ui/encaminhador_ui_entrada_especialidade";
-import EncaminhaInput from "./components/ui/encaminhador_ui_entrada_prontuario";
-import EncaminhaOutput from "./components/ui/encaminhador_ui_saida";
+import { Spinner } from "./components/ui/spinner";
+
+// UI components com refActions: o next/dynamic não repassa ref pro
+// componente interno, e os botões do Plasmic chamam essas ações
+// (colar/copiar/limpar/cronômetro) pela ref. O wrapper abaixo usa
+// React.lazy + forwardRef: o chunk só baixa na página que usa a
+// ferramenta (antes bloco+arrumador+encaminhador+preceptoria+supabase
+// iam no bundle inicial de toda página do catchall, inclusive a home),
+// e a ref chega ao componente real assim que ele monta. Clique num
+// botão de ação antes disso é no-op (ref ainda vazia), igual a clicar
+// durante o spinner.
+function comRefPreguicoso<P extends object, R>(
+  loader: () => Promise<{ default: React.ComponentType<P & React.RefAttributes<R>> }>
+) {
+  const Lazy = React.lazy(loader);
+  const Wrapper = React.forwardRef<R, P>(function ComponentePreguicoso(props, ref) {
+    return React.createElement(
+      React.Suspense,
+      { fallback: React.createElement(Spinner) },
+      React.createElement(Lazy, { ...props, ref })
+    );
+  });
+  return Wrapper;
+}
+
+const FormularioInput = comRefPreguicoso(() => import("./components/ui/arrumador_ui_entrada"));
+const FormularioOutput = comRefPreguicoso(() => import("./components/ui/arrumador_ui_saida"));
+const Bloco = comRefPreguicoso(() => import("./components/ui/bloco_ui"));
+const Preceptoria = comRefPreguicoso(() => import("./components/ui/preceptoria_ui"));
+const EncaminhaEspecialidade = comRefPreguicoso(() => import("./components/ui/encaminhador_ui_entrada_especialidade"));
+const EncaminhaInput = comRefPreguicoso(() => import("./components/ui/encaminhador_ui_entrada_prontuario"));
+const EncaminhaOutput = comRefPreguicoso(() => import("./components/ui/encaminhador_ui_saida"));
 
 // Ferramentas pesadas sem refActions: chunk próprio, baixado só na página
 // que usa (antes todas iam no bundle inicial de qualquer página do
@@ -19,15 +41,7 @@ import EncaminhaOutput from "./components/ui/encaminhador_ui_saida";
 // SSR o Next pré-carrega todos os chunks dinâmicos alcançáveis da página,
 // anulando a divisão; a ferramenta é formulário interativo, então ela
 // monta no cliente com o placeholder abaixo enquanto o chunk baixa.
-const carregandoFerramenta = () =>
-  React.createElement(
-    "div",
-    {
-      "aria-busy": true,
-      style: { padding: 24, fontSize: 14, color: "var(--text-muted)" },
-    },
-    "Carregando…"
-  );
+const carregandoFerramenta = () => React.createElement(Spinner);
 const GeriatriaUI = dynamic(() => import("./components/ui/geriatria_ui"), { loading: carregandoFerramenta, ssr: false });
 const CalculadoraPREVENT = dynamic(() => import("./components/ui/escores_ui"), { loading: carregandoFerramenta, ssr: false });
 const CalculadoraGestacional = dynamic(() => import("./components/ui/prenatal_ui"), { loading: carregandoFerramenta, ssr: false });

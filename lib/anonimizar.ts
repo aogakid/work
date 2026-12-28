@@ -17,7 +17,7 @@
    identificador escrito por extenso ou com erro de digitação escapam. Por
    isso o aviso no ponto de uso continua valendo mesmo com a anonimização. */
 
-export const AVISO_IA = "ao gerar, o texto é enviado a um serviço de ia, sem nome/documentos"
+export const AVISO_IA = "ao gerar, o texto é enviado a um serviço de ia, sem nome do paciente"
 
 export interface TextoAnonimizado {
     /** Texto seguro pra enviar: identificadores substituídos por marcadores. */

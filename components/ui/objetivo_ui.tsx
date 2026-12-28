@@ -16,20 +16,19 @@ import { INSERCOES_NEGA_OBJETIVO } from "../../lib/negas"
 import { DADO, NIVEL } from "../../lib/paletas"
 
 const estiloRotuloCampo: React.CSSProperties = {
-    fontSize: "10px",
+    fontSize: "var(--text-2xs)",
     fontWeight: 600,
-    letterSpacing: "0.01em",
     color: "var(--editor-text)",
     fontFamily: 'var(--font-sans)',
 }
 
 const estiloCampo = {
-    fontSize: "12px",
+    fontSize: "var(--text-sm)",
     fontFamily: 'var(--font-sans)',
     color: "var(--editor-text)",
     background: "var(--editor-bg)",
     border: "1px solid var(--editor-border)",
-    borderRadius: "6px",
+    borderRadius: "var(--radius-sm)",
     padding: "6px 8px",
     width: "100%",
     boxSizing: "border-box",
@@ -83,7 +82,9 @@ function Bloco({ rotulo, cor, children, colapsavel = false, abertoInicial = true
             </svg>
             <span style={{ flex: "1 1 auto", textAlign: "left" }}>{rotulo}</span>
             {colapsavel ? (
-                <span style={{ fontSize: "10px", lineHeight: 1, color: cor, transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform 120ms ease", display: "inline-block" }}>▼</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "var(--transition-transform)" }}>
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
             ) : null}
         </>
     )
@@ -95,12 +96,12 @@ function Bloco({ rotulo, cor, children, colapsavel = false, abertoInicial = true
                     type="button"
                     onClick={alternar}
                     aria-expanded={aberto}
-                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}
+                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", minHeight: "40px", margin: "-13px 0", position: "relative", zIndex: 1, background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "var(--text-xs)", fontWeight: 600, color: cor, fontFamily: 'var(--font-sans)' }}
                 >
                     {cabecalho}
                 </button>
             ) : (
-                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}>
+                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "var(--text-xs)", fontWeight: 600, color: cor, fontFamily: 'var(--font-sans)' }}>
                     {cabecalho}
                 </span>
             )}
@@ -117,7 +118,7 @@ function BotaoNega({ onClick }: { onClick: () => void }) {
             onClick={onClick}
             title="Inserir texto predefinido"
             aria-label="Inserir texto predefinido"
-            style={{ width: "20px", height: "20px", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "none", borderRadius: "4px", background: "transparent", color: "var(--meta-text)", opacity: 0.75, cursor: "pointer", flexShrink: 0 }}
+            style={{ width: "40px", height: "40px", margin: "-10px -10px -10px 0", position: "relative", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--meta-text)", opacity: 0.75, cursor: "pointer", flexShrink: 0 }}
         >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
@@ -261,7 +262,7 @@ export function ObjetivoForm({ value, onChange, idade = null, mostrarPrenatal = 
                         <div key={item.chave} style={{ display: "flex", flexDirection: "column", gap: "3px", flex: "0 1 112px", minWidth: "100px" }}>
                             <span style={estiloRotuloCampo}>
                                 {item.rotulo}
-                                {item.chave === "imc" && classificacaoIMC ? <span style={{ marginLeft: "5px", color: classificacaoIMC.color, fontWeight: 700 }}>{classificacaoIMC.label}</span> : null}
+                                {item.chave === "imc" && classificacaoIMC ? <span style={{ marginLeft: "5px", color: classificacaoIMC.color, fontWeight: 600 }}>{classificacaoIMC.label}</span> : null}
                             </span>
                             <input
                                 data-campo={item.chave}

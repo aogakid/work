@@ -2,6 +2,8 @@ import * as React from "react"
 import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { escreverClipboard } from "../../lib/clipboard"
+import { Spinner } from "./spinner"
+import { buscarJsonCacheado } from "../../lib/json-cacheado"
 
 const injectStyles = `
   .psiquiatria-container {
@@ -45,6 +47,7 @@ const injectStyles = `
   .psiquiatria-chips-grid {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
     grid-column: 1 / -1;
   }
@@ -109,11 +112,6 @@ const styles = {
     fontWeight: 700,
     marginBottom: "4px",
     color: "var(--psiquiatria-text)",
-  },
-  subtitle: {
-    fontSize: "13px",
-    color: "var(--psiquiatria-text-muted)",
-    marginBottom: "20px",
   },
   sectionLabel: {
     fontSize: "10px",
@@ -343,11 +341,6 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
   const [erroCarga, setErroCarga] = useState(false)
   const mdTextareaRef = useRef<HTMLTextAreaElement>(null)
 
-  function handleFetchResponse(r: Response): Promise<PsiquiatriaData> {
-    if (!r.ok) { throw new Error("HTTP " + r.status) }
-    return r.json()
-  }
-
   function handleFormData(json: PsiquiatriaData): void {
     if (!json || !Array.isArray(json.funcoes) || json.funcoes.length === 0) {
       setErroCarga(true)
@@ -362,8 +355,7 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
     const caminhos = ["/contents/psiquiatria.json", "contents/psiquiatria.json", "public/contents/psiquiatria.json"]
     function tentar(i: number): void {
       if (i >= caminhos.length) { setErroCarga(true); return }
-      fetch(caminhos[i], { cache: "no-store" })
-        .then(handleFetchResponse)
+      buscarJsonCacheado<PsiquiatriaData>(caminhos[i])
         .then(handleFormData)
         .catch(function() { tentar(i + 1) })
     }
@@ -438,7 +430,11 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
 
   const chipStyle = (active: boolean) => ({
     fontFamily: "inherit",
-    padding: "8px 14px",
+    padding: "5px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
     borderRadius: "20px",
     fontSize: "13px",
     cursor: "pointer",
@@ -452,7 +448,11 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
 
   const subtypeChipStyle = (active: boolean) => ({
     fontFamily: "inherit",
-    padding: "5px 11px",
+    padding: "3px 11px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
     borderRadius: "14px",
     fontSize: "11px",
     cursor: "pointer",
@@ -600,10 +600,9 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
       <style dangerouslySetInnerHTML={{ __html: injectStyles }} />
 
       <div style={styles.title}>{titulo}</div>
-      <div style={styles.subtitle}>avaliação das funções psíquicas</div>
 
       {!data && !erroCarga && (
-        <div style={{ fontSize: "13px", color: "var(--psiquiatria-text-muted)" }}>Carregando…</div>
+        <Spinner />
       )}
 
       {!data && erroCarga && (
@@ -667,12 +666,6 @@ export default forwardRef<CompanionActions, Props>(function PsiquiatriaUI({ styl
                 </span>
                 <span style={{ fontSize: "12px", fontWeight: 600, color: conciso ? "var(--psiquiatria-accent-strong)" : "var(--psiquiatria-text-muted)" }}>modo conciso</span>
               </button>
-
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "4px", fontSize: "11px", fontWeight: 600, color: "var(--psiquiatria-text-muted)", letterSpacing: "0.02em" }}>
-                <span>{markdownOutput.length} caracteres</span>
-                <span style={{ opacity: 0.5 }}>·</span>
-                <span>{markdownOutput.trim() ? markdownOutput.trim().split(/\s+/).length : 0} palavras</span>
-              </div>
 
               {markdownOutput && (
                 <textarea

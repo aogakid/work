@@ -13,8 +13,10 @@ export default function Document() {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link 
-          href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" 
+        {/* Sem eixo opsz no Google Sans Flex: o arquivo latin cai de
+            136 kB pra 50 kB; Playfair sem itálico (não é usado). */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..900&family=Playfair+Display:wght@400..900&display=swap" 
           rel="stylesheet" 
         />
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />

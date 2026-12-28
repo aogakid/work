@@ -181,11 +181,6 @@ function buildStyles() {
       marginBottom: "4px",
       color: `var(--${EXAMES_PREFIX}-text)`,
     },
-    subtitle: {
-      fontSize: "13px",
-      color: `var(--${EXAMES_PREFIX}-text-muted)`,
-      marginBottom: "20px",
-    },
     inputGroup: {
       display: "flex",
       flexDirection: "column" as const,
@@ -1375,7 +1370,6 @@ setGlicemiaMeasures(() => {
         <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "start", justifyContent: "space-between" }}>
           <div>
             <div style={s.title}>Exames</div>
-            <div style={s.subtitle}>converta facilmente em texto</div>
           </div>
           <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
             <input
@@ -1732,7 +1726,7 @@ setGlicemiaMeasures(() => {
                     }
                   : {}),
               }}>
-                {ampaOutput || "Preencha as medidas..."}
+                {ampaOutput || "—"}
               </div>
               {ampaOutput && (
                 <button
@@ -1954,7 +1948,7 @@ setGlicemiaMeasures(() => {
                     }
                   : {}),
               }}>
-                {glicemiaOutput || "Preencha as medidas..."}
+                {glicemiaOutput || "—"}
               </div>
               {glicemiaOutput && (
                 <button
@@ -2011,7 +2005,7 @@ setGlicemiaMeasures(() => {
               ...s.markdownOutput,
               color: markdown ? s.markdownOutput.color : `var(--${EXAMES_PREFIX}-text-muted)`,
             }}>
-              {markdown || "Preencha os campos ao lado..."}
+              {markdown || "—"}
             </div>
             {markdown && (
               <button

@@ -80,6 +80,21 @@ export async function cifrarConteudo(
     return { content_nonce: paraBase64(nonce), content_ciphertext: paraBase64(new Uint8Array(cifrado)) }
 }
 
+/* Decifra só o conteúdo com a chave de dados já em memória (recarregar a
+   versão salva num conflito entre abas, sem pedir a senha de novo). */
+export async function decifrarConteudo(
+    chaveDeDados: CryptoKey,
+    authId: string,
+    nonce: string,
+    ciphertext: string,
+): Promise<string> {
+    return dec.decode(await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: deBase64(nonce) as BufferSource, additionalData: aadConteudo(authId) as BufferSource },
+        chaveDeDados,
+        deBase64(ciphertext) as BufferSource,
+    ))
+}
+
 /* Material novo (cadastro ou migração): salt + chave de dados novos, conteúdo
    já cifrado. Quem chama só apaga o plaintext depois de reler a linha do
    banco e decifrar conferindo com o original. */

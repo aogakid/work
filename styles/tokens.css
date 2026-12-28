@@ -197,12 +197,17 @@ html body :is(button, input, textarea, select, a, [role="button"], [role="tab"],
 .ui-tabs {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-1);
   margin-bottom: var(--space-4);
 }
 
 .ui-tab {
-  padding: 6px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h-sm);
+  padding: 4px 14px;
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
   background: var(--field-bg);
@@ -210,7 +215,7 @@ html body :is(button, input, textarea, select, a, [role="button"], [role="tab"],
   font: inherit;
   font-size: 13px;
   font-weight: 400;
-  line-height: inherit;
+  line-height: var(--leading-tight);
   text-align: center;
   cursor: pointer;
   user-select: none;
@@ -315,3 +320,33 @@ html body :is(button, input, textarea, select, a, [role="button"], [role="tab"],
    --bp-wide     900px  → duas colunas (padrão do app)
    --bp-full    1200px  → três colunas / densidade de desktop
    Espelho em JS: lib/tokens.ts */
+
+/* Spinner de carregamento (components/ui/spinner.tsx): área centralizada
+   com anel girando, mesmo padrão da escala/calendar. */
+.spinner-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+}
+
+.spinner-anel {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--border-subtle);
+  border-top-color: var(--accent);
+  border-radius: var(--radius-pill);
+  animation: spinner-girar 0.8s linear infinite;
+}
+
+@keyframes spinner-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner-anel {
+    animation-duration: 2.4s;
+  }
+}

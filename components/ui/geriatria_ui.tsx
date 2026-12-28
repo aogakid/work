@@ -3,6 +3,8 @@ import { forwardRef, useImperativeHandle, useState, useEffect, useCallback, useR
 import type { CompanionActions } from "../companions/registry"
 import { NIVEL, type CorNivel } from "../../lib/paletas"
 import { escreverClipboard } from "../../lib/clipboard"
+import { Spinner } from "./spinner"
+import { buscarJsonCacheado } from "../../lib/json-cacheado"
 
 const injectStyles = `
   .geriatria-container {
@@ -74,6 +76,7 @@ const injectStyles = `
   .geriatria-chips-grid {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
     grid-column: 1 / -1;
   }
@@ -235,7 +238,11 @@ const styles = {
     transition: "var(--transition-feedback)",
   }),
   chip: (active: boolean, activeColor = "var(--danger)", activeBg = "var(--danger-soft)") => ({
-    padding: "8px 16px",
+    padding: "5px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
     borderRadius: "20px",
     fontSize: "13px",
     fontFamily: "inherit",
@@ -561,8 +568,12 @@ function CFSWizard(props: {
   }
 
   const chipStyle = (active: boolean, red?: boolean) => ({
-    padding: "8px 14px",
-    minHeight: "40px",
+    padding: "5px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
+    minHeight: "32px",
     borderRadius: "20px",
     fontSize: "13px",
     fontFamily: "inherit",
@@ -941,11 +952,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
         setEstadoCarga("erro")
         return
       }
-      fetch(caminhos[i], { cache: "no-store" })
-        .then(function(r) {
-          if (!r.ok) { throw new Error("HTTP " + r.status) }
-          return r.json()
-        })
+      buscarJsonCacheado<FormField[]>(caminhos[i])
         .then(function(data: FormField[]) {
           if (!Array.isArray(data)) { throw new Error("formato inesperado") }
           originalDataRef.current = data
@@ -1407,7 +1414,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                 lineHeight: 1.5,
               }}
             >
-              {estadoCarga === "carregando" && "Carregando avaliação geriátrica…"}
+              {estadoCarga === "carregando" && <Spinner />}
               {estadoCarga === "erro" && "Não foi possível carregar a avaliação geriátrica."}
               {estadoCarga === "vazio" && "Nenhum campo encontrado na avaliação geriátrica."}
               {estadoCarga !== "carregando" && (
@@ -1680,11 +1687,7 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                         {cdrResult.global === 0 ? "Sem evidência de demência" : cdrResult.global === 0.5 ? "Comprometimento questionável — monitorar evolução" : cdrResult.global === 1 ? "Demência leve — acompanhamento ambulatorial" : cdrResult.global === 2 ? "Demência moderada — encaminhamento especializado" : "Demência grave — suporte e cuidados intensivos"}
                       </div>
                     </>
-                  ) : (
-                    <div style={{ color: "var(--geriatria-text-muted)", fontSize: "13px" }}>
-                      Preencha os seis domínios do CDR ao lado.
-                    </div>
-                  )}
+                  ) : null}
                 </div>
               </div>
               ) : (

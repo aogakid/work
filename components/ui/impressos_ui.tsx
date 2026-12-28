@@ -2,6 +2,7 @@ import * as React from "react"
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { IMPRESSOS, type Impresso, buscarImpressos, diretorioImpresso } from "../../lib/impressos"
+import { caminhoMiniatura } from "../../lib/miniaturas"
 import { renderizarPrimeiraPagina } from "../../lib/pdf-exames"
 
 const PREFIXO = "impressos"
@@ -86,33 +87,41 @@ interface Props {
 
 function MiniaturaPdf({ url }: { url: string }) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
+    const [semMiniatura, setSemMiniatura] = useState(false)
     const [falhou, setFalhou] = useState(false)
     const [aspectRatio, setAspectRatio] = useState("210 / 297")
     const [horizontal, setHorizontal] = useState(false)
 
+    // Fallback só se faltar a miniatura pré-gerada (PDF novo sem rodar
+    // scripts/gerar-miniaturas.py): renderiza a 1ª página com pdf.js.
     useEffect(() => {
+        if (!semMiniatura) return
         const canvas = canvasRef.current
         if (!canvas) return
         let ativo = true
-        const desenhar = () => {
-            renderizarPrimeiraPagina(resolverUrlPdf(url), canvas, 186).then(() => {
-                if (ativo && canvas.width > 0 && canvas.height > 0) {
-                    setAspectRatio(`${canvas.width} / ${canvas.height}`)
-                    setHorizontal(canvas.width > canvas.height)
-                }
-            }).catch(() => {
-                if (ativo) setFalhou(true)
-            })
-        }
-
-        // Render immediately so document thumbnails are already warm when
-        // users open a folder or scroll to its cards.
-        desenhar()
+        renderizarPrimeiraPagina(resolverUrlPdf(url), canvas, 186).then(() => {
+            if (ativo && canvas.width > 0 && canvas.height > 0) {
+                setAspectRatio(`${canvas.width} / ${canvas.height}`)
+                setHorizontal(canvas.width > canvas.height)
+            }
+        }).catch(() => {
+            if (ativo) setFalhou(true)
+        })
 
         return () => {
             ativo = false
         }
-    }, [url])
+    }, [semMiniatura, url])
+
+    const aoCarregarMiniatura = (e: React.SyntheticEvent<HTMLImageElement>) => {
+        const img = e.currentTarget
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`)
+            setHorizontal(img.naturalWidth > img.naturalHeight)
+        }
+    }
+
+    const aoFalharMiniatura = () => setSemMiniatura(true)
 
     if (falhou) {
         return (
@@ -131,7 +140,25 @@ function MiniaturaPdf({ url }: { url: string }) {
 
     return (
         <div className={`${PREFIXO}-thumb${horizontal ? ` ${PREFIXO}-thumb-horizontal` : ""}`} style={{ aspectRatio }}>
-            <canvas ref={canvasRef} className={`${PREFIXO}-thumb-canvas`} />
+            {semMiniatura ? (
+                <canvas ref={canvasRef} className={`${PREFIXO}-thumb-canvas`} />
+            ) : (
+                <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura já otimizada (webp 372px); next/image quebraria o preview standalone */}
+                <img
+                    className={`${PREFIXO}-thumb-canvas`}
+                    src={resolverUrlPdf(caminhoMiniatura(url))}
+                    alt=""
+                    width={372}
+                    height={526}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    onLoad={aoCarregarMiniatura}
+                    onError={aoFalharMiniatura}
+                />
+                </>
+            )}
         </div>
     )
 }

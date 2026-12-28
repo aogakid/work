@@ -4,6 +4,8 @@ import type { CompanionActions } from "../companions/registry"
 import { gerarLeads, gerarBeatUnico, DURACAO_MS, PASSO_MS } from "./ecg_strip"
 import type { EcgState, BeatPreviewSpec, LeadsTraco } from "./ecg_strip"
 import { NIVEL, type CorNivel } from "../../lib/paletas"
+import { Spinner } from "./spinner"
+import { buscarJsonCacheado } from "../../lib/json-cacheado"
 
 const injectStyles = `
   .ecg-container {
@@ -42,6 +44,7 @@ const injectStyles = `
   .ecg-chips {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
   }
 
@@ -109,11 +112,6 @@ const styles = {
     fontWeight: 700,
     marginBottom: "4px",
     color: "var(--ecg-text)",
-  },
-  subtitle: {
-    fontSize: "13px",
-    color: "var(--ecg-text-muted)",
-    marginBottom: "20px",
   },
   stepCard: {
     gridColumn: "1 / -1",
@@ -191,7 +189,11 @@ const styles = {
     borderTop: "1px solid var(--ecg-border)",
   },
   resetChip: {
-    padding: "6px 14px",
+    padding: "4px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
     borderRadius: "20px",
     fontSize: "12px",
     cursor: "pointer" as const,
@@ -694,8 +696,12 @@ function SobrecargaWizard(props: {
   const { grupos, criterios, onCriterio } = props
 
   const chipSim = (ativo: boolean, red?: boolean) => ({
-    padding: "8px 14px",
-    minHeight: "40px",
+    padding: "5px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
+    minHeight: "32px",
     borderRadius: "20px",
     fontSize: "13px",
     fontFamily: "inherit",
@@ -822,11 +828,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
         setEstadoCarga("erro")
         return
       }
-      fetch(caminhos[i], { cache: "no-store" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status)
-          return r.json()
-        })
+      buscarJsonCacheado<EcgData>(caminhos[i])
         .then(function (json: EcgData) {
           if (!json || !Array.isArray(json.perguntas) || !Array.isArray(json.diagnosticos)) {
             throw new Error("formato inesperado")
@@ -970,8 +972,12 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
   }
 
   const chipStyle = (ativo: boolean, color = "var(--ecg-accent)", bg = "var(--ecg-accent-soft)") => ({
-    padding: "8px 14px",
-    minHeight: "40px",
+    padding: "5px 14px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    lineHeight: 1.25,
+    minHeight: "32px",
     borderRadius: "20px",
     fontSize: "13px",
     fontFamily: "inherit",
@@ -999,7 +1005,6 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
       <div style={{ display: "flex", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={styles.title}>eletrocardiograma</div>
-          <div style={styles.subtitle}>interpretação de ECG — ritmo, isquemia e sobrecarga</div>
         </div>
         {answeredCount > 0 && !confirmandoLimpar && (
           <button type="button" style={{ ...styles.resetChip, fontFamily: "inherit", border: "1px solid var(--ecg-border)", appearance: "none" }} onClick={() => setConfirmandoLimpar(true)}>limpar respostas</button>
@@ -1030,7 +1035,7 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
                 lineHeight: 1.5,
               }}
             >
-              {estadoCarga === "carregando" && "Carregando protocolo de ECG…"}
+              {estadoCarga === "carregando" && <Spinner />}
               {estadoCarga === "erro" && "Não foi possível carregar o protocolo de ECG."}
               {estadoCarga === "vazio" && "O protocolo de ECG está vazio."}
               {estadoCarga !== "carregando" && (
@@ -1093,11 +1098,6 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
             />
           )}
 
-          {data && answeredCount === 0 && (
-            <div style={styles.stepCard}>
-              <div style={styles.resultHint}>Comece pela avaliação da estabilidade clínica. As próximas etapas são reveladas conforme as respostas.</div>
-            </div>
-          )}
         </div>
 
         <div style={{ minWidth: 0 }}>
@@ -1116,16 +1116,14 @@ export default forwardRef<CompanionActions, Props>(function EcgUI({ style }: Pro
               <EcgStripViewer leads={leads} />
 
               {!data ? (
-                <div style={styles.resultHint}>
-                  {estadoCarga === "carregando"
-                    ? "Carregando protocolo de ECG…"
-                    : "Protocolo indisponível — tente carregar de novo ao lado."}
-                </div>
-              ) : answeredCount === 0 ? (
-                <div style={styles.resultHint}>
-                  Responda as perguntas ao lado para identificar o ritmo/arritmia.
-                </div>
-              ) : matched.length === 0 ? (
+                estadoCarga === "carregando" ? (
+                  <Spinner />
+                ) : (
+                  <div style={styles.resultHint}>
+                    Protocolo indisponível — tente carregar de novo ao lado.
+                  </div>
+                )
+              ) : answeredCount === 0 ? null : matched.length === 0 ? (
                 <div>
                   <div style={styles.resultTitle}>Diagnóstico não fechado</div>
                   <div style={styles.resultHint}>

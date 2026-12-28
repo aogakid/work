@@ -49,9 +49,8 @@ const CAMPOS_ID: { chave: keyof IdentificacaoCampos; rotulo: string; largo: bool
 /* ── Shared styles ─────────────────────────────────────────────────── */
 
 const estiloRotuloCampo: React.CSSProperties = {
-    fontSize: "10px",
+    fontSize: "var(--text-2xs)",
     fontWeight: 600,
-    letterSpacing: "0.01em",
     color: "var(--editor-text)",
     fontFamily: 'var(--font-sans)',
 }
@@ -63,7 +62,7 @@ const estiloCampo = {
     color: "var(--editor-text)",
     background: "var(--editor-bg)",
     border: "1px solid var(--editor-border)",
-    borderRadius: "6px",
+    borderRadius: "var(--radius-sm)",
     padding: "6px 8px",
     width: "100%",
     boxSizing: "border-box",
@@ -115,7 +114,9 @@ function Bloco({ rotulo, cor, children, sempreVisivelChildren, colapsavel = fals
             </svg>
             <span style={{ flex: "1 1 auto", textAlign: "left" }}>{rotulo}</span>
             {colapsavel ? (
-                <span style={{ fontSize: "10px", lineHeight: 1, color: cor, transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform 120ms ease", display: "inline-block" }}>▼</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "var(--transition-transform)" }}>
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
             ) : null}
         </>
     )
@@ -127,12 +128,12 @@ function Bloco({ rotulo, cor, children, sempreVisivelChildren, colapsavel = fals
                     type="button"
                     onClick={alternar}
                     aria-expanded={aberto}
-                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}
+                    style={{ display: "flex", alignItems: "center", gap: "6px", width: "100%", minHeight: "40px", margin: "-13px 0", position: "relative", zIndex: 1, background: "transparent", border: "none", padding: "0", cursor: "pointer", fontSize: "var(--text-xs)", fontWeight: 600, color: cor, fontFamily: 'var(--font-sans)' }}
                 >
                     {cabecalho}
                 </button>
             ) : (
-                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, color: cor, fontFamily: 'var(--font-sans)' }}>
+                <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "var(--text-xs)", fontWeight: 600, color: cor, fontFamily: 'var(--font-sans)' }}>
                     {cabecalho}
                 </span>
             )}
@@ -145,7 +146,7 @@ function Bloco({ rotulo, cor, children, sempreVisivelChildren, colapsavel = fals
 function SubGrupo({ rotulo, children }: CampoRotuloProps) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", paddingLeft: "10px", borderLeft: "2px solid var(--editor-border)" }}>
-            <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--meta-text)", fontFamily: 'var(--font-sans)' }}>{rotulo}</span>
+            <span style={{ fontSize: "var(--text-2xs)", fontWeight: 600, color: "var(--meta-text)", fontFamily: 'var(--font-sans)' }}>{rotulo}</span>
             {children}
         </div>
     )
@@ -165,7 +166,7 @@ function BotaoNega({ onClick }: { onClick: () => void }) {
             onClick={onClick}
             title="Registrar nega"
             aria-label="Registrar nega"
-            style={{ width: "20px", height: "20px", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "none", borderRadius: "4px", background: "transparent", color: "var(--meta-text)", opacity: 0.75, cursor: "pointer", flexShrink: 0 }}
+            style={{ width: "40px", height: "40px", margin: "-10px -10px -10px 0", position: "relative", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--meta-text)", opacity: 0.75, cursor: "pointer", flexShrink: 0 }}
         >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
@@ -182,7 +183,7 @@ function BotaoCheck({ onClick }: { onClick: () => void }) {
             onClick={onClick}
             title="Marcar como atualizada"
             aria-label="Marcar como atualizada"
-            style={{ width: "20px", height: "20px", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "none", borderRadius: "4px", background: "transparent", color: "var(--meta-text)", opacity: 0.75, cursor: "pointer", flexShrink: 0 }}
+            style={{ width: "40px", height: "40px", margin: "-10px -10px -10px 0", position: "relative", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--meta-text)", opacity: 0.75, cursor: "pointer", flexShrink: 0 }}
         >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
@@ -399,7 +400,7 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                 sempreVisivelChildren={
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 8px" }}>
                         {CAMPOS_ID.filter(c => c.sempreVisivel).map(campo => (
-                            <div key={campo.chave} style={{ display: "flex", flexDirection: "column", gap: "3px", flex: campo.chave === "nome" ? "1 1 100%" : campo.chave === "idade" ? "0 0 104px" : campo.chave === "sexo" ? "0 1 78px" : campo.chave === "acs" ? "0 1 74px" : campo.largo ? "1 1 180px" : "0 1 118px", minWidth: campo.chave === "nome" ? "100%" : campo.chave === "acs" ? "70px" : "104px" }}>
+                            <div key={campo.chave} style={{ display: "flex", flexDirection: "column", gap: "3px", flex: campo.chave === "nome" ? "1 1 100%" : campo.chave === "idade" ? "0 0 176px" : campo.chave === "sexo" ? "0 1 78px" : campo.chave === "acs" ? "0 1 74px" : campo.largo ? "1 1 180px" : "0 1 118px", minWidth: campo.chave === "nome" ? "100%" : campo.chave === "acs" ? "70px" : "104px" }}>
                                 <span style={estiloRotuloCampo}>{campo.rotulo}</span>
                                 {campo.chave === "sexo" ? (
                                     <select
@@ -424,9 +425,9 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                                             onChange={handleChangeCampo}
                                             style={{ ...estiloCampo, fontWeight: 700, flex: "0 0 42px", width: "42px", minWidth: 0, paddingLeft: "6px", paddingRight: "4px" }}
                                         />
-                                        <div role="group" aria-label="Unidade da idade" style={{ display: "flex", alignItems: "center", gap: "1px", padding: "2px", borderRadius: "6px", border: "1px solid var(--editor-border)", background: "var(--meta-bg)" }}>
+                                        <div role="group" aria-label="Unidade da idade" style={{ display: "flex", alignItems: "center", padding: "2px", borderRadius: "var(--radius-sm)", border: "1px solid var(--editor-border)", background: "var(--meta-bg)" }}>
                                             {([ ["D", "D"], ["M", "M"], ["A", "A"] ] as const).map(([unidade, label]) => (
-                                                <button key={unidade} type="button" onClick={() => alterarUnidadeIdade(unidade)} aria-pressed={idCampos.idadeUnidade === unidade} title={unidade === "D" ? "Dias" : unidade === "M" ? "Meses" : "Anos"} style={{ width: "16px", height: "22px", border: "none", borderRadius: "4px", background: idCampos.idadeUnidade === unidade ? "rgba(236,72,153,0.14)" : "transparent", color: idCampos.idadeUnidade === unidade ? COR_IDENTIFICACAO : "var(--meta-text)", fontSize: "10px", fontWeight: idCampos.idadeUnidade === unidade ? 700 : 500, cursor: "pointer", padding: 0 }}>{label}</button>
+                                                <button key={unidade} type="button" onClick={() => alterarUnidadeIdade(unidade)} aria-pressed={idCampos.idadeUnidade === unidade} title={unidade === "D" ? "Dias" : unidade === "M" ? "Meses" : "Anos"} style={{ width: "40px", height: "40px", margin: "-6px 0", position: "relative", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: idCampos.idadeUnidade === unidade ? COR_IDENTIFICACAO : "var(--meta-text)", fontSize: "var(--text-2xs)", fontWeight: idCampos.idadeUnidade === unidade ? 600 : 500, cursor: "pointer", padding: 0 }}><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "20px", height: "22px", borderRadius: "calc(var(--radius-sm) - 2px)", background: idCampos.idadeUnidade === unidade ? DADO.rosa.suave : "transparent" }}>{label}</span></button>
                                             ))}
                                         </div>
                                     </div>
@@ -450,7 +451,7 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                                 <span style={estiloRotuloCampo}>{campo.rotulo}</span>
                                 <div style={{ display: "flex", alignItems: "center", gap: "2px" }}>
                                     {campo.chave === "residencia" ? (
-                                        <button type="button" onClick={() => alterarIdCampo("residencia", idCampos.naturalidade)} title="Usar a naturalidade como residência" aria-label="Usar a naturalidade como residência" style={{ width: "20px", height: "20px", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "4px", background: "transparent", color: "var(--meta-text)", cursor: "pointer", padding: 0 }}>
+                                        <button type="button" onClick={() => alterarIdCampo("residencia", idCampos.naturalidade)} title="Usar a naturalidade como residência" aria-label="Usar a naturalidade como residência" style={{ width: "40px", height: "40px", margin: "-10px -10px -10px 0", position: "relative", zIndex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--meta-text)", cursor: "pointer", padding: 0 }}>
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg>
                                         </button>
                                     ) : null}
@@ -676,9 +677,10 @@ export function ListaProblemasForm({ value, onChange, onSendToAssessment }: List
                 type="button"
                 onClick={() => onSendToAssessment(campos.texto)}
                 disabled={!campos.texto.trim()}
-                style={{ alignSelf: "flex-end", border: "1px solid var(--warn-line)", borderRadius: "6px", padding: "6px 10px", background: "var(--warn-soft)", color: "var(--warn)", fontSize: "12px", fontWeight: 600, cursor: campos.texto.trim() ? "pointer" : "default", opacity: campos.texto.trim() ? 1 : 0.45 }}
+                style={{ alignSelf: "flex-end", display: "inline-flex", alignItems: "center", gap: "6px", minHeight: "40px", border: "1px solid var(--warn-line)", borderRadius: "var(--radius-sm)", padding: "6px 12px", background: "var(--warn-soft)", color: "var(--warn)", fontSize: "var(--text-sm)", fontWeight: 600, fontFamily: 'var(--font-sans)', cursor: campos.texto.trim() ? "pointer" : "default", opacity: campos.texto.trim() ? 1 : 0.45 }}
             >
-                → Avaliação
+                Avaliação
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
             </button>
         </div>
     )

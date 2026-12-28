@@ -9,11 +9,12 @@ import * as React from "react"
    is also the single source of truth for how those boxes look, so all of them are
    identical no matter which form renders them. */
 const ESTILO_PARAGRAFOS = `
-.caixa-paragrafos { display: block; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; box-sizing: border-box; width: 100%; min-height: 88px; font-family: var(--font-sans); font-weight: 400; font-size: 15px; line-height: 1.45; color: var(--editor-text); background: var(--editor-bg); border: 1px solid var(--editor-border); border-radius: 6px; padding: 6px 8px; resize: vertical; overflow-x: hidden; overflow-y: auto; }
-.caixa-paragrafos:focus { border-color: var(--text-strong); }
+.caixa-paragrafos { display: block; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; box-sizing: border-box; width: 100%; min-height: 88px; font-family: var(--font-sans); font-weight: 400; font-size: 15px; line-height: 1.45; color: var(--editor-text); background: var(--editor-bg); border: 1px solid var(--editor-border); border-radius: var(--radius-sm); padding: 6px 8px; resize: vertical; overflow-x: hidden; overflow-y: auto; }
+.caixa-paragrafos:focus { border-color: var(--text-strong); outline: none; }
+.caixa-paragrafos:focus-visible { outline: var(--focus-outline); outline-offset: 0; }
 .caixa-paragrafos > * { margin: 0 0 0.36em; }
 .caixa-paragrafos > *:last-child { margin-bottom: 0; }
-.caixa-paragrafos:empty::before { content: attr(data-placeholder); color: var(--editor-placeholder, #a8a29e); font-style: italic; pointer-events: none; }
+.caixa-paragrafos:empty::before { content: attr(data-placeholder); color: var(--editor-placeholder); font-style: italic; pointer-events: none; }
 `
 
 let estiloInjetado = false

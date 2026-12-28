@@ -12,6 +12,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { PLASMIC } from "@/plasmic-init";
 import { AllProviders } from "@/components/contexts/AppContext";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function PlasmicLoaderPage(props: {
   plasmicData?: ComponentRenderData;
@@ -35,7 +36,7 @@ export default function PlasmicLoaderPage(props: {
   if (router.isFallback) {
     return (
       <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, fontFamily: "var(--font-sans)", color: "var(--text-muted)", background: "var(--canvas)" }}>
-        <p style={{ margin: 0, fontSize: 14 }}>Carregando…</p>
+        <Spinner />
       </main>
     );
   }

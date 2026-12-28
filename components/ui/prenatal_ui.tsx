@@ -2380,9 +2380,6 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
             {activeTab === "calc" ? (
             <>
             <div style={styles.title}>Calculadora gestacional</div>
-            <div style={styles.subtitle}>
-                para idade gestacional e data provável do parto
-            </div>
 
             <div className="gest-inputs-row">
                 <div className="gest-inputs-line">
@@ -2434,12 +2431,7 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
                 </div>
             </div>
 
-            {!temEntrada ? (
-                <div style={{ ...styles.empty, marginTop: "20px" }}>
-                    Informe a DUM ou os dados do ultrassom para ver o
-                    acompanhamento da gestação.
-                </div>
-            ) : !resultado || !resultado.valido ? (
+            {!temEntrada ? null : !resultado || !resultado.valido ? (
                 <div
                     style={{
                         ...styles.empty,
@@ -2691,12 +2683,7 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
                                     </div>
                                 )}
                             </div>
-                        ) : (
-                            <div style={styles.empty}>
-                                Selecione os fatores de risco aplicáveis para
-                                estratificar o risco.
-                            </div>
-                        )}
+                        ) : null}
                     </div>
                 </div>
 

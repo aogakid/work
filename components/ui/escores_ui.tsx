@@ -4,6 +4,8 @@ import type { CompanionActions } from "../companions/registry"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { DADO, NIVEL, type CorNivel } from "../../lib/paletas"
 import { escreverClipboard } from "../../lib/clipboard"
+import { Spinner } from "./spinner"
+import { buscarJsonCacheado } from "../../lib/json-cacheado"
 
 interface BotaoCopiarResultadoProps {
     texto: string
@@ -125,6 +127,7 @@ const injectStyles = `
   .prevent-chips-grid {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 8px;
   }
   
@@ -282,7 +285,11 @@ const styles = {
         width: "100%",
     },
     chip: (active: boolean) => ({
-        padding: "8px 16px",
+        padding: "5px 14px",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        lineHeight: 1.25,
         borderRadius: "20px",
         fontSize: "13px",
         cursor: "pointer",
@@ -711,8 +718,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                 setCargaQuestoes(prev => ({ ...prev, [chave]: "erro" }))
                 return
             }
-            fetch(caminhos[i])
-                .then(function(r) { if (!r.ok) { throw new Error("HTTP " + r.status) } return r.json() })
+            buscarJsonCacheado<ScoreQuestion[]>(caminhos[i])
                 .then(function(data) {
                     if (!Array.isArray(data)) { throw new Error("formato inesperado") }
                     ref.current = data
@@ -1831,7 +1837,7 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                         lineHeight: 1.5,
                     }}
                 >
-                    {estado === "carregando" && "Carregando perguntas…"}
+                    {estado === "carregando" && <Spinner />}
                     {estado === "erro" && "Não foi possível carregar as perguntas deste instrumento."}
                     {estado === "vazio" && "Nenhuma pergunta encontrada para este instrumento."}
                     {estado !== "carregando" && (
@@ -1881,7 +1887,11 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
                                                     <div
                                                         key={i}
                                                         style={{
-                                                            padding: "8px 16px",
+                                                            padding: "5px 14px",
+                                                            display: "inline-flex",
+                                                            alignItems: "center",
+                                                            justifyContent: "center",
+                                                            lineHeight: 1.25,
                                                             borderRadius: "20px",
                                                             fontSize: "13px",
                                                             cursor: "pointer",
@@ -2017,7 +2027,6 @@ const CalculadoraPREVENT = forwardRef<CompanionActions, Props>(function Calculad
 
     const scoreToolsContent = activeTab === "tabagismo" ? (<>
         <div style={styles.title}>Tabagismo</div>
-        <div style={styles.subtitle}>carga tabágica, dependência e motivação para cessação:</div>
         <div className="prevent-root">
             <div className="prevent-fields-grid">
                 <div style={styles.sectionLabel}>Carga tabágica</div>

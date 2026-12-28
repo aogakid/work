@@ -2,6 +2,7 @@ import * as React from "react"
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
 import type { CompanionActions } from "../companions/registry"
 import { escreverClipboard } from "../../lib/clipboard"
+import { caminhoMiniatura } from "../../lib/miniaturas"
 import { type Orientacao, buscarOrientacoes } from "../../lib/orientacoes"
 import { renderizarPrimeiraPagina } from "../../lib/pdf-exames"
 import { useDialogAccessibility } from "../../lib/use-dialog-accessibility"
@@ -74,26 +75,26 @@ interface Props {
 
 function MiniaturaPdf({ url }: { url: string }) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
+    const [semMiniatura, setSemMiniatura] = useState(false)
     const [falhou, setFalhou] = useState(false)
 
+    // Fallback só se faltar a miniatura pré-gerada (PDF novo sem rodar
+    // scripts/gerar-miniaturas.py): renderiza a 1ª página com pdf.js.
     useEffect(() => {
+        if (!semMiniatura) return
         const canvas = canvasRef.current
         if (!canvas) return
         let ativo = true
-        const desenhar = () => {
-            renderizarPrimeiraPagina(resolverUrlPdf(url), canvas, 132).catch(() => {
-                if (ativo) setFalhou(true)
-            })
-        }
-
-        // Start rendering as soon as the card list mounts so thumbnails are
-        // ready when the user reaches them.
-        desenhar()
+        renderizarPrimeiraPagina(resolverUrlPdf(url), canvas, 132).catch(() => {
+            if (ativo) setFalhou(true)
+        })
 
         return () => {
             ativo = false
         }
-    }, [url])
+    }, [semMiniatura, url])
+
+    const aoFalharMiniatura = () => setSemMiniatura(true)
 
     if (falhou) {
         return (
@@ -112,7 +113,24 @@ function MiniaturaPdf({ url }: { url: string }) {
 
     return (
         <div className={`${PREFIXO}-thumb`}>
-            <canvas ref={canvasRef} className={`${PREFIXO}-thumb-canvas`} />
+            {semMiniatura ? (
+                <canvas ref={canvasRef} className={`${PREFIXO}-thumb-canvas`} />
+            ) : (
+                <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura já otimizada (webp 372px); next/image quebraria o preview standalone */}
+                <img
+                    className={`${PREFIXO}-thumb-canvas`}
+                    src={resolverUrlPdf(caminhoMiniatura(url))}
+                    alt=""
+                    width={372}
+                    height={526}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    onError={aoFalharMiniatura}
+                />
+                </>
+            )}
         </div>
     )
 }

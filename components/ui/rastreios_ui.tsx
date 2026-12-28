@@ -208,8 +208,12 @@ const styles = {
     } as React.CSSProperties,
     chip: (active: boolean) =>
         ({
-            padding: "8px 16px",
-            minHeight: "40px",
+            padding: "5px 14px",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            lineHeight: 1.25,
+            minHeight: "32px",
             borderRadius: "20px",
             fontSize: "13px",
             fontFamily: "inherit",
@@ -879,18 +883,13 @@ export default forwardRef<CompanionActions, Props>(function RastreiosPreventivos
                     }}
                 >
                     {!idade || !sexo
-                        ? "Aguardando dados de entrada..."
+                        ? ""
                         : `${indicados.length} rastreio${indicados.length !== 1 ? "s" : ""} indicado${indicados.length !== 1 ? "s" : ""}`}
                 </span>
             </div>
 
             <div>
-                {!idade || !sexo ? (
-                    <div style={styles.empty}>
-                        Insira a idade e selecione o sexo biológico para
-                        calcular os rastreios automaticamente.
-                    </div>
-                ) : indicados.length === 0 ? (
+                {!idade || !sexo ? null : indicados.length === 0 ? (
                     <div style={styles.empty}>
                         Nenhum rastreio indicado para este perfil.
                     </div>

@@ -470,7 +470,7 @@ const EncaminhaUI = forwardRef<CompanionActions, Props>(function EncaminhaUI({ s
                 <div className={`${ENC_PREFIX}-sugestoes`}>
                     {statusTexto && <span className={`${ENC_PREFIX}-status`}>{statusTexto}</span>}
                 </div>
-                <span className={`${ENC_PREFIX}-status`}>o texto é enviado a um serviço de ia para verificação, sem nome/documentos</span>
+                <span className={`${ENC_PREFIX}-status`}>o texto é enviado a um serviço de ia para verificação, sem nome do paciente</span>
 
                 {debugAnswers && (
                     <details className={`${ENC_PREFIX}-debug`}>

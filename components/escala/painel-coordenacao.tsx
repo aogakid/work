@@ -225,7 +225,7 @@ function NaoAlocados({ acervo, mesId, setAba, acoes, onVerResidente }: {
                         </select>
                     </Campo>
                     <Campo rotulo="Buscar por nome">
-                        <input className="escala-campo" type="search" value={busca} onChange={aoBuscar} placeholder="Digite o nome completo" />
+                        <input className="escala-campo" type="search" value={busca} onChange={aoBuscar} placeholder="Nome completo" />
                     </Campo>
                 </div>
 
@@ -1741,7 +1741,7 @@ function Registro({ acervo, mesId, acoes, onVerResidente }: {
                         </select>
                     </Campo>
                     <Campo rotulo="Buscar por nome">
-                        <input className="escala-campo" type="search" value={busca} onChange={aoBuscar} placeholder="Digite o nome completo" />
+                        <input className="escala-campo" type="search" value={busca} onChange={aoBuscar} placeholder="Nome completo" />
                     </Campo>
                 </div>
                 <div className="escala-tabela-rolagem">
