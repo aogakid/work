@@ -489,6 +489,79 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const momentoInicioRef = React.useRef<number>(0)
     const segundosAcumuladosRef = React.useRef<number>(0)
     const relogioRef = React.useRef<SVGSVGElement>(null)
+    const [chipsRecolhidos, setChipsRecolhidos] = React.useState<boolean>(false)
+    const [chipAtivoMobile, setChipAtivoMobile] = React.useState<string | null>(null)
+    const chipMobileTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+    React.useEffect(() => {
+        if (!username || showUsernameInput) {
+            setChipsRecolhidos(false)
+            return
+        }
+        setChipsRecolhidos(false)
+        const timer = setTimeout(() => setChipsRecolhidos(true), 5000)
+        return () => clearTimeout(timer)
+    }, [username, showUsernameInput])
+
+    const marcarChipAtivoMobile = (id: string) => {
+        if (typeof window === "undefined") return
+        if (!window.matchMedia("(hover: none)").matches) return
+        setChipAtivoMobile(id)
+        if (chipMobileTimerRef.current) clearTimeout(chipMobileTimerRef.current)
+        chipMobileTimerRef.current = setTimeout(() => setChipAtivoMobile(null), 2200)
+    }
+
+    const classeChip = (id: string, expandido?: boolean, extra?: string) => {
+        const classes = ["bloco-chip"]
+        if (extra) classes.push(extra)
+        if (expandido || chipAtivoMobile === id) classes.push("bloco-chip-expandido")
+        return classes.join(" ")
+    }
+
+    const abrirSetupCronometro = () => {
+        marcarChipAtivoMobile("cronometro")
+        setPopupDispensado(false)
+        setMostrarSetupRelogio(true)
+        setMostrarPopupSugestao(false)
+    }
+
+    const alternarTextoCorrido = () => {
+        marcarChipAtivoMobile("texto_corrido")
+        converterFormato()
+    }
+
+    const acionarCopiarTudo = () => {
+        marcarChipAtivoMobile("copiar")
+        copiarTudo()
+    }
+
+    const abrirArrumadorChip = () => {
+        marcarChipAtivoMobile("arrumar")
+        setArrumadorAberto(true)
+    }
+
+    const acionarColarChip = () => {
+        marcarChipAtivoMobile("colar")
+        void colarDoClipboard()
+    }
+
+    const acionarLimparChip = () => {
+        marcarChipAtivoMobile("limpar")
+        requestConfirm("tem certeza que deseja limpar todo o conteúdo?", () => {
+            limparTudo()
+            setCompanionToast({ texto: "bloco limpo", desfazer: historicoRef.current.length > 0 })
+        })
+    }
+
+    const alternarTelaCheiaChip = () => {
+        marcarChipAtivoMobile("tela_cheia")
+        setIsOverlay(prev => !prev)
+    }
+
+    const acionarSairChip = () => {
+        marcarChipAtivoMobile("sair")
+        sair()
+    }
 
     /* ── Stable content hash for save effect ── */
     const sectionsHash = useMemo(() => JSON.stringify(sections.map(s => ({ c: s.content, e: s.enabled }))), [sections])
@@ -1819,8 +1892,20 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 .bloco-icon-btn:hover { background: var(--meta-bg) !important; color: var(--editor-text) !important; opacity: 1 !important; }
                 .bloco-secao-icon-btn { position: relative; }
                 .bloco-secao-icon-btn::after { content: ""; position: absolute; inset: -6px; }
-                                .bloco-section-title { font-family: var(--font-display); }
+                .bloco-section-title { font-family: var(--font-display); }
                 .bloco-save-chip:hover .bloco-save-time { opacity: 1 !important; max-width: 200px !important; }
+                .bloco-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; box-sizing: border-box; transition: padding 0.25s ease, gap 0.25s ease, background 0.15s ease, color 0.15s ease; }
+                .bloco-chip-label { display: inline-block; max-width: 140px; opacity: 1; overflow: hidden; white-space: nowrap; transition: max-width 0.25s ease, opacity 0.2s ease; }
+                .bloco-chips-recolhidos .bloco-chip { gap: 0 !important; padding: 0 10px !important; }
+                .bloco-chips-recolhidos .bloco-chip .bloco-chip-label { max-width: 0; opacity: 0; }
+                .bloco-chips-recolhidos .bloco-chip.bloco-chip-expandido { gap: 6px !important; padding: 0 12px !important; }
+                .bloco-chips-recolhidos .bloco-chip.bloco-chip-expandido .bloco-chip-label { max-width: 140px; opacity: 1; }
+                @media (hover: hover) {
+                    .bloco-chips-recolhidos .bloco-chip:hover,
+                    .bloco-chips-recolhidos .bloco-chip:focus-visible { gap: 6px !important; padding: 0 12px !important; }
+                    .bloco-chips-recolhidos .bloco-chip:hover .bloco-chip-label,
+                    .bloco-chips-recolhidos .bloco-chip:focus-visible .bloco-chip-label { max-width: 140px; opacity: 1; }
+                }
                 @keyframes bloco-spin { to { transform: rotate(360deg) } }
                 .bloco-spinner { animation: bloco-spin 0.7s linear infinite; }
             `}</style>
@@ -1853,7 +1938,6 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         {!usuarioTesteDigitado && (
                             <div style={{ fontSize: "11px", lineHeight: 1.5, color: "var(--meta-text)", fontFamily: 'var(--font-sans)', marginTop: "12px" }}>seu bloco é criptografado com sua senha e salvo na sua conta.</div>
                         )}
-                        <div style={{ fontSize: "11px", lineHeight: 1.5, color: "var(--meta-text)", fontFamily: 'var(--font-sans)', marginTop: "8px" }}>sem conta? o usuário &quot;teste&quot; abre um rascunho que não salva.</div>
         </div>
     </div>
             )}
@@ -2006,7 +2090,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 {/* Title bar */}
                 <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: "2px", gap: "8px", marginBottom: "20px" }}>
                     {plaintext ? (
-                        <div style={{ fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 600, color: "var(--editor-text)", padding: 0, minWidth: "160px", flex: 1 }}>bloco de notas</div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 800, color: "var(--editor-text)", padding: 0, minWidth: "160px", flex: 1 }}>bloco de notas</div>
                     ) : (
                         <div aria-label="Tipo de consulta" style={{ display: "flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "var(--radius-pill)", border: "1px solid var(--editor-border)", background: "var(--meta-bg)", flexShrink: 0 }}>
                             <button type="button" onClick={selecionarConsultaAgendada} title="Consulta Agendada" aria-label="Consulta Agendada" style={{ width: "40px", height: "40px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Consulta Agendada" ? "var(--accent-soft)" : "transparent", color: title === "Consulta Agendada" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
@@ -2024,7 +2108,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                             onChange={e => setTitle(e.target.value)}
                             placeholder="título"
                             aria-label="título da consulta"
-                            style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 600, color: "var(--editor-text)", padding: 0, minWidth: "160px" }}
+                            style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 800, color: "var(--editor-text)", padding: 0, minWidth: "160px" }}
                         />
                     )}
                 </div>
@@ -2084,7 +2168,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             {/* ════════════════════════════════════════════════════════════ */}
             {/* FOOTER BAR                                                */}
             {/* ════════════════════════════════════════════════════════════ */}
-            <div className="gas-responsive-footer-bar">
+            <div className={chipsRecolhidos ? "gas-responsive-footer-bar bloco-chips-recolhidos" : "gas-responsive-footer-bar"}>
                 {/* Time chip */}
                 {cronometroAtivo ? (
                     <div className="framer-timer-entrance gas-ui-blockout gas-order-time" style={{ background: chipBg, backdropFilter: "blur(6px)", padding: exibirControlesPainel ? "5px 8px 5px 10px" : "6px 10px", borderRadius: "var(--radius-sm)", fontSize: "13px", fontFamily: 'var(--font-sans)', color: chipTextColor, border: `1px solid ${chipBorder}`, transition: "transform 0.25s", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px", pointerEvents: "auto", transform: "none" }}>
@@ -2167,38 +2251,41 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
                 {/* Timer trigger */}
                 {!cronometroAtivo && (
-                    <button className="gas-ui-blockout gas-hover-btn gas-order-time" onClick={() => { setPopupDispensado(false); setMostrarSetupRelogio(true); setMostrarPopupSugestao(false) }} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", padding: "6px 14px", borderRadius: "var(--radius-pill)", fontSize: "12px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", pointerEvents: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0, width: "auto", height: "36px" }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><line x1="10" x2="14" y1="2" y2="2" /><line x1="12" x2="15" y1="14" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
-                        Cronômetro
+                    <button type="button" className={classeChip("cronometro", false, "gas-ui-blockout gas-hover-btn gas-order-time")} onClick={abrirSetupCronometro} title="Cronômetro" aria-label="Cronômetro" style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", borderRadius: "var(--radius-pill)", fontSize: "12px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", pointerEvents: "auto", cursor: "pointer", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0, width: "auto" }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><line x1="10" x2="14" y1="2" y2="2" /><line x1="12" x2="15" y1="14" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
+                        <span className="bloco-chip-label">Cronômetro</span>
                     </button>
                 )}
 
                 {/* Global actions + Save chip + character count + sair */}
                 <div className="gas-ui-blockout gas-order-chars" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px", pointerEvents: "auto" }}>
-                    <button className="bloco-icon-btn" onClick={converterFormato} style={{ flexShrink: 0, height: "36px", borderRadius: "var(--radius-pill)", border: `1px solid ${plaintext ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: plaintext ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(6px)", color: plaintext ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 12px", fontSize: "11px", fontWeight: 600, fontFamily: 'var(--font-sans)', gap: "4px", whiteSpace: "nowrap" }} title={plaintext ? "modo seções" : "modo texto"}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
-                        Texto corrido
+                    <button type="button" className={classeChip("texto_corrido", false, "bloco-icon-btn")} onClick={alternarTextoCorrido} style={{ flexShrink: 0, borderRadius: "var(--radius-pill)", border: `1px solid ${plaintext ? "var(--sec-subjetivo)" : "var(--border-subtle)"}`, background: plaintext ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--overlay-hover)", backdropFilter: "blur(6px)", color: plaintext ? "var(--sec-subjetivo)" : "var(--editor-text)", cursor: "pointer", fontSize: "11px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title={plaintext ? "modo seções" : "modo texto"} aria-label={plaintext ? "modo seções" : "Texto corrido"}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+                        <span className="bloco-chip-label">Texto corrido</span>
                     </button>
-                    <button className="bloco-icon-btn" onClick={copiarTudo} style={{ flexShrink: 0, height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: copiado === "all" ? "var(--ok)" : "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", padding: "0 12px", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="copiar tudo (ctrl+shift+c)">
-                        {copiado === "all" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
-                        {copiado === "all" ? "copiado" : "copiar"}
+                    <button type="button" className={classeChip("copiar", copiado === "all", "bloco-icon-btn")} onClick={acionarCopiarTudo} style={{ flexShrink: 0, borderRadius: "var(--radius-pill)", border: "1px solid var(--border-subtle)", background: "var(--overlay-hover)", backdropFilter: "blur(6px)", color: copiado === "all" ? "var(--ok)" : "var(--editor-text)", cursor: "pointer", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="copiar tudo (ctrl+shift+c)" aria-label={copiado === "all" ? "copiado" : "copiar tudo"}>
+                        {copiado === "all" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><polyline points="20 6 9 17 4 12" /></svg> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
+                        <span className="bloco-chip-label">{copiado === "all" ? "copiado" : "copiar"}</span>
                     </button>
-                    <button className="bloco-icon-btn" onClick={() => setArrumadorAberto(true)} style={{ flexShrink: 0, height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", padding: "0 12px", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="arrumar com IA (ctrl+shift+a)">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/><path d="M14.5 17.5 4.5 15"/></svg>
-                        arrumar
+                    <button type="button" className={classeChip("arrumar", false, "bloco-icon-btn")} onClick={abrirArrumadorChip} style={{ flexShrink: 0, borderRadius: "var(--radius-pill)", border: "1px solid var(--border-subtle)", background: "var(--overlay-hover)", backdropFilter: "blur(6px)", color: "var(--editor-text)", cursor: "pointer", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="arrumar com IA (ctrl+shift+a)" aria-label="arrumar">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/><path d="M14.5 17.5 4.5 15"/></svg>
+                        <span className="bloco-chip-label">arrumar</span>
                     </button>
-                    <button className="bloco-icon-btn" onClick={() => { void colarDoClipboard() }} style={{ flexShrink: 0, width: "36px", height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="colar" aria-label="colar">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+                    <button type="button" className={classeChip("colar", false, "bloco-icon-btn")} onClick={acionarColarChip} style={{ flexShrink: 0, borderRadius: "var(--radius-pill)", border: "1px solid var(--border-subtle)", background: "var(--overlay-hover)", backdropFilter: "blur(6px)", color: "var(--editor-text)", cursor: "pointer", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="colar" aria-label="colar">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+                        <span className="bloco-chip-label">colar</span>
                     </button>
-                    <button className="bloco-icon-btn" onClick={() => requestConfirm("tem certeza que deseja limpar todo o conteúdo?", () => { limparTudo(); setCompanionToast({ texto: "bloco limpo", desfazer: historicoRef.current.length > 0 }) })} style={{ flexShrink: 0, width: "36px", height: "36px", borderRadius: "var(--radius-pill)", border: "1px solid var(--meta-border)", background: "var(--meta-bg)", backdropFilter: "blur(6px)", color: "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="limpar" aria-label="limpar tudo">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                    <button type="button" className={classeChip("limpar", false, "bloco-icon-btn")} onClick={acionarLimparChip} style={{ flexShrink: 0, borderRadius: "var(--radius-pill)", border: "1px solid var(--border-subtle)", background: "var(--overlay-hover)", backdropFilter: "blur(6px)", color: "var(--editor-text)", cursor: "pointer", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title="limpar" aria-label="limpar tudo">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                        <span className="bloco-chip-label">limpar</span>
                     </button>
-                    <button className="bloco-icon-btn" onClick={() => setIsOverlay(prev => !prev)} style={{ flexShrink: 0, width: "36px", height: "36px", borderRadius: "var(--radius-pill)", border: `1px solid ${isOverlay ? "var(--sec-subjetivo)" : "var(--meta-border)"}`, background: isOverlay ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--meta-bg)", backdropFilter: "blur(6px)", color: isOverlay ? "var(--sec-subjetivo)" : "var(--meta-text)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }} title={isOverlay ? "sair da tela cheia" : "tela cheia"} aria-label={isOverlay ? "sair da tela cheia" : "tela cheia"}>
+                    <button type="button" className={classeChip("tela_cheia", false, "bloco-icon-btn")} onClick={alternarTelaCheiaChip} style={{ flexShrink: 0, borderRadius: "var(--radius-pill)", border: `1px solid ${isOverlay ? "var(--sec-subjetivo)" : "var(--border-subtle)"}`, background: isOverlay ? "color-mix(in srgb, var(--sec-subjetivo) 12%, transparent)" : "var(--overlay-hover)", backdropFilter: "blur(6px)", color: isOverlay ? "var(--sec-subjetivo)" : "var(--editor-text)", cursor: "pointer", fontSize: "12px", fontWeight: 600, fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }} title={isOverlay ? "sair da tela cheia" : "tela cheia"} aria-label={isOverlay ? "sair da tela cheia" : "tela cheia"}>
                         {isOverlay ? (
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                         ) : (
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                         )}
+                        <span className="bloco-chip-label">{isOverlay ? "sair da tela cheia" : "tela cheia"}</span>
                     </button>
                     {erroSalvar && (
                         <button type="button" role="alert" className="framer-timer-entrance gas-scale-hover" onClick={() => setTentativaSalvar(t => t + 1)} title="tentar salvar de novo" style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, height: "36px", background: "var(--danger-soft)", backdropFilter: "blur(12px)", border: "1px solid var(--danger-line)", borderRadius: "var(--radius-pill)", padding: "0 12px", fontFamily: 'var(--font-sans)', fontSize: "11px", fontWeight: 700, color: "var(--danger)", cursor: "pointer", whiteSpace: "nowrap" }}>
@@ -2226,8 +2313,9 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     </div>
                     )}
                     {username && (
-                        <button type="button" className="gas-scale-hover" onClick={sair} title={`sair (${username})`} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", height: "36px", padding: "0 14px", borderRadius: "var(--radius-pill)", fontSize: "11px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", cursor: "pointer", whiteSpace: "nowrap", fontWeight: 600 }}>
-                            sair
+                        <button type="button" className={classeChip("sair", false, "gas-scale-hover")} onClick={acionarSairChip} title={`sair (${username})`} aria-label={`sair (${username})`} style={{ background: "var(--overlay-hover)", backdropFilter: "blur(6px)", borderRadius: "var(--radius-pill)", fontSize: "11px", fontFamily: 'var(--font-sans)', color: "var(--editor-text)", border: "1px solid var(--border-subtle)", cursor: "pointer", whiteSpace: "nowrap", fontWeight: 600 }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            <span className="bloco-chip-label">sair</span>
                         </button>
                     )}
                 </div>

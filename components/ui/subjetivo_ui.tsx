@@ -139,16 +139,16 @@ export function SubjetivoForm({ value, onChange, onMotivoBlur }: SubjetivoFormPr
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
                                     ) : `${i + 1}.`}
                                 </button>
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: "absolute", left: "27px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", pointerEvents: "none" }}><path d="M10 7C7 7 5 9.2 5 12v4h5v-5H7.6C7.8 9.7 8.8 8.9 10 8.9V7zm9 0c-3 0-5 2.2-5 5v4h5v-5h-2.4c.2-1.3 1.2-2.1 2.4-2.1V7z" /></svg>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: "absolute", left: "26px", top: "50%", transform: "translateY(-50%)", color: "var(--accent)", pointerEvents: "none" }}><path d="M10 7C7 7 5 9.2 5 12v4h5v-5H7.6C7.8 9.7 8.8 8.9 10 8.9V7zm9 0c-3 0-5 2.2-5 5v4h5v-5h-2.4c.2-1.3 1.2-2.1 2.4-2.1V7z" /></svg>
                                 <input
                                     data-motivo={i}
                                     value={motivo.motivo}
                                     onChange={handleMotivo(i)}
                                     onBlur={i === 0 ? aoSairDoMotivo : undefined}
                                     placeholder="motivo da consulta"
-                                    style={{ ...estiloCampo, paddingLeft: "46px", paddingRight: "27px", outline: "none" }}
+                                    style={{ ...estiloCampo, paddingLeft: "48px", paddingRight: "32px", outline: "none" }}
                                 />
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: "absolute", right: "9px", top: "50%", transform: "translateY(-50%) rotate(180deg)", color: "var(--accent)", pointerEvents: "none" }}><path d="M10 7C7 7 5 9.2 5 12v4h5v-5H7.6C7.8 9.7 8.8 8.9 10 8.9V7zm9 0c-3 0-5 2.2-5 5v4h5v-5h-2.4c.2-1.3 1.2-2.1 2.4-2.1V7z" /></svg>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: "absolute", right: "8px", top: "50%", transform: "translateY(-50%) rotate(180deg)", color: "var(--accent)", pointerEvents: "none" }}><path d="M10 7C7 7 5 9.2 5 12v4h5v-5H7.6C7.8 9.7 8.8 8.9 10 8.9V7zm9 0c-3 0-5 2.2-5 5v4h5v-5h-2.4c.2-1.3 1.2-2.1 2.4-2.1V7z" /></svg>
                             </div>
                         </div>
                         <div>

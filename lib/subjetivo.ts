@@ -33,9 +33,11 @@ const RE_ACOMPANHANTE = /^-\s*(?:Fonte|Acompanhante|Fonte\s*\/\s*Acompanhante)\s
 const RE_NUM = /^(\d+)\.\s*(.*)$/
 const RE_MOTIVO_LEGADO = /^-\s*Motivo\s*\d*\s*:\s*(.*)$/i
 const RE_SUB_ITEM = /^\s+[-*]\s?(.*)$/
+const RE_ASPAS = /^\s*["“](.*)["”]\s*$/
 
 const limpar = (texto: string) => (texto || "").replace(/\u00A0/g, " ").replace(/\u200B/g, "")
 const recuo = (linha: string) => linha.match(/^\s*/)?.[0]?.length ?? 0
+const removerAspas = (texto: string) => texto.replace(/^["“](.*)["”]$/, "$1")
 
 export function parseSubjetivo(texto: string): Subjetivo {
     const linhas = limpar(texto).split("\n")
@@ -53,7 +55,7 @@ export function parseSubjetivo(texto: string): Subjetivo {
         const mNum = linha.match(RE_NUM)
         const mLegado = linha.match(RE_MOTIVO_LEGADO)
         const proximaLinha = linhas[i + 1] || ""
-        const motivoPlano = !/^\s*[-*]\s/.test(linha) && (/^\s*-\s/.test(proximaLinha) || /^\s*".*"\s*$/.test(linha))
+        const motivoPlano = !/^\s*[-*]\s/.test(linha) && (/^\s*[-*]\s/.test(proximaLinha) || RE_ASPAS.test(linha))
         if (mNum || mLegado || motivoPlano) {
             const motivo = (mNum ? mNum[2] : mLegado ? mLegado[1] : linha.trim()) || ""
             const textos: string[] = []
@@ -61,13 +63,32 @@ export function parseSubjetivo(texto: string): Subjetivo {
             while (j < linhas.length) {
                 const prox = linhas[j]
                 if (!prox.trim()) { j += 1; continue }
-                if (motivoPlano ? !/^\s*-\s/.test(prox) : recuo(prox) === 0) break
+                if (RE_ACOMPANHANTE.test(prox) || RE_NUM.test(prox) || RE_MOTIVO_LEGADO.test(prox) || RE_ASPAS.test(prox)) break
+                const ehBullet = /^\s*[-*]\s/.test(prox)
+                if (motivoPlano ? !ehBullet : (recuo(prox) === 0 && !ehBullet)) break
                 const mItem = prox.match(RE_SUB_ITEM) || prox.match(/^\s*[-*]\s?(.*)$/)
                 textos.push(mItem ? mItem[1] : prox.trim())
                 j += 1
             }
             i = j - 1
-            motivos.push({ motivo: motivo.replace(/^\"(.*)\"$/, "$1"), texto: textos.join("\n") })
+            motivos.push({ motivo: removerAspas(motivo), texto: textos.join("\n") })
+            continue
+        }
+
+        if (/^\s*[-*]\s/.test(linha) && motivos.length === 0) {
+            const textos: string[] = []
+            let j = i
+            while (j < linhas.length) {
+                const prox = linhas[j]
+                if (!prox.trim()) { j += 1; continue }
+                if (RE_ACOMPANHANTE.test(prox) || RE_NUM.test(prox) || RE_MOTIVO_LEGADO.test(prox) || RE_ASPAS.test(prox)) break
+                if (!/^\s*[-*]\s/.test(prox)) break
+                const mItem = prox.match(/^\s*[-*]\s?(.*)$/)
+                textos.push(mItem ? mItem[1] : prox.trim())
+                j += 1
+            }
+            i = j - 1
+            motivos.push({ motivo: "", texto: textos.join("\n") })
             continue
         }
 
@@ -88,7 +109,7 @@ export function compositarSubjetivo(s: Subjetivo): string {
     const partes: string[] = []
     if (s.acompanhante.trim()) partes.push("- Acompanhante: " + s.acompanhante.trim())
     s.motivos.forEach(m => {
-        const motivo = m.motivo.trim().replace(/^\s*[-*]\s*/, "").replace(/^\"(.*)\"$/, "$1")
+        const motivo = removerAspas(m.motivo.trim().replace(/^\s*[-*]\s*/, ""))
         if (motivo) {
             if (partes.length) partes.push("")
             partes.push(`"${motivo}"`)
