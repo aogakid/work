@@ -16,6 +16,12 @@
   var NOME_GLOBAL = 'FastMedicAgenda';
   var ID_STYLES = 'fmed-agenda-styles';
   var ID_BACKDROP = 'fmed-agenda-backdrop';
+  var ID_AVISO = 'fmed-agenda-aviso';
+
+  /* URL da consulta de agenda do FastMedic (confirmar/ajustar se a unidade/rota mudar). */
+  var URL_CONSULTA_AGENDA = 'https://saude.fastmedic.com.br/fortaleza/Pep/Agenda/ConsultaAgendamentoInicialToMaster';
+  var CHAVE_REDIRECT_AGENDA = 'fastmedic_agenda:redirecionou_agenda';
+  var MS_ESPERA_AGENDA = 120000;
 
   var CFG = {
     supabaseUrl: 'https://ncbheiqtybxptfdtikut.supabase.co',
@@ -57,7 +63,7 @@
   function api() {
     return {
       rodando: true,
-      executar: recarregar,
+      executar: iniciar,
       recarregar: recarregar,
       preview: previewDemonstracao,
       fechar: fecharPainel
@@ -168,12 +174,11 @@
     return frames;
   }
 
-  function extrairTabela() {
-    var requiredHeaders = ['hora', 'usuario', 'tipo agendamento', 'observacao'];
-    var frames = obterFrames();
-    var selectedTable = null;
+  var CABECALHOS_AGENDA = ['hora', 'usuario', 'tipo agendamento', 'observacao'];
 
-    for (var f = 0; f < frames.length && !selectedTable; f++) {
+  function localizarTabelaAgenda() {
+    var frames = obterFrames();
+    for (var f = 0; f < frames.length; f++) {
       var tables = frames[f].doc.querySelectorAll('table');
       for (var t = 0; t < tables.length; t++) {
         var headers = [];
@@ -182,19 +187,46 @@
           headers.push(comparable(ths[h].innerText || ths[h].textContent));
         }
         var temTodos = true;
-        for (var r = 0; r < requiredHeaders.length; r++) {
-          if (headers.indexOf(requiredHeaders[r]) === -1) temTodos = false;
+        for (var r = 0; r < CABECALHOS_AGENDA.length; r++) {
+          if (headers.indexOf(CABECALHOS_AGENDA[r]) === -1) temTodos = false;
         }
-        if (temTodos) {
-          var indexes = [];
-          for (var k = 0; k < requiredHeaders.length; k++) {
-            indexes.push(headers.indexOf(requiredHeaders[k]));
-          }
-          selectedTable = { frame: frames[f], table: tables[t], indexes: indexes };
+        if (!temTodos) continue;
+        var indexes = [];
+        for (var k = 0; k < CABECALHOS_AGENDA.length; k++) {
+          indexes.push(headers.indexOf(CABECALHOS_AGENDA[k]));
+        }
+        return { frame: frames[f], table: tables[t], indexes: indexes };
+      }
+    }
+    return null;
+  }
+
+  function linhasDaTabelaAgenda(selectedTable) {
+    var linhas = [];
+    var trs = selectedTable.table.querySelectorAll('tbody tr');
+    for (var i = 0; i < trs.length; i++) {
+      var cells = [];
+      var tds = trs[i].querySelectorAll('td');
+      for (var c = 0; c < tds.length; c++) {
+        cells.push(normalize(tds[c].innerText || tds[c].textContent));
+      }
+      var preenchida = false;
+      for (var p = 0; p < cells.length; p++) {
+        if (cells[p]) {
+          preenchida = true;
           break;
         }
       }
+      var tipoLinha = comparable(cells.join(' '));
+      if (cells.length >= 4 && preenchida && tipoLinha !== 'hora usuario tipo agendamento observacao') {
+        linhas.push({ cells: cells });
+      }
     }
+    return linhas;
+  }
+
+  function extrairTabela() {
+    var selectedTable = localizarTabelaAgenda();
 
     if (!selectedTable) {
       return {
@@ -208,23 +240,7 @@
     }
 
     var indexes = selectedTable.indexes;
-    var linhas = [];
-    var trs = selectedTable.table.querySelectorAll('tbody tr');
-    for (var i = 0; i < trs.length; i++) {
-      var cells = [];
-      var tds = trs[i].querySelectorAll('td');
-      for (var c = 0; c < tds.length; c++) {
-        cells.push(normalize(tds[c].innerText || tds[c].textContent));
-      }
-      var preenchida = false;
-      for (var p = 0; p < cells.length; p++) {
-        if (cells[p]) preenchida = true;
-      }
-      var tipoLinha = comparable(cells.join(' '));
-      if (cells.length >= 4 && preenchida && tipoLinha !== 'hora usuario tipo agendamento observacao') {
-        linhas.push({ cells: cells });
-      }
-    }
+    var linhas = linhasDaTabelaAgenda(selectedTable);
 
     function ehPreAgendada(row) {
       return /pre\s*-?\s*agendada/.test(comparable(row.cells[indexes[2]]));
@@ -547,15 +563,168 @@
   }
 
   function fecharPainel() {
+    pararEspera();
+    removerAviso();
     if (backdropEl && backdropEl.parentNode) backdropEl.parentNode.removeChild(backdropEl);
     backdropEl = null;
     window[NOME_GLOBAL] = {
       rodando: false,
-      executar: recarregar,
+      executar: iniciar,
       recarregar: recarregar,
       preview: previewDemonstracao,
       fechar: fecharPainel
     };
+  }
+
+  /* ── Detecção da página e espera pelo profissional ────────────────────── */
+
+  function naPaginaConsultaAgenda() {
+    try {
+      var atual = new URL(window.location.href);
+      var alvo = new URL(URL_CONSULTA_AGENDA, window.location.href);
+      if (atual.origin === alvo.origin && atual.pathname === alvo.pathname) return true;
+    } catch (e) {
+      return window.location.href.indexOf('ConsultaAgendamentoInicialToMaster') !== -1;
+    }
+    return false;
+  }
+
+  function tabelaAgendaCarregada() {
+    var encontrada = localizarTabelaAgenda();
+    return !!encontrada && linhasDaTabelaAgenda(encontrada).length > 0;
+  }
+
+  function agendaPronta() {
+    return tabelaAgendaCarregada();
+  }
+
+  var aguardando = false;
+  var modoEspera = '';
+  var observador = null;
+  var timerVerificacao = null;
+  var timerLimite = null;
+
+  function lerMarcadorRedirect() {
+    try { return sessionStorage.getItem(CHAVE_REDIRECT_AGENDA) === '1'; } catch (e) { return false; }
+  }
+
+  function gravarMarcadorRedirect() {
+    try { sessionStorage.setItem(CHAVE_REDIRECT_AGENDA, '1'); } catch (e) {}
+  }
+
+  function apagarMarcadorRedirect() {
+    try { sessionStorage.removeItem(CHAVE_REDIRECT_AGENDA); } catch (e) {}
+  }
+
+  function removerAviso() {
+    var el = document.getElementById(ID_AVISO);
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function mostrarAviso(titulo, texto) {
+    injetarEstilos();
+    var el = document.getElementById(ID_AVISO);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = ID_AVISO;
+      document.documentElement.appendChild(el);
+    }
+    el.innerHTML = [
+      '<div class="fmed-aviso-titulo">' + escaparHtml(titulo) + '</div>',
+      '<div class="fmed-aviso-texto">' + escaparHtml(texto) + '</div>',
+      '<button type="button" class="fmed-aviso-fechar" aria-label="Cancelar">Cancelar</button>'
+    ].join('');
+    var botao = el.querySelector('button');
+    if (botao) botao.addEventListener('click', cancelarEspera);
+  }
+
+  function pararEspera() {
+    if (observador) {
+      observador.disconnect();
+      observador = null;
+    }
+    if (timerVerificacao) {
+      clearInterval(timerVerificacao);
+      timerVerificacao = null;
+    }
+    if (timerLimite) {
+      clearTimeout(timerLimite);
+      timerLimite = null;
+    }
+    aguardando = false;
+    modoEspera = '';
+  }
+
+  function cancelarEspera() {
+    apagarMarcadorRedirect();
+    removerAviso();
+    fecharPainel();
+  }
+
+  function verificarEspera() {
+    if (!aguardando) return;
+    if (agendaPronta()) {
+      pararEspera();
+      apagarMarcadorRedirect();
+      removerAviso();
+      recarregar();
+      return;
+    }
+    if (modoEspera === 'redirecionando' && naPaginaConsultaAgenda()) {
+      modoEspera = 'profissional';
+      mostrarAviso('Na consulta de agenda', 'Selecione o profissional para carregar os agendados.');
+    }
+  }
+
+  function iniciarEspera(modo) {
+    pararEspera();
+    aguardando = true;
+    modoEspera = modo;
+    if (modo === 'profissional') {
+      mostrarAviso('Na consulta de agenda', 'Selecione o profissional para carregar os agendados.');
+    } else {
+      mostrarAviso('Abrindo a consulta de agenda', 'Aguardando a agenda carregar.');
+    }
+    verificarEspera();
+    if (!aguardando) return;
+    if (typeof MutationObserver === 'function') {
+      observador = new MutationObserver(verificarEspera);
+      observador.observe(document.documentElement || document.body, { childList: true, subtree: true, attributes: true });
+    }
+    timerVerificacao = window.setInterval(verificarEspera, 900);
+    timerLimite = window.setTimeout(function () {
+      if (!aguardando) return;
+      pararEspera();
+      apagarMarcadorRedirect();
+      mostrarAviso('Não encontrei a agenda carregada', 'Abra a agenda, selecione o profissional e clique no bookmarklet de novo.');
+    }, MS_ESPERA_AGENDA);
+  }
+
+  function iniciar() {
+    if (window.__FASTMEDIC_AGENDA_PREVIEW__) {
+      apagarMarcadorRedirect();
+      pararEspera();
+      removerAviso();
+      previewDemonstracao();
+      return;
+    }
+    if (agendaPronta()) {
+      apagarMarcadorRedirect();
+      pararEspera();
+      removerAviso();
+      recarregar();
+      return;
+    }
+    if (naPaginaConsultaAgenda()) {
+      iniciarEspera('profissional');
+      return;
+    }
+    if (lerMarcadorRedirect()) {
+      iniciarEspera('redirecionando');
+      return;
+    }
+    gravarMarcadorRedirect();
+    window.location.href = URL_CONSULTA_AGENDA;
   }
 
   function renderPainel() {
@@ -1189,6 +1358,6 @@
   if (window.__FASTMEDIC_AGENDA_PREVIEW__) {
     previewDemonstracao();
   } else {
-    recarregar();
+    iniciar();
   }
 })();

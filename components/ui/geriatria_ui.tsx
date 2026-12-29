@@ -6,6 +6,83 @@ import { escreverClipboard } from "../../lib/clipboard"
 import { Spinner } from "./spinner"
 import { buscarJsonCacheado } from "../../lib/json-cacheado"
 
+interface BotaoCopiarCardProps {
+  texto: string
+}
+
+function BotaoCopiarCard({ texto }: BotaoCopiarCardProps) {
+  const [estado, setEstado] = useState<"idle" | "ok" | "erro">("idle")
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(function () {
+    return function () {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  function copiar() {
+    if (!texto) return
+    escreverClipboard(texto).then(function (ok) {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+      if (ok) {
+        setEstado("ok")
+        timerRef.current = window.setTimeout(function () { setEstado("idle") }, 1600)
+        return
+      }
+      setEstado("erro")
+    })
+  }
+
+  const rotulo = estado === "ok" ? "copiado" : estado === "erro" ? "erro ao copiar" : "copiar"
+  const cor = estado === "ok" ? "var(--ok)" : estado === "erro" ? "var(--danger)" : "var(--geriatria-text-muted)"
+  const bg = estado === "ok" ? "var(--ok-soft)" : estado === "erro" ? "var(--danger-soft)" : "var(--geriatria-input-bg)"
+  const borda = estado === "ok" ? "var(--ok-line)" : estado === "erro" ? "var(--danger)" : "var(--geriatria-border)"
+
+  return (
+    <button
+      type="button"
+      onClick={copiar}
+      title={rotulo}
+      aria-label={rotulo}
+      style={{
+        flexShrink: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "34px",
+        height: "34px",
+        borderRadius: "10px",
+        border: `1px solid ${borda}`,
+        background: bg,
+        color: cor,
+        cursor: texto ? "pointer" : "default",
+        transition: "var(--transition-feedback)",
+        padding: "0",
+        fontFamily: "inherit",
+      }}
+    >
+      {estado === "ok" ? (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ) : estado === "erro" ? (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      ) : (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
+      <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+        {estado === "ok" ? "copiado" : estado === "erro" ? "erro ao copiar" : ""}
+      </span>
+    </button>
+  )
+}
+
 const injectStyles = `
   .geriatria-container {
     --geriatria-bg: var(--surface);
@@ -1545,8 +1622,11 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: `1px solid ${cageTotal >= 2 ? NIVEL.critico.linha : "var(--geriatria-border)"}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: nivelCAGE.cor, color: nivelCAGE.texto }}>
-                  CAGE
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                  <div className="geriatria-badge" style={{ background: nivelCAGE.cor, color: nivelCAGE.texto, marginBottom: 0 }}>
+                    CAGE
+                  </div>
+                  <BotaoCopiarCard texto={getOutputRef.current("cage") || ""} />
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {cageFilled ? (
@@ -1573,8 +1653,11 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: `1px solid ${cfsScore === null ? "var(--geriatria-border)" : nivelCFS.linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: nivelCFS.cor, color: nivelCFS.texto }}>
-                  CFS
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                  <div className="geriatria-badge" style={{ background: nivelCFS.cor, color: nivelCFS.texto, marginBottom: 0 }}>
+                    CFS
+                  </div>
+                  <BotaoCopiarCard texto={getOutputRef.current("cfs") || ""} />
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {cfsScore !== null ? (
@@ -1601,8 +1684,11 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: "1px solid var(--geriatria-border)",
                 }}
               >
-                <div className="geriatria-badge" style={{ background: nivelKL.cor, color: nivelKL.texto }}>
-                  Katz/Lawton
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                  <div className="geriatria-badge" style={{ background: nivelKL.cor, color: nivelKL.texto, marginBottom: 0 }}>
+                    Katz/Lawton
+                  </div>
+                  <BotaoCopiarCard texto={getOutputRef.current("katzlawton") || ""} />
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {klFilled ? (
@@ -1643,8 +1729,11 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: `1px solid ${ivcfTotal === 0 ? "var(--geriatria-border)" : nivelIVCF.linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: nivelIVCF.cor, color: nivelIVCF.texto }}>
-                  IVCF-20
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                  <div className="geriatria-badge" style={{ background: nivelIVCF.cor, color: nivelIVCF.texto, marginBottom: 0 }}>
+                    IVCF-20
+                  </div>
+                  <BotaoCopiarCard texto={getOutputRef.current("ivcf20") || ""} />
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {ivcfTotal > 0 ? (
@@ -1671,8 +1760,11 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: `1px solid ${cdrResult === null ? "var(--geriatria-border)" : cdrLevelNivel(cdrResult.global).linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: nivelCDR.cor, color: nivelCDR.texto }}>
-                  CDR
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                  <div className="geriatria-badge" style={{ background: nivelCDR.cor, color: nivelCDR.texto, marginBottom: 0 }}>
+                    CDR
+                  </div>
+                  <BotaoCopiarCard texto={getOutputRef.current("cdr") || ""} />
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {cdrResult !== null ? (
@@ -1698,8 +1790,11 @@ export default forwardRef<CompanionActions, Props>(function GeriatriaUI({ style 
                   border: `1px solid ${gds15Total <= 4 ? "var(--geriatria-border)" : nivelGDS.linha}`,
                 }}
               >
-                <div className="geriatria-badge" style={{ background: nivelGDS.cor, color: nivelGDS.texto }}>
-                  GDS-15
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                  <div className="geriatria-badge" style={{ background: nivelGDS.cor, color: nivelGDS.texto, marginBottom: 0 }}>
+                    GDS-15
+                  </div>
+                  <BotaoCopiarCard texto={getOutputRef.current("gds15") || ""} />
                 </div>
                 <div style={{ marginTop: "12px", fontSize: "14px", color: "var(--geriatria-text)", lineHeight: "1.5" }}>
                   {gds15Filled ? (

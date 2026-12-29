@@ -674,6 +674,7 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
   const [sexo, setSexo] = useState<"M" | "F">("M")
   const [mobile, setMobile] = useState(true)
   const mdTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const copiadoTimerRef = useRef<number | null>(null)
   const puericulturaRef = useRef<AgeGroupForm[] | null>(null)
   const [activeTab, setActiveTab] = useState<"puericultura" | "mchat">("puericultura")
   const [mchatFields, setMchatFields] = useState<FormField[]>([])
@@ -753,6 +754,12 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
     check()
     window.addEventListener("resize", check)
     return () => window.removeEventListener("resize", check)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (copiadoTimerRef.current !== null) window.clearTimeout(copiadoTimerRef.current)
+    }
   }, [])
 
   // Auto-resize textarea ao conteúdo
@@ -999,6 +1006,13 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
   const IconeCheck = () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="20 6 9 17 4 12" />
+    </svg>
+  )
+
+  const IconeErro = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
     </svg>
   )
 
@@ -1629,6 +1643,15 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                 marginTop: "12px",
               }
 
+              const copiarCrescimento = async () => {
+                const texto = getOutputRef.current("crescimento")
+                if (!texto) return
+                const ok = await escreverClipboard(texto)
+                if (copiadoTimerRef.current !== null) window.clearTimeout(copiadoTimerRef.current)
+                setCopiado(ok ? "ok" : "erro")
+                if (ok) copiadoTimerRef.current = window.setTimeout(() => setCopiado("idle"), 1600)
+              }
+
               return (
                 <div
                   className="puericultura-result-card"
@@ -1637,7 +1660,36 @@ export default forwardRef<CompanionActions, Props>(function PuericulturaUI({ sty
                     border: "1px solid var(--puericultura-border)",
                   }}
                 >
-                  <div style={styles.sectionLabel}>Crescimento</div>
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                    <div style={{ ...styles.sectionLabel, marginTop: 0, paddingBottom: 0, borderBottom: "none" }}>Crescimento</div>
+                    <button
+                      type="button"
+                      onClick={copiarCrescimento}
+                      style={{
+                        flexShrink: 0,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: "34px",
+                        height: "34px",
+                        borderRadius: "10px",
+                        border: `1px solid ${copiado === "ok" ? "var(--ok-line)" : copiado === "erro" ? "var(--danger)" : "var(--puericultura-border)"}`,
+                        background: copiado === "ok" ? "var(--ok-soft)" : copiado === "erro" ? "var(--danger-soft)" : "var(--puericultura-input-bg)",
+                        color: copiado === "ok" ? "var(--ok)" : copiado === "erro" ? "var(--danger)" : "var(--puericultura-text-muted)",
+                        cursor: "pointer",
+                        transition: "var(--transition-feedback)",
+                        padding: "0",
+                        fontFamily: "inherit",
+                      }}
+                      title={copiado === "ok" ? "Copiado!" : copiado === "erro" ? "erro ao copiar" : "Copiar crescimento"}
+                      aria-label={copiado === "ok" ? "copiado" : copiado === "erro" ? "erro ao copiar" : "Copiar crescimento"}
+                    >
+                      {copiado === "ok" ? <IconeCheck /> : copiado === "erro" ? <IconeErro /> : <IconeCopiar />}
+                      <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+                        {copiado === "ok" ? "copiado" : copiado === "erro" ? "erro ao copiar" : ""}
+                      </span>
+                    </button>
+                  </div>
                   {results.length > 0 && (
                     <div style={cardContainer}>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>

@@ -31,6 +31,7 @@ const injectStyles = `
     --rastreio-text-muted: var(--text-muted);
     --rastreio-input-bg: var(--field-bg);
     --rastreio-border: var(--border);
+    container-type: inline-size;
   }
 
 
@@ -114,8 +115,8 @@ const injectStyles = `
     max-height: 640px !important;
   }
 
-  /* Telas Médias (Tablets, etc): 2 colunas */
-  @media (min-width: 768px) {
+  /* Telas Médias (Tablets, etc): 2 colunas — por largura do container */
+  @container (min-width: 768px) {
     .rastreios-grid-container {
       grid-template-columns: repeat(2, 1fr);
     }
@@ -126,8 +127,8 @@ const injectStyles = `
     }
   }
 
-  /* NOVO BREAKPOINT - Telas Grandes (Monitores, etc): 3 colunas */
-  @media (min-width: 1200px) {
+  /* Telas Grandes (Monitores, etc): 3 colunas — por largura do container */
+  @container (min-width: 1200px) {
     .rastreios-grid-container {
       grid-template-columns: repeat(3, 1fr);
     }

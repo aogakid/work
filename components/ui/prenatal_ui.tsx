@@ -2662,7 +2662,10 @@ export default forwardRef<CompanionActions, Props>(function CalculadoraGestacion
                     <div className="gest-risk-side">
                         {riscoResultado.fatores.length > 0 ? (
                             <div className={`gest-card gest-risk-resultado gest-risk-resultado--${riscoResultado.nivel}`}>
-                                <div style={styles.cardTitle}>Estratificação de risco</div>
+                                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+                                    <div style={styles.cardTitle}>Estratificação de risco</div>
+                                    <BotaoCopiar texto={getOutputRef.current("risco") || ""} />
+                                </div>
                                 <div className={`gest-risk-score gest-risk-score--${riscoResultado.nivel}`}>
                                     {LABEL_NIVEL_RISCO[riscoResultado.nivel]}
                                 </div>
