@@ -190,6 +190,14 @@ Deno.serve(async request => {
 
     if (body.action === "verify_password") return jsonResponse(200, { valid: true })
 
+    if (body.action === "delete_calendar") {
+        const { data, error } = await admin.from("calendars").update({ is_active: false })
+            .eq("id", body.calendarId).eq("is_active", true).select("id")
+        if (error) return jsonResponse(400, { error: error.message })
+        if (!data?.length) return jsonResponse(404, { error: "Active calendar not found." })
+        return jsonResponse(200, { deleted: true })
+    }
+
     if (body.action === "create_appointment") {
         const appointment = body.appointment
         if (!appointment?.appointment_date || !appointment.patient_name?.trim()) {

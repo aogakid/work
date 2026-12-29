@@ -1,4 +1,14 @@
-import { compositarDadosBase, parseDadosBase } from "./dados-base"
+import {
+    compositarListaProblemas,
+    compositarMedicamentos,
+    fundirAntecedentes,
+    fundirMedicamentos,
+    fundirTextosSemPerda,
+    migrarDadosBaseLegado,
+    parseListaProblemas,
+    parseMedicamentos,
+    type Antecedentes,
+} from "./dados-base"
 import { SECAO } from "./paletas"
 
 /* ── Estrutura da nota ────────────────────────────────────────────────
@@ -14,9 +24,10 @@ export interface Section {
     enabled: boolean
 }
 
-export const SECTION_META: { id: string; title: string; label: string; letter: string; color: string; bg: string; border: string; optional: boolean; formulario: "dados_base" | "lista_problemas" | "subjetivo" | "objetivo" | null; coluna: "esquerda" | "direita" }[] = [
+export const SECTION_META: { id: string; title: string; label: string; letter: string; color: string; bg: string; border: string; optional: boolean; formulario: "dados_base" | "medicamentos" | "lista_problemas" | "subjetivo" | "objetivo" | null; coluna: "esquerda" | "direita" }[] = [
     { id: "dados_base", title: "Dados base", label: "Dados base", letter: "D", color: SECAO.dadosBase.cor, bg: SECAO.dadosBase.suave, border: SECAO.dadosBase.linha, optional: false, formulario: "dados_base", coluna: "esquerda" },
-    { id: "lista_problemas", title: "Lista de Problemas/Condições", label: "Lista de Problemas/Condições", letter: "L", color: SECAO.listaProblemas.cor, bg: SECAO.listaProblemas.suave, border: SECAO.listaProblemas.linha, optional: false, formulario: "lista_problemas", coluna: "esquerda" },
+    { id: "medicamentos", title: "Medicamentos", label: "Medicamentos", letter: "M", color: SECAO.medicamentos.cor, bg: SECAO.medicamentos.suave, border: SECAO.medicamentos.linha, optional: false, formulario: "medicamentos", coluna: "esquerda" },
+    { id: "lista_problemas", title: "Lista de Condições", label: "Lista de Condições", letter: "L", color: SECAO.listaProblemas.cor, bg: SECAO.listaProblemas.suave, border: SECAO.listaProblemas.linha, optional: false, formulario: "lista_problemas", coluna: "esquerda" },
     { id: "subjetivo", title: "Subjetivo", label: "Subjetivo", letter: "S", color: SECAO.subjetivo.cor, bg: SECAO.subjetivo.suave, border: SECAO.subjetivo.linha, optional: false, formulario: "subjetivo", coluna: "direita" },
     { id: "objetivo", title: "Objetivo", label: "Objetivo", letter: "O", color: SECAO.objetivo.cor, bg: SECAO.objetivo.suave, border: SECAO.objetivo.linha, optional: true, formulario: "objetivo", coluna: "direita" },
     { id: "avaliacao", title: "Avaliação", label: "Avaliação", letter: "A", color: SECAO.avaliacao.cor, bg: SECAO.avaliacao.suave, border: SECAO.avaliacao.linha, optional: false, formulario: null, coluna: "direita" },
@@ -38,9 +49,9 @@ export function createDefaultSections(): Section[] {
 }
 
 /* ── Casamento dos títulos ───────────────────────────────────────────
-   O texto colado vem deProntuário, arrumador e de versões antigas do editor,
+   O texto colado vem do prontuário, arrumador e de versões antigas do editor,
    então o título nem sempre é exatamente o nosso. "## Lista de Problemas"
-   precisa cair em "Lista de Problemas/Condições", "## Conduta" em "Plano", etc. */
+   precisa cair em "Lista de Condições", "## Conduta" em "Plano", etc. */
 
 export function normalizarChave(texto: string): string {
     return (texto || "")
@@ -53,7 +64,8 @@ export function normalizarChave(texto: string): string {
 
 const ALIAS_SECOES: Record<string, string[]> = {
     dados_base: ["dados base", "dados", "identificacao", "dados do paciente", "cabecalho"],
-    lista_problemas: ["lista de problemas", "lista de problemas e condicoes", "problemas", "problemas e condicoes", "condicoes", "lista de condicoes", "diagnostico", "diagnosticos", "hipoteses diagnosticas"],
+    medicamentos: ["medicamentos", "medicacao", "medicacoes", "medicamentos em uso"],
+    lista_problemas: ["lista de problemas", "lista de problemas e condicoes", "lista de problemas condicoes", "problemas", "problemas e condicoes", "condicoes", "lista de condicoes", "diagnostico", "diagnosticos", "hipoteses diagnosticas"],
     subjetivo: ["subjetivo", "anamnese", "queixas", "queixa principal", "historia", "subjetivo e antecedentes"],
     objetivo: ["objetivo", "exame fisico", "exame objetivo", "achados", "objetivo exame fisico", "exames"],
     avaliacao: ["avaliacao", "impressao", "avaliacao clinica", "sindrome", "sintese"],
@@ -150,7 +162,10 @@ export function parseSections(text: string): { title: string; sections: Section[
             subjetivo.content = linhas.join("\n").trim()
         }
     }
-    if (dadosBase && idLegado) dadosBase.content = compositarDadosBase({ ...parseDadosBase(dadosBase.content), id: idLegado })
+    if (dadosBase && idLegado) {
+        const linhasDb = dadosBase.content.split("\n").filter(l => !/^\s*(?:-\s*)?Id\s*:/i.test(l))
+        dadosBase.content = [`- Id: ${idLegado}`, ...linhasDb].join("\n").replace(/\n{3,}/g, "\n\n").trim()
+    }
 
     if (extraChunks.length) {
         const plano = sections.find(s => s.id === "plano")
@@ -160,8 +175,53 @@ export function parseSections(text: string): { title: string; sections: Section[
         }
     }
 
+    return { title, sections: migrarSecoesLegadas(sections) }
+}
 
-    return { title, sections }
+const temValores = (campos: Record<keyof Antecedentes, string>): boolean =>
+    Object.values(campos).some(v => String(v || "").trim() !== "")
+
+/* Migração sem perda e idempotente:
+   - Antecedentes saem de Dados base e entram em Lista de Condições (após Ativas).
+   - Medicamentos (incluindo legado dentro de Antecedentes/Pessoais) vai para a
+     seção própria Medicamentos.
+   - Dados base fica apenas com as linhas que não eram desses blocos (- Id, Hábitos). */
+export function migrarSecoesLegadas(sections: Section[]): Section[] {
+    const resultado = sections.map(s => {
+        const meta = SECTION_META.find(m => m.id === s.id)
+        return { ...s, title: meta ? meta.title : s.title }
+    })
+
+    let secMed = resultado.find(s => s.id === "medicamentos")
+    if (!secMed) {
+        const meta = SECTION_META.find(m => m.id === "medicamentos")!
+        secMed = { id: meta.id, title: meta.title, content: "", collapsed: false, optional: meta.optional, enabled: true }
+        const idxDb = resultado.findIndex(s => s.id === "dados_base")
+        resultado.splice(idxDb >= 0 ? idxDb + 1 : 0, 0, secMed)
+    }
+
+    const secDb = resultado.find(s => s.id === "dados_base")
+    const secLp = resultado.find(s => s.id === "lista_problemas")
+
+    const legado = secDb ? migrarDadosBaseLegado(secDb.content) : null
+    if (secDb && legado) secDb.content = legado.resto
+
+    const medLegado = legado ? legado.medicamentos : { lista: "", usoPrevio: "", alergias: "" }
+    secMed.content = compositarMedicamentos(fundirMedicamentos(parseMedicamentos(secMed.content), medLegado))
+
+    if (secLp && legado) {
+        const lp = parseListaProblemas(secLp.content)
+        const temAntLegado = temValores(legado.antecedentes) || legado.condicoes.trim() !== ""
+        const temAntNoLp = temValores(lp.antecedentes)
+        if (temAntLegado || temAntNoLp) {
+            secLp.content = compositarListaProblemas({
+                texto: fundirTextosSemPerda(lp.texto, legado.condicoes),
+                antecedentes: fundirAntecedentes(lp.antecedentes, legado.antecedentes),
+            })
+        }
+    }
+
+    return resultado
 }
 
 export function mergeSections(title: string, sections: Section[]): string {

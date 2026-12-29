@@ -1,7 +1,7 @@
 /* Arrumador (SOAP formatter) — the LLM pass used by the bloco's paint-brush
    button. It takes the raw text that was copied/pasted into the consultation
    and rewrites it into the block's own structure: `# title` plus the
-   `## Dados base` / `## Lista de Problemas/Condições` / `## Subjetivo` /
+   `## Dados base` / `## Medicamentos` / `## Lista de Condições` / `## Subjetivo` /
    `## Objetivo` / `## Avaliação` / `## Plano` sections the forms parse.
 
    The skeleton below mirrors byte-for-byte what the composers in
@@ -39,25 +39,27 @@ function modeloBloco(titulo: string): string {
 ## Dados base
 - Id: [nome], 45 anos, casada, mora com a filha, católico, ensino médio completo, do lar, natural de Fortaleza, residente em Maranguape, procedente de Fortaleza, ACS [nome 2]
 
+Hábitos
+- Etilismo: não
+- Tabagismo: não
+
+## Medicamentos
+- Em uso
+  - losartana 50 mg/d
+- Uso prévio
+  - captopril 25 mg/d
+- Alergias: NDA
+
+## Lista de Condições
+- HAS em tratamento
+- Dor lombar crônica
+
 Antecedentes
 - Pessoais
   - Hospitalar
     - apendicectomia em 2010
   - Vacinação: em dia
 - Familiares: pai com IAM aos 55
-
-Medicamentos
-- Em uso
-  - losartana 50 mg/d
-- Alergias: NDA
-
-Hábitos
-- Etilismo: não
-- Tabagismo: não
-
-## Lista de Problemas/Condições
-- HAS em tratamento
-- Dor lombar crônica
 
 ## Subjetivo
 - Acompanhante: filha [nome 3]
@@ -110,14 +112,14 @@ Regras obrigatórias:
 - Estado civil deve usar um destes valores: solteiro(a), casado(a), união estável, separado(a), divorciado(a), viúvo(a). Se casado, escrever "casado com <nome>"
 - Escolaridade deve usar um destes valores: analfabeto, alfabetizado, ensino fundamental incompleto, ensino fundamental completo, ensino médio incompleto, ensino médio completo, ensino superior incompleto, ensino superior completo, pós-graduação
 - A naturalidade vai como "natural de <lugar>", a residência como "residente em <lugar>", a procedência como "procedente de <cidade>" e o ACS como "ACS <nome>"
-- Antecedentes: "Hospitalar", "Vacinação", "Obstétrico" e "DUM" são itens de "- Pessoais"; "Familiares" fica no mesmo nível de "- Pessoais"
-- Medicamentos: lista em "- Em uso" e alergias em "- Alergias:"
-- Hábitos: um item "- <rótulo>: <valor>" por campo
-- Lista de Problemas/Condições: um problema por linha, começando com "- "
+- Antecedentes: grupo "Antecedentes" dentro de "## Lista de Condições", depois das ativas; "Hospitalar", "Vacinação", "Obstétrico" e "DUM" são itens de "- Pessoais"; "Familiares" fica no mesmo nível de "- Pessoais". Nunca colocar Antecedentes em "## Dados base"
+- Medicamentos: seção própria "## Medicamentos", com lista em "- Em uso", uso prévio em "- Uso prévio" e alergias em "- Alergias:". Nunca colocar Medicamentos em "## Dados base" ou dentro de Antecedentes
+- Hábitos: em "## Dados base" logo após "- Id:", sob o título "Hábitos", um item "- <rótulo>: <valor>" por campo, sempre em uma única linha (nunca quebrar um hábito em várias linhas)
+- Lista de Condições: problemas/condições ativas em "## Lista de Condições", um problema por linha, começando com "- " (Ativas), seguidos pelo grupo Antecedentes quando houver
 - Subjetivo: o acompanhante (se houver) na primeira linha "- Acompanhante: <nome e parentesco>"; cada motivo é um título entre aspas na linha seguinte e o relato no segundo nível, um item "- " por parágrafo, com uma linha em branco entre um motivo e outro
 - Objetivo: sinais vitais na linha "- SSVV:" separados por " | " (PA, Peso, Alt, IMC, Glic, FC, FR, SPO2, Tax); exame físico em "- Ect:", "- AC:", "- AR:", "- Ext:"; exames complementares em "Laboratório", "Imagem", "Escores" e "Rastreios"
 - Exames laboratoriais, quando presentes, no formato (DD/MM/AAAA): Hb 99 // Ht 99 // etc.
-- Avaliação, Plano e Lista de Problemas/Condições: um item "- " por linha, sem linhas em branco entre os itens (o espaçamento entre parágrafos é visual)
+- Avaliação e Plano: um item "- " por linha, sem linhas em branco entre os itens (o espaçamento entre parágrafos é visual)
 - Campo sem informação: omitir a linha inteira, nunca escrever placeholder, "$" ou campo em branco — o bloco detecta os vazios sozinho
 - Capitalização: norma culta do português, capitalizando a primeira letra de frases, listas e nomes próprios; siglas clínicas mantêm o padrão do texto original
 

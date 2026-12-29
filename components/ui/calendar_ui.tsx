@@ -422,6 +422,151 @@ const carregarAgendamentosFuturos = async (calendarId: string): Promise<Appointm
     return rows
 }
 
+interface PrintDayGroup {
+    date: string
+    lista: AppointmentRecord[]
+    salto: boolean
+}
+
+interface PrintMonthGroup {
+    key: string
+    label: string
+    dias: PrintDayGroup[]
+    total: number
+}
+
+const escaparHtml = (texto: string): string => texto
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+
+const agruparAgendamentosParaImpressao = (appointments: AppointmentRecord[]): PrintMonthGroup[] => {
+    const porDia = new Map<string, AppointmentRecord[]>()
+    appointments.forEach(appointment => {
+        const lista = porDia.get(appointment.appointment_date) || []
+        lista.push(appointment)
+        porDia.set(appointment.appointment_date, lista)
+    })
+    const dias: PrintDayGroup[] = Array.from(porDia.entries()).map(([date, lista], index, todas) => {
+        const anterior = index > 0 ? todas[index - 1][0] : null
+        const salto = Boolean(anterior && inicioDaSemanaIso(anterior) !== inicioDaSemanaIso(date))
+        return { date, lista, salto }
+    })
+    const porMes = new Map<string, PrintDayGroup[]>()
+    dias.forEach(dia => {
+        const chave = dia.date.slice(0, 7)
+        const lista = porMes.get(chave) || []
+        lista.push(dia)
+        porMes.set(chave, lista)
+    })
+    return Array.from(porMes.entries()).map(([key, diasDoMes]) => ({
+        key,
+        label: rotuloMes(`${key}-01`),
+        dias: diasDoMes,
+        total: diasDoMes.reduce((soma, dia) => soma + dia.lista.length, 0),
+    }))
+}
+
+const gerarHtmlImpressaoAgenda = (
+    calendarName: string,
+    teamId: number | null,
+    appointments: AppointmentRecord[],
+    staff: StaffRecord[],
+    fields: CalendarField[]
+): string => {
+    const months = agruparAgendamentosParaImpressao(appointments)
+    const firstDate = appointments[0]?.appointment_date
+    const lastDate = appointments[appointments.length - 1]?.appointment_date
+    const totalDays = months.reduce((soma, mes) => soma + mes.dias.length, 0)
+    const printedAt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date())
+    const formatDateShort = (iso: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dataIsoLocal(iso))
+
+    const bodyContent = months.length ? [
+        `<div class="calendar-print-summary">`
+        + `<span><strong>${appointments.length}</strong> agendamento${appointments.length === 1 ? "" : "s"} em <strong>${totalDays}</strong> dia${totalDays === 1 ? "" : "s"}</span>`
+        + (firstDate && lastDate ? `<span>${escaparHtml(formatDateShort(firstDate))} a ${escaparHtml(formatDateShort(lastDate))}</span>` : "")
+        + `</div>`,
+        ...months.map((mes, mesIndex) => {
+            const gapBeforeMonth = mesIndex > 0 && mes.dias[0]?.salto ? `<div class="calendar-print-gap"></div>` : ""
+            const daysHtml = mes.dias.map((day, dayIndex) => {
+                const gapBeforeDay = dayIndex > 0 && day.salto ? `<div class="calendar-print-gap"></div>` : ""
+                const rowsHtml = day.lista.map((appointment, appointmentIndex) => {
+                    const assigned = staff.find(person => person.id === appointment.staff_id)
+                    const linhas = fields
+                        .filter(field => appointment.custom_values[field.field_key] !== undefined && appointment.custom_values[field.field_key] !== "" && appointment.custom_values[field.field_key] !== null)
+                        .map(field => `<div class="calendar-print-meta"><span class="calendar-print-field-label">${escaparHtml(field.label)}:</span> ${escaparHtml(textoDoCampo(appointment.custom_values[field.field_key]))}</div>`)
+                        .join("")
+                    const rowClass = appointmentIndex % 2 === 1 ? "calendar-print-appointment calendar-print-appointment-alt" : "calendar-print-appointment"
+                    const timeClass = appointment.start_time ? "calendar-print-time" : "calendar-print-time calendar-print-time-empty"
+                    const timeLabel = appointment.start_time ? escaparHtml(rotuloHora(appointment.start_time)) : "—"
+                    const staffHtml = assigned ? `<div class="calendar-print-meta"><span class="calendar-print-field-label">Profissional:</span> ${escaparHtml(assigned.name)}</div>` : ""
+                    return `<div class="${rowClass}">`
+                        + `<div class="${timeClass}">${timeLabel}</div>`
+                        + `<div><div class="calendar-print-patient">${escaparHtml(appointment.patient_name)}</div>${staffHtml}${linhas}</div>`
+                        + `</div>`
+                }).join("")
+                return `${gapBeforeDay}<section class="calendar-print-day">`
+                    + `<div class="calendar-print-day-head">`
+                    + `<div class="calendar-print-day-number">${Number(day.date.slice(8, 10))}</div>`
+                    + `<div class="calendar-print-day-title">${escaparHtml(rotuloData(day.date))}</div>`
+                    + `<div class="calendar-print-day-count">${day.lista.length} agendamento${day.lista.length === 1 ? "" : "s"}</div>`
+                    + `</div>`
+                    + rowsHtml
+                    + `</section>`
+            }).join("")
+            return `${gapBeforeMonth}<section class="calendar-print-month">`
+                + `<div class="calendar-print-month-head">`
+                + `<div class="calendar-print-month-title">${escaparHtml(mes.label)}</div>`
+                + `<div class="calendar-print-month-meta">${mes.total} agendamento${mes.total === 1 ? "" : "s"}</div>`
+                + `</div>`
+                + daysHtml
+                + `</section>`
+        }),
+    ].join("") : `<p style="font-size:9.5pt;margin-top:10pt;">Nenhum agendamento futuro neste calendário.</p>`
+
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><title>${escaparHtml(calendarName)} — Equipe ${escaparHtml(String(teamId ?? ""))}</title><style>`
+        + `@page { size: A4 portrait; margin: 2cm; @bottom-right { content: "página " counter(page) " de " counter(pages); font-size: 8pt; color: #777; } }`
+        + `html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 9.5pt; line-height: 1.25; }`
+        + `@media screen { body { max-width: 170mm; margin: 20px auto; padding: 0 12px; } }`
+        + `@media print { html, body { margin: 0 !important; padding: 0 !important; max-width: none !important; background: #fff !important; } }`
+        + `.calendar-print-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 14pt; border-bottom: 2.5pt solid #111; padding-bottom: 6pt; }`
+        + `.calendar-print-title { font-size: 17pt; font-weight: 850; line-height: 1.05; }`
+        + `.calendar-print-team { font-size: 10pt; margin-top: 2pt; }`
+        + `.calendar-print-printed { flex: 0 0 auto; text-align: right; font-size: 8pt; color: #555; padding-top: 2pt; }`
+        + `.calendar-print-printed strong { display: block; font-size: 9pt; color: #111; margin-top: 1pt; }`
+        + `.calendar-print-summary { display: flex; justify-content: space-between; gap: 12pt; margin: 6pt 0 10pt; padding: 5pt 7pt; background: #f2f2f2; border-left: 3pt solid #111; font-size: 8.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`
+        + `.calendar-print-month { margin-bottom: 12pt; }`
+        + `.calendar-print-month:last-child, .calendar-print-day:last-child { margin-bottom: 0; }`
+        + `.calendar-print-month-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; background: #111; color: #fff; padding: 5pt 8pt; margin-bottom: 7pt; break-after: avoid; page-break-after: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`
+        + `.calendar-print-month-title { font-size: 11.5pt; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }`
+        + `.calendar-print-month-meta { flex: 0 0 auto; font-size: 8pt; color: #ddd; text-align: right; }`
+        + `.calendar-print-day { border: 1pt solid #c9c9c9; border-radius: 4pt; margin-bottom: 7pt; }`
+        + `.calendar-print-day-head { display: flex; align-items: center; gap: 8pt; background: #ececec; border-bottom: 1pt solid #c9c9c9; padding: 4pt 7pt; break-after: avoid; page-break-after: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`
+        + `.calendar-print-day-number { flex: 0 0 auto; min-width: 24pt; text-align: center; background: #fff; border: 1pt solid #aaa; border-radius: 3pt; padding: 1pt 0; font-size: 14pt; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }`
+        + `.calendar-print-day-title { font-size: 10pt; font-weight: 750; }`
+        + `.calendar-print-day-title::first-letter { text-transform: uppercase; }`
+        + `.calendar-print-day-count { flex: 0 0 auto; margin-left: auto; background: #fff; border: 1pt solid #bbb; border-radius: 999pt; padding: 1pt 6pt; font-size: 8pt; color: #444; white-space: nowrap; }`
+        + `.calendar-print-appointment { display: grid; grid-template-columns: 48pt minmax(0, 1fr); gap: 8pt; padding: 4.5pt 7pt; border-bottom: 1pt solid #e3e3e3; break-inside: avoid; page-break-inside: avoid; }`
+        + `.calendar-print-appointment-alt { background: #f1f1f1; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`
+        + `.calendar-print-appointment:last-child { border-bottom: none; }`
+        + `.calendar-print-time { font-size: 9.5pt; font-weight: 800; font-variant-numeric: tabular-nums; padding-top: 1pt; }`
+        + `.calendar-print-time-empty { color: #888; font-weight: 400; }`
+        + `.calendar-print-patient { font-size: 10pt; font-weight: 750; overflow-wrap: anywhere; }`
+        + `.calendar-print-meta { font-size: 9pt; color: #333; margin-top: 1pt; overflow-wrap: anywhere; }`
+        + `.calendar-print-field-label { font-size: 7pt; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #666; }`
+        + `.calendar-print-gap { margin: 7pt 0; border-top: 1pt dashed #aaa; break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }`
+        + `</style></head><body>`
+        + `<div class="calendar-print-header">`
+        + `<div><div class="calendar-print-title">${escaparHtml(calendarName)}</div><div class="calendar-print-team">Equipe ${escaparHtml(String(teamId ?? ""))}</div></div>`
+        + `<div class="calendar-print-printed">impresso em<strong>${escaparHtml(printedAt)}</strong></div>`
+        + `</div>`
+        + bodyContent
+        + `<script>window.addEventListener("load", function () { setTimeout(function () { window.focus(); window.print(); }, 150); });</script>`
+        + `</body></html>`
+}
+
 export default function CalendarUI() {
     const [teamId, setTeamId] = React.useState<number | null>(null)
     const [teamInput, setTeamInput] = React.useState("")
@@ -459,7 +604,6 @@ export default function CalendarUI() {
     const [loading, setLoading] = React.useState(true)
     const [saving, setSaving] = React.useState(false)
     const [printingSchedule, setPrintingSchedule] = React.useState(false)
-    const [printAppointments, setPrintAppointments] = React.useState<AppointmentRecord[] | null>(null)
     const [staffUnlocking, setStaffUnlocking] = React.useState(false)
     const [removingStaffId, setRemovingStaffId] = React.useState("")
     const [error, setError] = React.useState("")
@@ -487,6 +631,29 @@ export default function CalendarUI() {
     const [calendarPassword, setCalendarPassword] = React.useState("")
     const [staffPassword, setStaffPassword] = React.useState("")
     const [staffAccess, setStaffAccess] = React.useState(false)
+    const staffPasswordRef = React.useRef("")
+    const staffAccessRef = React.useRef(false)
+    const staffUnlockingRef = React.useRef(false)
+    const activeCalendarRef = React.useRef<CalendarRecord | null>(null)
+    const [showDeleteCalendarDialog, setShowDeleteCalendarDialog] = React.useState(false)
+    const [deleteCalendarConfirmName, setDeleteCalendarConfirmName] = React.useState("")
+    const [deleteCalendarFutureCount, setDeleteCalendarFutureCount] = React.useState<number | null>(null)
+    const [deleteCalendarCountLoading, setDeleteCalendarCountLoading] = React.useState(false)
+    const [deleteCalendarCountError, setDeleteCalendarCountError] = React.useState("")
+    const [deleteCalendarError, setDeleteCalendarError] = React.useState("")
+    const [deletingCalendar, setDeletingCalendar] = React.useState(false)
+    const deleteCalendarTargetIdRef = React.useRef("")
+    const deletingCalendarRef = React.useRef(false)
+
+    function atualizarStaffAccess(valor: boolean) {
+        staffAccessRef.current = valor
+        setStaffAccess(valor)
+    }
+
+    function atualizarStaffPassword(valor: string) {
+        staffPasswordRef.current = valor
+        setStaffPassword(valor)
+    }
     const [editingAppointmentId, setEditingAppointmentId] = React.useState("")
     const [editingAppointmentDate, setEditingAppointmentDate] = React.useState("")
     const [patientName, setPatientName] = React.useState("")
@@ -503,10 +670,8 @@ export default function CalendarUI() {
     const [blockStart, setBlockStart] = React.useState("")
     const [blockEnd, setBlockEnd] = React.useState("")
 
-    const staffPasswordDialogRef = useDialogAccessibility<HTMLFormElement>(showStaffPasswordDialog, () => {
-        setShowStaffPasswordDialog(false)
-        setStaffPassword("")
-    })
+    const staffPasswordDialogRef = useDialogAccessibility<HTMLFormElement>(showStaffPasswordDialog, fecharDialogoSenha)
+    const deleteCalendarDialogRef = useDialogAccessibility<HTMLFormElement>(showDeleteCalendarDialog, fecharDialogoExcluirCalendario)
     const staffManagerDialogRef = useDialogAccessibility<HTMLDivElement>(showStaffManagerDialog, () => {
         setShowStaffManagerDialog(false)
         setShowStaffForm(false)
@@ -541,6 +706,7 @@ export default function CalendarUI() {
     }, [showAppointmentModal])
 
     const activeCalendar = calendars.find(calendar => calendar.id === selectedCalendarId) || null
+    activeCalendarRef.current = activeCalendar
     const sortedCalendars = [...calendars].sort((left, right) => left.name.localeCompare(right.name, "pt-BR", { sensitivity: "base" }))
     const calendarDetailsReady = !selectedCalendarId || loadedDetailsKey === `${selectedCalendarId}:${selectedDate}`
     const calendarMetadataReady = !selectedCalendarId || Boolean(calendarMetadataById[selectedCalendarId])
@@ -930,8 +1096,8 @@ export default function CalendarUI() {
     }, [searchQuery, selectedCalendarId])
 
     React.useEffect(() => {
-        setStaffAccess(false)
-        setStaffPassword("")
+        atualizarStaffAccess(false)
+        atualizarStaffPassword("")
         setShowAppointmentModal(false)
         setAppointmentCounts({})
         setAppointmentNamesByDate({})
@@ -1087,7 +1253,7 @@ export default function CalendarUI() {
 
     const saveCalendarHours = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault()
-        if (!activeCalendar || !staffAccess) return
+        if (!activeCalendar || !staffAccessRef.current) return
         setError("")
         setNotice("")
         const invalidSchedule = calendarSchedule.find(day => day.enabled && (
@@ -1109,7 +1275,7 @@ export default function CalendarUI() {
         setSaving(true)
         try {
             const { data, error: updateError } = await supabase.functions.invoke("calendar-staff", {
-                body: { action: "update_calendar_hours", calendarId: activeCalendar.id, password: staffPassword, hours },
+                body: { action: "update_calendar_hours", calendarId: activeCalendar.id, password: staffPasswordRef.current, hours },
             })
             if (updateError || data?.error) throw new Error(data?.error || updateError?.message || "Não foi possível atualizar os horários.")
             setShowScheduleEditModal(false)
@@ -1135,55 +1301,30 @@ export default function CalendarUI() {
 
     const imprimirAgendaCompleta = async () => {
         if (!activeCalendar || printingSchedule) return
+        const printWindow = window.open("about:blank", "_blank")
+        if (!printWindow) {
+            setError("Permita pop-ups para abrir a agenda para impressão.")
+            return
+        }
+        printWindow.document.title = "Preparando PDF…"
+        printWindow.document.body.textContent = "Preparando a agenda para impressão…"
         setPrintingSchedule(true)
         setError("")
         try {
             const futuros = await carregarAgendamentosFuturos(activeCalendar.id)
-            setPrintAppointments(futuros)
-            /* Espera a view de impressão montar antes de abrir o diálogo. */
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-            window.print()
+            const html = gerarHtmlImpressaoAgenda(activeCalendar.name, teamId, futuros, staff, fields)
+            const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }))
+            const revogarUrl = () => URL.revokeObjectURL(blobUrl)
+            printWindow.addEventListener("afterprint", revogarUrl, { once: true })
+            window.setTimeout(revogarUrl, 60000)
+            printWindow.location.href = blobUrl
         } catch {
+            printWindow.close()
             setError("Não foi possível carregar os agendamentos para impressão. Tente novamente.")
         } finally {
             setPrintingSchedule(false)
         }
     }
-
-    /* Folha offline agrupada mês → dia. Cada dia guarda o salto em relação
-       ao dia agendado anterior quando ele cai fora da mesma semana, pra
-       folha deixar claro que os dias não são consecutivos. */
-    const printMonths = React.useMemo(() => {
-        if (!printAppointments) return []
-        const porDia = new Map<string, AppointmentRecord[]>()
-        printAppointments.forEach(appointment => {
-            const lista = porDia.get(appointment.appointment_date) || []
-            lista.push(appointment)
-            porDia.set(appointment.appointment_date, lista)
-        })
-        const dias = Array.from(porDia.entries()).map(([date, lista], index, todas) => {
-            const anterior = index > 0 ? todas[index - 1][0] : null
-            const salto = Boolean(anterior && inicioDaSemanaIso(anterior) !== inicioDaSemanaIso(date))
-            return { date, lista, salto }
-        })
-        const porMes = new Map<string, typeof dias>()
-        dias.forEach(dia => {
-            const chave = dia.date.slice(0, 7)
-            const lista = porMes.get(chave) || []
-            lista.push(dia)
-            porMes.set(chave, lista)
-        })
-        return Array.from(porMes.entries()).map(([key, diasDoMes]) => ({
-            key,
-            label: rotuloMes(`${key}-01`),
-            dias: diasDoMes,
-            total: diasDoMes.reduce((soma, dia) => soma + dia.lista.length, 0),
-        }))
-    }, [printAppointments])
-
-    const printFirstDate = printAppointments?.[0]?.appointment_date
-    const printLastDate = printAppointments?.[printAppointments.length - 1]?.appointment_date
-    const printTotalDays = printMonths.reduce((soma, mes) => soma + mes.dias.length, 0)
 
     const printAppointmentConfirmation = async (appointment: AppointmentRecord, printWindow: Window) => {
         // pdf-lib (~176 kB gz) só baixa ao imprimir a confirmação, não no
@@ -1300,7 +1441,7 @@ export default function CalendarUI() {
         let savedAppointment: AppointmentRecord
         if (editingAppointmentId) {
             const { data, error: updateError } = await supabase.functions.invoke("calendar-staff", {
-                body: { action: "update_appointment", calendarId: activeCalendar.id, password: staffPassword, appointmentId: editingAppointmentId, appointment },
+                body: { action: "update_appointment", calendarId: activeCalendar.id, password: staffPasswordRef.current, appointmentId: editingAppointmentId, appointment },
             })
             if (updateError || data?.error || !existingAppointment) {
                 confirmationWindow?.close()
@@ -1311,7 +1452,7 @@ export default function CalendarUI() {
             savedAppointment = { ...existingAppointment, ...appointment }
         } else if (usarAutorizacaoEquipe) {
             const { data, error: createError } = await supabase.functions.invoke("calendar-staff", {
-                body: { action: "create_appointment", calendarId: activeCalendar.id, password: staffPassword, appointment },
+                body: { action: "create_appointment", calendarId: activeCalendar.id, password: staffPasswordRef.current, appointment },
             })
             if (createError || data?.error || !data?.appointment) {
                 confirmationWindow?.close()
@@ -1357,28 +1498,32 @@ export default function CalendarUI() {
     }
 
     const unlockStaffAccess = async () => {
-        if (!activeCalendar || !staffPassword || staffUnlocking) return
+        const calendar = activeCalendarRef.current
+        const password = staffPasswordRef.current
+        if (!calendar || !password || staffUnlockingRef.current) return
+        staffUnlockingRef.current = true
         setStaffUnlocking(true)
         setError("")
         try {
             const { data, error: verifyError } = await supabase.functions.invoke("calendar-staff", {
-                body: { action: "verify_password", calendarId: activeCalendar.id, password: staffPassword },
+                body: { action: "verify_password", calendarId: calendar.id, password },
             })
             if (verifyError || !data?.valid) {
-                setStaffAccess(false)
+                atualizarStaffAccess(false)
                 setError(data?.error || verifyError?.message || "Senha incorreta ou função de equipe indisponível.")
                 return
             }
-            setStaffAccess(true)
+            atualizarStaffAccess(true)
             setShowStaffPasswordDialog(false)
             setNotice("Edição da equipe desbloqueada neste navegador.")
             const pendingAction = pendingStaffActionRef.current
             pendingStaffActionRef.current = null
             if (pendingAction) pendingAction()
         } catch (cause) {
-            setStaffAccess(false)
+            atualizarStaffAccess(false)
             setError(cause instanceof Error ? cause.message : "Não foi possível verificar a senha da equipe.")
         } finally {
+            staffUnlockingRef.current = false
             setStaffUnlocking(false)
         }
     }
@@ -1389,17 +1534,17 @@ export default function CalendarUI() {
     }
 
     const openStaffManager = () => {
-        if (staffAccess) setShowStaffManagerDialog(true)
+        if (staffAccessRef.current) setShowStaffManagerDialog(true)
     }
 
     const executarComDesbloqueio = (acao: () => void) => {
-        if (staffAccess) {
+        if (staffAccessRef.current) {
             acao()
             return
         }
         pendingStaffActionRef.current = acao
         setError("")
-        setStaffPassword("")
+        atualizarStaffPassword("")
         setShowStaffPasswordDialog(true)
     }
 
@@ -1416,23 +1561,21 @@ export default function CalendarUI() {
         executarComDesbloqueio(() => void deleteAppointment(appointmentId))
     }
 
-    const fecharDialogoSenha = () => {
+    function fecharDialogoSenha() {
         pendingStaffActionRef.current = null
         setShowStaffPasswordDialog(false)
-        setStaffPassword("")
+        atualizarStaffPassword("")
     }
 
-    const toggleStaffAccess = () => {
-        if (staffAccess) {
-            setStaffAccess(false)
-            setStaffPassword("")
-            setShowStaffManagerDialog(false)
-            cancelEditingAppointment()
-        } else {
-            setError("")
-            setStaffPassword("")
-            setShowStaffPasswordDialog(true)
-        }
+    function fecharDialogoExcluirCalendario() {
+        if (deletingCalendarRef.current) return
+        deleteCalendarTargetIdRef.current = ""
+        setShowDeleteCalendarDialog(false)
+        setDeleteCalendarConfirmName("")
+        setDeleteCalendarFutureCount(null)
+        setDeleteCalendarCountLoading(false)
+        setDeleteCalendarCountError("")
+        setDeleteCalendarError("")
     }
 
     const abrirNovoAgendamento = () => {
@@ -1491,10 +1634,11 @@ export default function CalendarUI() {
     }
 
     const deleteAppointment = async (appointmentId: string) => {
-        if (!activeCalendar || !staffAccess || !window.confirm("Marcar este agendamento como excluído?")) return
+        const calendar = activeCalendarRef.current
+        if (!calendar || !staffAccessRef.current || !window.confirm("Marcar este agendamento como excluído?")) return
         setError("")
         const { data, error: deleteError } = await supabase.functions.invoke("calendar-staff", {
-            body: { action: "delete_appointment", calendarId: activeCalendar.id, password: staffPassword, appointmentId },
+            body: { action: "delete_appointment", calendarId: calendar.id, password: staffPasswordRef.current, appointmentId },
         })
         if (deleteError || data?.error) {
             setError(data?.error || "Não foi possível excluir o agendamento.")
@@ -1505,6 +1649,75 @@ export default function CalendarUI() {
         setSearchIndex(null)
         showAppointmentNotice("Agendamento marcado como excluído.")
         await refreshAppointmentCounts()
+    }
+
+    const carregarContagemFutura = async (targetId: string) => {
+        try {
+            const { count, error: countError } = await supabase.from("appointments")
+                .select("id", { count: "exact", head: true })
+                .eq("calendar_id", targetId)
+                .eq("status", "scheduled")
+                .gte("appointment_date", hojeIso())
+            if (deleteCalendarTargetIdRef.current !== targetId) return
+            setDeleteCalendarCountLoading(false)
+            if (countError) {
+                setDeleteCalendarCountError("Não foi possível contar os agendamentos futuros.")
+                return
+            }
+            setDeleteCalendarFutureCount(count ?? 0)
+        } catch {
+            if (deleteCalendarTargetIdRef.current !== targetId) return
+            setDeleteCalendarCountLoading(false)
+            setDeleteCalendarCountError("Não foi possível contar os agendamentos futuros.")
+        }
+    }
+
+    const pedirExcluirCalendario = () => {
+        const calendar = activeCalendarRef.current
+        if (!calendar) return
+        deleteCalendarTargetIdRef.current = calendar.id
+        setDeleteCalendarConfirmName("")
+        setDeleteCalendarError("")
+        setDeleteCalendarCountError("")
+        setDeleteCalendarFutureCount(null)
+        setDeleteCalendarCountLoading(true)
+        setShowDeleteCalendarDialog(true)
+        void carregarContagemFutura(calendar.id)
+    }
+
+    const excluirCalendario = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        const calendar = calendars.find(item => item.id === deleteCalendarTargetIdRef.current) || null
+        if (!calendar || !staffAccessRef.current || deletingCalendarRef.current || deleteCalendarCountLoading || deleteCalendarCountError || deleteCalendarFutureCount === null) return
+        if (deleteCalendarConfirmName.trim() !== calendar.name) return
+        deletingCalendarRef.current = true
+        setDeletingCalendar(true)
+        setDeleteCalendarError("")
+        try {
+            const { data, error: deleteError } = await supabase.functions.invoke("calendar-staff", {
+                body: { action: "delete_calendar", calendarId: calendar.id, password: staffPasswordRef.current },
+            })
+            if (deleteError || data?.error) throw new Error(data?.error || deleteError?.message || "Não foi possível excluir o calendário.")
+            const remaining = calendars.filter(item => item.id !== calendar.id)
+            setCalendars(remaining)
+            setCalendarMetadataById(current => {
+                const updated = { ...current }
+                delete updated[calendar.id]
+                return updated
+            })
+            if (selectedCalendarId === calendar.id) {
+                const nextCalendar = [...remaining].sort((left, right) => left.name.localeCompare(right.name, "pt-BR", { sensitivity: "base" }))[0]
+                setSelectedCalendarId(nextCalendar?.id || "")
+            }
+            deletingCalendarRef.current = false
+            fecharDialogoExcluirCalendario()
+            setNotice(`Calendário ${calendar.name} excluído.`)
+        } catch (cause) {
+            setDeleteCalendarError(cause instanceof Error ? cause.message : "Não foi possível excluir o calendário.")
+        } finally {
+            deletingCalendarRef.current = false
+            setDeletingCalendar(false)
+        }
     }
 
     const saveField = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -1524,7 +1737,7 @@ export default function CalendarUI() {
             body: {
                 action: "create_field",
                 calendarId: activeCalendar.id,
-                password: staffPassword,
+                password: staffPasswordRef.current,
                 field: { field_key: key, label: fieldLabel.trim(), field_type: fieldType, is_required: fieldRequired, options, display_order: fields.length },
             },
         })
@@ -1554,11 +1767,12 @@ export default function CalendarUI() {
     }
 
     const updateCalendarField = async (field: CalendarField, updates: { is_active?: boolean; is_required?: boolean }) => {
-        if (!activeCalendar || !staffAccess || saving) return
+        const calendar = activeCalendarRef.current
+        if (!calendar || !staffAccessRef.current || saving) return
         setSaving(true)
         setError("")
         const { data, error: updateError } = await supabase.functions.invoke("calendar-staff", {
-            body: { action: "update_field", calendarId: activeCalendar.id, password: staffPassword, fieldId: field.id, fieldUpdates: updates },
+            body: { action: "update_field", calendarId: calendar.id, password: staffPasswordRef.current, fieldId: field.id, fieldUpdates: updates },
         })
         setSaving(false)
         if (updateError || data?.error) {
@@ -1567,7 +1781,7 @@ export default function CalendarUI() {
         }
         const updatedFields = fields.map(item => item.id === field.id ? { ...item, ...updates } : item)
         setFields(updatedFields)
-        updateCachedCalendarMetadata(activeCalendar.id, { fields: updatedFields })
+        updateCachedCalendarMetadata(calendar.id, { fields: updatedFields })
         setNotice("Campo atualizado.")
     }
 
@@ -1577,7 +1791,7 @@ export default function CalendarUI() {
         setSaving(true)
         setError("")
         const { data, error: saveError } = await supabase.functions.invoke("calendar-staff", {
-            body: { action: "create_staff", calendarId: activeCalendar.id, password: staffPassword, staff: { name: staffName.trim(), color: staffColor } },
+            body: { action: "create_staff", calendarId: activeCalendar.id, password: staffPasswordRef.current, staff: { name: staffName.trim(), color: staffColor } },
         })
         setSaving(false)
         if (saveError || data?.error) {
@@ -1604,18 +1818,19 @@ export default function CalendarUI() {
     }
 
     const removeStaff = async (person: StaffRecord) => {
-        if (!activeCalendar || !staffAccess || removingStaffId) return
+        const calendar = activeCalendarRef.current
+        if (!calendar || !staffAccessRef.current || removingStaffId) return
         setRemovingStaffId(person.id)
         setError("")
         try {
             const { data, error: removeError } = await supabase.functions.invoke("calendar-staff", {
-                body: { action: "remove_staff", calendarId: activeCalendar.id, password: staffPassword, staffId: person.id },
+                body: { action: "remove_staff", calendarId: calendar.id, password: staffPasswordRef.current, staffId: person.id },
             })
             if (removeError || data?.error) throw new Error(data?.error || removeError?.message || "Não foi possível remover o profissional.")
             if (appointmentStaff === person.id) setAppointmentStaff("")
             const updatedStaff = staff.map(member => member.id === person.id ? { ...member, is_active: false } : member)
             setStaff(updatedStaff)
-            updateCachedCalendarMetadata(activeCalendar.id, { staff: updatedStaff })
+            updateCachedCalendarMetadata(calendar.id, { staff: updatedStaff })
             setNotice(`${person.name} removido da lista de profissionais.`)
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : "Não foi possível remover o profissional.")
@@ -1633,7 +1848,7 @@ export default function CalendarUI() {
             body: {
                 action: "create_time_block",
                 calendarId: activeCalendar.id,
-                password: staffPassword,
+                password: staffPasswordRef.current,
                 timeBlock: { label: blockLabel.trim(), starts_at: new Date(blockStart).toISOString(), ends_at: new Date(blockEnd).toISOString() },
             },
         })
@@ -1669,7 +1884,6 @@ export default function CalendarUI() {
     const buttonStyle: React.CSSProperties = { border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-pill)", minHeight: "var(--control-h-lg)", padding: "8px 14px", background: "var(--fill-subtle)", color: "var(--text)", font: "600 var(--text-sm) var(--font-sans)", cursor: "pointer" }
     const primaryStyle: React.CSSProperties = { ...buttonStyle, borderColor: "var(--accent)", background: "var(--accent)", color: "var(--text-on-accent)" }
     const menuItemStyle: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", minHeight: 40, padding: "8px 12px", border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--text)", font: "500 var(--text-md) var(--font-sans)", textAlign: "left", cursor: "pointer" }
-    const botaoDesbloqueio = <button type="button" aria-label={staffAccess ? "Bloquear edição da equipe" : "Desbloquear edição da equipe"} aria-pressed={staffAccess} title={staffAccess ? "Edição desbloqueada — clique para bloquear" : "Edição bloqueada — clique para desbloquear"} onClick={toggleStaffAccess} style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: staffAccess ? "var(--info)" : "var(--text-muted)" }}><IconeCadeado aberto={staffAccess} /></button>
 
     const scheduleEditor = <div style={{ display: "grid", gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: "var(--text-md)", fontWeight: 600 }}>Dias e horários de atendimento</h3>
@@ -1770,9 +1984,10 @@ export default function CalendarUI() {
     const toastMessage = error || notice || appointmentNotice
     const toastTone = error ? "danger" : "ok"
     const fecharToast = () => { setError(""); setNotice(""); setAppointmentNotice(""); if (appointmentNoticeTimer.current) clearTimeout(appointmentNoticeTimer.current) }
+    const deleteCalendarTargetName = calendars.find(calendar => calendar.id === deleteCalendarTargetIdRef.current)?.name || ""
 
     return <main className="calendar-root" style={{ minHeight: "100vh", width: "100%", minWidth: 0, boxSizing: "border-box", borderRadius: "var(--radius-lg)", background: "var(--canvas)", padding: 24, color: "var(--text)", fontFamily: 'var(--font-sans)', colorScheme: "light dark" }}>
-        <style>{".calendar-root { --editor-bg: var(--surface); --editor-text: var(--text); --meta-text: var(--text-muted); --editor-border: var(--border-subtle); --meta-border: var(--border-subtle); --meta-bg: var(--fill-subtle); --calendar-input-bg: var(--fill-subtle); --editor-shadow: none; } .calendar-root h1, .calendar-root h2, .calendar-root h3, .calendar-root strong { font-family: inherit !important; } @media (max-width: 760px) { .calendar-agenda-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-content-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-page-title { font-size: 20px !important; } .calendar-date-display { font-size: 14px !important; } .calendar-date-display span { display: none !important; } } .calendar-surface { background: var(--editor-bg) !important; border-color: var(--editor-border) !important; color: var(--editor-text); box-shadow: var(--editor-shadow); } .calendar-muted { color: var(--meta-text) !important; } .calendar-page-title { font-family: inherit !important; font-size: 20px !important; } .calendar-agenda-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; } .calendar-view-dates { padding: 10px; } .calendar-action { transition: var(--transition-feedback); } .calendar-appointment-actions { opacity: 0; pointer-events: none; transition: opacity .15s ease; } .calendar-appointment-card:hover .calendar-appointment-actions, .calendar-appointment-card:focus-within .calendar-appointment-actions { opacity: 1; pointer-events: auto; } @media (hover: none), (pointer: coarse) { .calendar-appointment-actions { opacity: 1; pointer-events: auto; } } .calendar-create-modal { width: min(760px, 100%) !important; } .calendar-schedule-day { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(210px, 1fr) minmax(230px, 1.1fr); align-items: center; gap: 12px; } .calendar-session-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (max-width: 720px) { .calendar-schedule-day { grid-template-columns: minmax(0, 1fr); gap: 8px; } } .calendar-atalho-btn { background: var(--fill-subtle); border: 1.5px dashed var(--border-subtle); border-radius: var(--radius-pill); min-height: 40px; box-sizing: border-box; padding: 8px 14px; cursor: grab; color: var(--meta-text); display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; user-select: none; white-space: nowrap; } .calendar-atalho-btn:hover { color: var(--accent-strong); border-color: var(--accent-border); background: var(--accent-soft); } .calendar-atalho-btn:active { cursor: grabbing; background: var(--accent-soft); } @keyframes calendarToastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } .calendar-toast { animation: calendarToastIn .2s ease; } .calendar-print-sheet { display: none; } @page { size: A4 portrait; margin: 10mm; @bottom-right { content: \"página \" counter(page) \" de \" counter(pages); font-size: 8pt; color: #777; } } @media print { html, body, #__next { margin: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important; background: #fff !important; } .calendar-root { padding: 0 !important; min-height: 0 !important; border-radius: 0 !important; background: #fff !important; } .calendar-root > div > *:not(.calendar-print-sheet) { display: none !important; } .calendar-print-sheet { display: block !important; position: static; width: auto; margin: 0; padding: 0; color: #111; background: #fff; font-family: var(--font-sans); font-size: 9.5pt; line-height: 1.25; } .calendar-print-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 14pt; border-bottom: 2.5pt solid #111; padding-bottom: 6pt; } .calendar-print-title { font-size: 17pt; font-weight: 850; line-height: 1.05; } .calendar-print-team { font-size: 10pt; margin-top: 2pt; } .calendar-print-printed { flex: 0 0 auto; text-align: right; font-size: 8pt; color: #555; padding-top: 2pt; } .calendar-print-printed strong { display: block; font-size: 9pt; color: #111; margin-top: 1pt; } .calendar-print-summary { display: flex; justify-content: space-between; gap: 12pt; margin: 6pt 0 10pt; padding: 5pt 7pt; background: #f2f2f2; border-left: 3pt solid #111; font-size: 8.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-month { margin-bottom: 12pt; } .calendar-print-month:last-child { margin-bottom: 0; } .calendar-print-day:last-child { margin-bottom: 0; } .calendar-print-month-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; background: #111; color: #fff; padding: 5pt 8pt; margin-bottom: 7pt; break-after: avoid; page-break-after: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-month-title { font-size: 11.5pt; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; } .calendar-print-month-meta { flex: 0 0 auto; font-size: 8pt; color: #ddd; text-align: right; } .calendar-print-day { border: 1pt solid #c9c9c9; border-radius: 4pt; margin-bottom: 7pt; } .calendar-print-day-head { display: flex; align-items: center; gap: 8pt; background: #ececec; border-bottom: 1pt solid #c9c9c9; padding: 4pt 7pt; break-after: avoid; page-break-after: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-day-number { flex: 0 0 auto; min-width: 24pt; text-align: center; background: #fff; border: 1pt solid #aaa; border-radius: 3pt; padding: 1pt 0; font-size: 14pt; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; } .calendar-print-day-title { font-size: 10pt; font-weight: 750; } .calendar-print-day-title::first-letter { text-transform: uppercase; } .calendar-print-day-count { flex: 0 0 auto; margin-left: auto; background: #fff; border: 1pt solid #bbb; border-radius: 999pt; padding: 1pt 6pt; font-size: 8pt; color: #444; white-space: nowrap; } .calendar-print-appointment { display: grid; grid-template-columns: 48pt minmax(0, 1fr); gap: 8pt; padding: 4.5pt 7pt; border-bottom: 1pt solid #e3e3e3; break-inside: avoid; page-break-inside: avoid; } .calendar-print-appointment-alt { background: #f1f1f1; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .calendar-print-appointment:last-child { border-bottom: none; } .calendar-print-time { font-size: 9.5pt; font-weight: 800; font-variant-numeric: tabular-nums; padding-top: 1pt; } .calendar-print-time-empty { color: #888; font-weight: 400; } .calendar-print-patient { font-size: 10pt; font-weight: 750; overflow-wrap: anywhere; } .calendar-print-meta { font-size: 9pt; color: #333; margin-top: 1pt; overflow-wrap: anywhere; } .calendar-print-field-label { font-size: 7pt; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #666; } .calendar-print-gap { margin: 7pt 0; border-top: 1pt dashed #aaa; break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; } } "}</style>
+        <style>{".calendar-root { --editor-bg: var(--surface); --editor-text: var(--text); --meta-text: var(--text-muted); --editor-border: var(--border-subtle); --meta-border: var(--border-subtle); --meta-bg: var(--fill-subtle); --calendar-input-bg: var(--fill-subtle); --editor-shadow: none; } .calendar-root h1, .calendar-root h2, .calendar-root h3, .calendar-root strong { font-family: inherit !important; } @media (max-width: 760px) { .calendar-agenda-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-content-grid { grid-template-columns: minmax(0, 1fr) !important; } .calendar-page-title { font-size: 20px !important; } .calendar-date-display { font-size: 14px !important; } .calendar-date-display span { display: none !important; } } .calendar-surface { background: var(--editor-bg) !important; border-color: var(--editor-border) !important; color: var(--editor-text); box-shadow: var(--editor-shadow); } .calendar-muted { color: var(--meta-text) !important; } .calendar-page-title { font-family: inherit !important; font-size: 20px !important; } .calendar-agenda-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; } .calendar-view-dates { padding: 10px; } .calendar-action { transition: var(--transition-feedback); } .calendar-appointment-actions-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; pointer-events: none; transition: grid-template-rows .18s ease, opacity .15s ease; } .calendar-appointment-card:hover .calendar-appointment-actions-wrap, .calendar-appointment-card:focus-within .calendar-appointment-actions-wrap { grid-template-rows: 1fr; opacity: 1; pointer-events: auto; } @media (hover: none), (pointer: coarse) { .calendar-appointment-actions-wrap { grid-template-rows: 1fr; opacity: 1; pointer-events: auto; } } @media (prefers-reduced-motion: reduce) { .calendar-appointment-actions-wrap { transition: none; } } .calendar-create-modal { width: min(760px, 100%) !important; } .calendar-schedule-day { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(210px, 1fr) minmax(230px, 1.1fr); align-items: center; gap: 12px; } .calendar-session-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } @media (max-width: 720px) { .calendar-schedule-day { grid-template-columns: minmax(0, 1fr); gap: 8px; } } .calendar-atalho-btn { background: var(--fill-subtle); border: 1.5px dashed var(--border-subtle); border-radius: var(--radius-pill); min-height: 40px; box-sizing: border-box; padding: 8px 14px; cursor: grab; color: var(--meta-text); display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; user-select: none; white-space: nowrap; } .calendar-atalho-btn:hover { color: var(--accent-strong); border-color: var(--accent-border); background: var(--accent-soft); } .calendar-atalho-btn:active { cursor: grabbing; background: var(--accent-soft); } @keyframes calendarToastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } } .calendar-toast { animation: calendarToastIn .2s ease; } "}</style>
         <div style={{ width: "100%", minWidth: 0, boxSizing: "border-box" }}>
             <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
                 <h1 className="calendar-page-title" style={{ margin: 0, fontSize: 20, letterSpacing: "normal", fontWeight: 600 }}>Agenda - Equipe {teamId}</h1>
@@ -1799,6 +2014,7 @@ export default function CalendarUI() {
                                 <button type="button" role="menuitem" disabled={!activeCalendar} style={{ ...menuItemStyle, opacity: activeCalendar ? 1 : 0.5 }} onClick={() => acaoConfigurar(openStaffManager)}>Profissionais{!staffAccess ? <IconeCadeado aberto={false} /> : null}</button>
                                 <button type="button" role="menuitem" style={menuItemStyle} onClick={() => { setShowConfigMenu(false); setError(""); setNotice(""); setShowCalendarForm(true) }}>Criar calendário</button>
                                 <button type="button" role="menuitem" disabled={!activeCalendar || printingSchedule} style={{ ...menuItemStyle, opacity: activeCalendar && !printingSchedule ? 1 : 0.5 }} onClick={() => { setShowConfigMenu(false); void imprimirAgendaCompleta() }}>{printingSchedule ? "Preparando PDF…" : "Exportar PDF"}</button>
+                                <button type="button" role="menuitem" disabled={!activeCalendar} style={{ ...menuItemStyle, color: "var(--danger)", borderTop: "1px solid var(--border-subtle)", borderRadius: 0, marginTop: 4, opacity: activeCalendar ? 1 : 0.5 }} onClick={() => acaoConfigurar(pedirExcluirCalendario)}>Excluir calendário{!staffAccess ? <IconeCadeado aberto={false} /> : null}</button>
                             </div>
                         </> : null}
                     </div>
@@ -1818,8 +2034,21 @@ export default function CalendarUI() {
                 <form ref={staffPasswordDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-staff-password-title" onSubmit={verifyStaffPassword} onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(380px, 100%)", padding: 20, border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
                     <h2 id="calendar-staff-password-title" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Edição da equipe</h2>
                     {error ? <div role="alert" style={{ padding: 9, borderRadius: "var(--radius-md)", color: "var(--danger)", background: "var(--danger-soft)", fontSize: 12 }}>{error}</div> : null}
-                    <label style={labelStyle}>Senha<input autoFocus required type="password" autoComplete="current-password" value={staffPassword} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void unlockStaffAccess() } }} onChange={event => { setStaffPassword(event.target.value); setError("") }} style={inputStyle} /></label>
-                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><button type="button" disabled={staffUnlocking} style={buttonStyle} onClick={() => { setShowStaffPasswordDialog(false); setStaffPassword("") }}>Cancelar</button><button type="submit" disabled={staffUnlocking || !staffPassword} style={{ ...primaryStyle, opacity: staffUnlocking ? 0.7 : 1, cursor: staffUnlocking ? "wait" : "pointer" }}>{staffUnlocking ? "Verificando…" : "Desbloquear"}</button></div>
+                    <label style={labelStyle}>Senha<input autoFocus required type="password" autoComplete="current-password" value={staffPassword} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void unlockStaffAccess() } }} onChange={event => { atualizarStaffPassword(event.target.value); setError("") }} style={inputStyle} /></label>
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><button type="button" disabled={staffUnlocking} style={buttonStyle} onClick={fecharDialogoSenha}>Cancelar</button><button type="submit" disabled={staffUnlocking || !staffPassword} style={{ ...primaryStyle, opacity: staffUnlocking ? 0.7 : 1, cursor: staffUnlocking ? "wait" : "pointer" }}>{staffUnlocking ? "Verificando…" : "Desbloquear"}</button></div>
+                </form>
+            </div> : null}
+
+            {showDeleteCalendarDialog ? <div role="presentation" onClick={fecharDialogoExcluirCalendario} style={{ position: "fixed", inset: 0, zIndex: 41, display: "grid", placeItems: "center", padding: 16, background: "var(--surface-scrim)", backdropFilter: "blur(5px)" }}>
+                <form ref={deleteCalendarDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-delete-title" onSubmit={excluirCalendario} onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(420px, 100%)", padding: 20, border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
+                    <h2 id="calendar-delete-title" style={{ margin: 0, fontSize: 18, fontWeight: 600, color: "var(--danger)" }}>Excluir calendário</h2>
+                    <div style={{ padding: 12, borderRadius: "var(--radius-md)", background: "var(--danger-soft)", color: "var(--danger)", fontSize: 13 }}>
+                        <div style={{ fontWeight: 600 }}>{deleteCalendarTargetName}</div>
+                        {deleteCalendarCountLoading ? <div style={{ marginTop: 4, fontSize: 12 }}>Contando agendamentos futuros…</div> : deleteCalendarCountError ? <div role="alert" style={{ marginTop: 4, fontSize: 12 }}>{deleteCalendarCountError}</div> : <div style={{ marginTop: 4, fontSize: 12 }}>{deleteCalendarFutureCount === 1 ? "1 agendamento futuro" : `${deleteCalendarFutureCount ?? 0} agendamentos futuros`}</div>}
+                    </div>
+                    {deleteCalendarError ? <div role="alert" style={{ padding: 9, borderRadius: "var(--radius-md)", color: "var(--danger)", background: "var(--danger-soft)", fontSize: 12 }}>{deleteCalendarError}</div> : null}
+                    <label style={labelStyle}>Digite o nome do calendário<input autoFocus required value={deleteCalendarConfirmName} onChange={event => setDeleteCalendarConfirmName(event.target.value)} style={inputStyle} /></label>
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><button type="button" disabled={deletingCalendar} style={buttonStyle} onClick={fecharDialogoExcluirCalendario}>Cancelar</button><button type="submit" disabled={deletingCalendar || deleteCalendarCountLoading || Boolean(deleteCalendarCountError) || deleteCalendarFutureCount === null || deleteCalendarConfirmName.trim() !== deleteCalendarTargetName} style={{ ...buttonStyle, borderColor: "var(--danger)", background: "var(--danger)", color: "#fff", opacity: deletingCalendar || deleteCalendarCountLoading || Boolean(deleteCalendarCountError) || deleteCalendarFutureCount === null || deleteCalendarConfirmName.trim() !== deleteCalendarTargetName ? 0.55 : 1 }}>{deletingCalendar ? "Excluindo…" : "Excluir calendário"}</button></div>
                 </form>
             </div> : null}
 
@@ -1871,7 +2100,7 @@ export default function CalendarUI() {
 
             {showAppointmentModal && activeCalendar ? <div role="presentation" onClick={() => { if (!saving) cancelEditingAppointment() }} style={{ position: "fixed", inset: 0, zIndex: 23, display: "grid", placeItems: "center", padding: 16, background: "var(--surface-scrim)", backdropFilter: "blur(5px)" }}>
                 <form ref={appointmentDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="calendar-appointment-title" onSubmit={saveAppointment} onClick={event => event.stopPropagation()} className="calendar-surface" style={{ display: "grid", gap: 12, width: "min(560px, 100%)", maxHeight: "min(88vh, 760px)", overflowY: "auto", boxSizing: "border-box", background: "var(--surface)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-lg)", padding: 20 }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}><div><h2 id="calendar-appointment-title" style={{ margin: 0, fontSize: 19 }}>{editingAppointmentId ? "Editar agendamento" : "Novo agendamento"}</h2></div><div style={{ display: "flex", alignItems: "center", gap: 6 }}>{botaoDesbloqueio}<button type="button" disabled={saving} aria-label="Fechar" style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0 }} onClick={cancelEditingAppointment}>×</button></div></div>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}><div><h2 id="calendar-appointment-title" style={{ margin: 0, fontSize: 19 }}>{editingAppointmentId ? "Editar agendamento" : "Novo agendamento"}</h2></div><button type="button" disabled={saving} aria-label="Fechar" style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0 }} onClick={cancelEditingAppointment}>×</button></div>
                             {error ? <div role="alert" style={{ padding: 9, borderRadius: "var(--radius-md)", color: "var(--danger)", background: "var(--danger-soft)", fontSize: 12 }}>{error}</div> : null}
                             <label style={labelStyle}>Data<input required type="date" min={editingAppointmentId ? undefined : hojeIso()} value={selectedDate} onChange={aoAlterarDataPersonalizada} style={inputStyle} /></label>
                             {retroativoBloqueado ? <div role="status" style={{ padding: 9, borderRadius: "var(--radius-md)", color: "var(--warn)", background: "var(--warn-soft)", fontSize: 12 }}>Não é possível agendar em data passada.</div> : null}
@@ -1948,7 +2177,6 @@ export default function CalendarUI() {
                     <section className="calendar-surface" style={{ background: "var(--surface)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-lg)", padding: 18 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
                             <div><h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, textTransform: "capitalize" }}>{rotuloData(selectedDate)}</h2><div className="calendar-muted" style={{ fontSize: 12, marginTop: 4 }}>{calendarDetailsReady ? `${appointments.length} agendamento${appointments.length === 1 ? "" : "s"}` : ""}</div>{scheduleConfigured ? <div className="calendar-muted" style={{ fontSize: 11, marginTop: 4 }}>{selectedDayHours.length ? selectedDayHours.map(hours => `${hours.starts_at.slice(0, 5)}–${hours.ends_at.slice(0, 5)}`).join(" · ") : "Fechado neste dia"}</div> : null}</div>
-                            {botaoDesbloqueio}
                         </div>
 
                         {!calendarDetailsReady ? detailsLoadError ? <div role="alert" style={{ display: "grid", justifyItems: "center", gap: 10, padding: "32px 16px", textAlign: "center" }}><div style={{ fontSize: 14 }}>Não foi possível carregar os agendamentos deste dia.</div><button type="button" style={buttonStyle} onClick={() => void refreshCalendarDetails()}>Tentar novamente</button></div> : <Spinner rotulo="Carregando consultas" /> : <>
@@ -1956,15 +2184,16 @@ export default function CalendarUI() {
                         {blocks.map(block => <div key={block.id} style={{ padding: "10px 12px", marginBottom: 9, borderRadius: "var(--radius-md)", borderLeft: "4px solid var(--warn)", background: "var(--warn-soft)", color: "var(--warn)", fontSize: 13 }}><strong>{block.label}</strong><span> · {new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(block.starts_at))}–{new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(block.ends_at))}</span></div>)}
                         {appointments.length ? appointments.map(appointment => {
                             const assigned = staff.find(person => person.id === appointment.staff_id)
-                            return <article key={appointment.id} className="calendar-appointment-card" style={{ display: "grid", gap: 6, padding: 12, marginBottom: 9, border: "1px solid var(--border-subtle)", borderLeft: `3px solid ${activeCalendar.color}`, borderRadius: "var(--radius-md)", background: "var(--surface-sunken)", color: "var(--text)" }}>
+                            const visibleFields = fields.filter(field => appointment.custom_values[field.field_key] !== undefined && appointment.custom_values[field.field_key] !== "")
+                            return <article key={appointment.id} className="calendar-appointment-card" style={{ display: "grid", gap: assigned || visibleFields.length ? 4 : 0, padding: "10px 12px", marginBottom: 9, border: "1px solid var(--border-subtle)", borderLeft: `3px solid ${activeCalendar.color}`, borderRadius: "var(--radius-md)", background: "var(--surface-sunken)", color: "var(--text)" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><strong>{appointment.patient_name}</strong><span style={{ flex: "0 0 auto", fontVariantNumeric: "tabular-nums", color: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}>{appointment.start_time ? rotuloHora(appointment.start_time) : ""}</span></div>
-                                <div>{assigned ? <div style={{ marginBottom: 4, color: assigned.color, fontSize: 12, fontWeight: 600 }}>{assigned.name}</div> : null}
-                                    {fields.filter(field => appointment.custom_values[field.field_key] !== undefined && appointment.custom_values[field.field_key] !== "").map(field => <div key={field.id} style={{ marginTop: 3, color: "var(--text)", fontSize: 13 }}><span style={{ color: "var(--text-muted)" }}>{field.label}:</span> {textoDoCampo(appointment.custom_values[field.field_key])}</div>)}
-                                    <div className="calendar-appointment-actions" style={{ display: "flex", gap: 7, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+                                <div>{assigned ? <div style={{ marginBottom: visibleFields.length ? 4 : 0, color: assigned.color, fontSize: 12, fontWeight: 600 }}>{assigned.name}</div> : null}
+                                    {visibleFields.map(field => <div key={field.id} style={{ marginTop: 3, color: "var(--text)", fontSize: 13 }}><span style={{ color: "var(--text-muted)" }}>{field.label}:</span> {textoDoCampo(appointment.custom_values[field.field_key])}</div>)}
+                                    <div className="calendar-appointment-actions-wrap"><div style={{ overflow: "hidden", minHeight: 0 }}><div className="calendar-appointment-actions" style={{ display: "flex", gap: 7, paddingTop: 8, flexWrap: "wrap", alignItems: "center" }}>
                                         <button type="button" disabled={printingConfirmationId === appointment.id} aria-label={printingConfirmationId === appointment.id ? "Preparando confirmação" : "Imprimir confirmação"} title={printingConfirmationId === appointment.id ? "Preparando confirmação" : "Imprimir confirmação"} style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", opacity: printingConfirmationId === appointment.id ? 0.65 : 1, cursor: printingConfirmationId === appointment.id ? "wait" : "pointer" }} onClick={() => void reimprimirConfirmacao(appointment)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
                                         <button type="button" aria-label="Editar agendamento" title="Editar agendamento" style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }} onClick={() => pedirEditarAgendamento(appointment)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                         <button type="button" aria-label="Excluir agendamento" title="Excluir agendamento" style={{ ...buttonStyle, width: 40, minWidth: 40, height: 40, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--danger)" }} onClick={() => pedirExcluirAgendamento(appointment.id)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
-                                    </div>
+                                    </div></div></div>
                                 </div>
                             </article>
                         }) : <div style={{ padding: "24px 4px", color: "var(--text-muted)", textAlign: "center" }}>Nenhum agendamento para esta data.</div>}
@@ -1976,63 +2205,6 @@ export default function CalendarUI() {
                 </div>
             </> : null}
 
-            {/* Folha offline: só existe na impressão. Todos os agendamentos
-                futuros do calendário atual, agrupados por mês e dia, com
-                todos os campos — autossuficiente pra consultar sem o site.
-                Salto fora da mesma semana ganha separador explícito. */}
-            {activeCalendar && printAppointments ? <div className="calendar-print-sheet" aria-hidden="true">
-                <div className="calendar-print-header">
-                    <div>
-                        <div className="calendar-print-title">{activeCalendar.name}</div>
-                        <div className="calendar-print-team">Equipe {teamId}</div>
-                    </div>
-                    <div className="calendar-print-printed">
-                        impresso em
-                        <strong>{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date())}</strong>
-                    </div>
-                </div>
-                {printMonths.length ? <>
-                    <div className="calendar-print-summary">
-                        <span><strong>{printAppointments.length}</strong> agendamento{printAppointments.length === 1 ? "" : "s"} em <strong>{printTotalDays}</strong> dia{printTotalDays === 1 ? "" : "s"}</span>
-                        {printFirstDate && printLastDate ? <span>{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dataIsoLocal(printFirstDate))} a {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dataIsoLocal(printLastDate))}</span> : null}
-                    </div>
-                    {printMonths.map((mes, mesIndex) => <React.Fragment key={mes.key}>
-                        {mesIndex > 0 && mes.dias[0]?.salto ? <div className="calendar-print-gap" /> : null}
-                        <section className="calendar-print-month">
-                        <div className="calendar-print-month-head">
-                            <div className="calendar-print-month-title">{mes.label}</div>
-                            <div className="calendar-print-month-meta">
-                                {mes.total} agendamento{mes.total === 1 ? "" : "s"}
-                            </div>
-                        </div>
-                        {mes.dias.map((day, dayIndex) => <React.Fragment key={day.date}>
-                            {dayIndex > 0 && day.salto ? <div className="calendar-print-gap" /> : null}
-                            <section className="calendar-print-day">
-                                <div className="calendar-print-day-head">
-                                    <div className="calendar-print-day-number">{Number(day.date.slice(8, 10))}</div>
-                                    <div className="calendar-print-day-title">{rotuloData(day.date)}</div>
-                                    <div className="calendar-print-day-count">{day.lista.length} agendamento{day.lista.length === 1 ? "" : "s"}</div>
-                                </div>
-                                {day.lista.map((appointment, appointmentIndex) => {
-                                    const assigned = staff.find(person => person.id === appointment.staff_id)
-                                    const linhas = fields
-                                        .filter(field => appointment.custom_values[field.field_key] !== undefined && appointment.custom_values[field.field_key] !== "" && appointment.custom_values[field.field_key] !== null)
-                                        .map(field => ({ label: field.label, value: textoDoCampo(appointment.custom_values[field.field_key]) }))
-                                    return <div key={appointment.id} className={appointmentIndex % 2 === 1 ? "calendar-print-appointment calendar-print-appointment-alt" : "calendar-print-appointment"}>
-                                        <div className={appointment.start_time ? "calendar-print-time" : "calendar-print-time calendar-print-time-empty"}>{appointment.start_time ? rotuloHora(appointment.start_time) : "—"}</div>
-                                        <div>
-                                            <div className="calendar-print-patient">{appointment.patient_name}</div>
-                                            {assigned ? <div className="calendar-print-meta"><span className="calendar-print-field-label">Profissional:</span> {assigned.name}</div> : null}
-                                            {linhas.map(linha => <div key={linha.label} className="calendar-print-meta"><span className="calendar-print-field-label">{linha.label}:</span> {linha.value}</div>)}
-                                        </div>
-                                    </div>
-                                })}
-                            </section>
-                        </React.Fragment>)}
-                        </section>
-                    </React.Fragment>)}
-                </> : <p style={{ fontSize: "9.5pt", marginTop: "10pt" }}>Nenhum agendamento futuro neste calendário.</p>}
-            </div> : null}
         </div>
     </main>
 }

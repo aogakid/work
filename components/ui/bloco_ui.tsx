@@ -5,12 +5,12 @@ import { createClient } from "@supabase/supabase-js"
 import { useEditor, useTimer } from "../contexts/AppContext"
 import { COMPANIONS, type CompanionConfig, type CompanionRef } from "../companions/registry"
 import { CONTEXTO_VAZIO, definirSexoContexto, extrairContexto } from "../../lib/contexto-paciente"
-import { DadosBaseForm, ListaProblemasForm } from "./dados_base_ui"
+import { DadosBaseForm, ListaProblemasForm, MedicamentosForm } from "./dados_base_ui"
 import { CaixaParagrafos } from "./caixa_paragrafos"
 import { SubjetivoForm } from "./subjetivo_ui"
 import { ObjetivoForm } from "./objetivo_ui"
 import { ArrumadorBloco } from "./arrumador_bloco_ui"
-import { SECTION_META, createDefaultSections, mergeSections, parseSections, type Section } from "../../lib/bloco-secoes"
+import { SECTION_META, createDefaultSections, mergeSections, migrarSecoesLegadas, parseSections, type Section } from "../../lib/bloco-secoes"
 import { AVISO_CLIPBOARD_BLOQUEADO, escreverClipboard, lerClipboard } from "../../lib/clipboard"
 import { publicarTextoDoBloco } from "../companions/bloco-texto"
 import { clearFieldSync } from "../companions/field-sync"
@@ -176,7 +176,7 @@ function ExemploModular() {
             <div key={id} style={{ background: meta.bg, border: `1px solid ${meta.border}`, borderRadius: "var(--radius-sm)", padding: "4px 6px 6px", marginBottom: "5px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "4px", marginBottom: "3px" }}>
                     <span style={{ fontWeight: 800, color: meta.color, fontSize: "8px", fontFamily: 'var(--font-sans)', width: "9px", textAlign: "center" }}>{meta.letter}</span>
-                    <span style={{ fontWeight: 600, fontSize: "8.5px", color: "var(--editor-text)", fontFamily: 'var(--font-display)' }}>{id === "lista_problemas" ? "Lista de problemas" : meta.label}</span>
+                    <span style={{ fontWeight: 600, fontSize: "8.5px", color: "var(--editor-text)", fontFamily: 'var(--font-display)' }}>{meta.label}</span>
                 </div>
                 <div style={{ background: "var(--editor-bg)", border: "1px solid var(--editor-border)", borderRadius: "var(--radius-sm)", padding: "4px 6px", fontSize: "7.5px", lineHeight: 1.45, color: "var(--editor-text)", fontFamily: 'var(--font-sans)' }}>
                     {linhas.map((linha, i) => <div key={i}>{linha}</div>)}
@@ -188,6 +188,7 @@ function ExemploModular() {
         <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "38% 1fr", gap: "0 6px", alignItems: "start", pointerEvents: "none", userSelect: "none" }}>
             <div>
                 {cartao("dados_base", ["Maria Exemplo, 42 anos", "casada, residente em Fortaleza"])}
+                {cartao("medicamentos", ["losartana 50 mg/d", "metformina 850 mg/d"])}
                 {cartao("lista_problemas", ["1. Hipertensão arterial", "2. Diabetes tipo 2"])}
             </div>
             <div>
@@ -244,11 +245,42 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
     /* Consulta agendada é o oposto da demanda espontânea: todos os campos
        expandidos, nenhum grupo recolhido. */
-    const selecionarConsultaAgendada = () => {
-        setTitle("Consulta Agendada")
+    const expandirConsultaAgendada = (titulo: string) => {
+        setTitle(titulo)
         setExpandirGruposTrigger(prev => prev + 1)
         setSections(prev => prev.map(s => ({ ...s, collapsed: false })))
     }
+    const abrirCompanionSeVisivel = (id: string) => {
+        const comp = COMPANIONS.find(c => c.id === id)
+        if (comp && companionVisivel(comp)) {
+            companionEverOpened.current[id] = true
+            setActiveCompanionId(id)
+        }
+    }
+    const selecionarConsultaAgendada = () => {
+        expandirConsultaAgendada("Consulta Agendada")
+    }
+    const selecionarConsultaPrenatal = () => {
+        expandirConsultaAgendada("Consulta Pré-natal")
+        abrirCompanionSeVisivel("prenatal")
+    }
+    const selecionarConsultaPuericultura = () => {
+        expandirConsultaAgendada("Consulta de Puericultura")
+        abrirCompanionSeVisivel("puericultura")
+    }
+    const tipoConsultaBtnStyle = (ativo: boolean): React.CSSProperties => ({
+        width: "40px",
+        height: "40px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        border: "none",
+        borderRadius: "50%",
+        background: ativo ? "var(--accent-soft)" : "transparent",
+        color: ativo ? "var(--accent)" : "var(--meta-text)",
+        cursor: "pointer",
+        padding: 0,
+    })
 
     /* ── Editor refs ── */
 
@@ -292,23 +324,12 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                     <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: "var(--space-1)", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3)", userSelect: "none", background: "var(--surface-sunken)", borderRadius: "var(--radius-md) var(--radius-md) 0 0" }}>
                         <span style={{ fontWeight: 600, fontSize: "16px", color: "var(--editor-text)", fontFamily: 'var(--font-display)' }}>{c.label}</span>
                         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: "6px" }}>
-                            {isOpen && c.outputGroups.length > 3 ? (
-                                <details style={{ position: "relative" }}>
-                                    <summary style={{ minHeight: "40px", display: "flex", alignItems: "center", padding: "var(--space-1) var(--space-3)", borderRadius: "var(--radius-sm)", border: "1px solid var(--accent-border)", background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--text-sm)", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap", listStyle: "none" }}>inserir no bloco</summary>
-                                    <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", zIndex: 5, display: "flex", flexDirection: "column", gap: "2px", padding: "6px", borderRadius: "var(--radius-md)", border: "1px solid var(--editor-border)", background: "var(--editor-bg)", boxShadow: "var(--shadow-lg)", minWidth: "180px" }}>
-                                        {c.outputGroups.map(og => (
-                                            <button key={og.id} onClick={e => { e.stopPropagation(); handleAppendOutput(c.id, og.id, og.targetSection); const d = e.currentTarget.closest("details"); if (d) d.removeAttribute("open") }} style={{ minHeight: "40px", padding: "var(--space-1) var(--space-2)", borderRadius: "var(--radius-sm)", border: "none", background: "transparent", color: "var(--editor-text)", fontSize: "var(--text-sm)", fontWeight: 500, cursor: "pointer", fontFamily: 'var(--font-sans)', textAlign: "left", whiteSpace: "nowrap" }}>
-                                                {og.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </details>
-                            ) : isOpen && c.outputGroups.map(og => (
-                                <button key={og.id} onClick={e => { e.stopPropagation(); handleAppendOutput(c.id, og.id, og.targetSection) }} style={{ minHeight: "40px", display: "inline-flex", alignItems: "center", gap: "4px", padding: "var(--space-1) var(--space-2)", borderRadius: "var(--radius-sm)", border: "1px solid var(--accent-border)", background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--text-sm)", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }}>
+                            {isOpen && c.outputGroups.length > 0 && (
+                                <button type="button" onClick={e => handleAppendCompanion(c, e)} style={{ minHeight: "40px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "var(--space-1) var(--space-3)", borderRadius: "var(--radius-pill)", border: "1px solid var(--accent-border)", background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--text-sm)", fontWeight: 600, cursor: "pointer", fontFamily: 'var(--font-sans)', whiteSpace: "nowrap" }}>
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                                    {og.label}
+                                    Anexar ao prontuário
                                 </button>
-                            ))}
+                            )}
                             {isOpen && (
                                 <button type="button" aria-label={`fechar ${c.label}`} title="fechar" onClick={() => setActiveCompanionId(null)} style={{ width: "40px", height: "40px", flexShrink: 0, borderRadius: "var(--radius-sm)", border: "none", background: "transparent", color: "var(--meta-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -429,6 +450,10 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     const edicaoIniciadaRef = React.useRef<number | null>(null)
     const [popupDispensado, setPopupDispensado] = React.useState(false)
     const [mostrarPopupSugestao, setMostrarPopupSugestao] = React.useState(false)
+    const dispensarPopupSugestao = () => {
+        setMostrarPopupSugestao(false)
+        setPopupDispensado(true)
+    }
     const [sugestaoTimerCount, setSugestaoTimerCount] = React.useState(0)
     const agendarSugestaoTimer = useCallback(() => {
         setSugestaoTimerCount(c => c + 1)
@@ -464,12 +489,12 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         if (!anterior) return
         historicoRef.current = historicoRef.current.slice(0, -1)
         externalUpdateRef.current = true
-        ;["dados_base", "lista_problemas", "subjetivo", "objetivo", "avaliacao", "plano"].forEach(id => {
+        ;["dados_base", "medicamentos", "lista_problemas", "subjetivo", "objetivo", "avaliacao", "plano"].forEach(id => {
             contentVersionRef.current[id] = (contentVersionRef.current[id] || 0) + 1
         })
         plainTextVersionRef.current++
         setTitle(anterior.title)
-        setSections(anterior.sections.map(sec => ({ ...sec })))
+        setSections(migrarSecoesLegadas(anterior.sections))
         setPlaintext(anterior.plaintext)
         setPlainTextContent(anterior.plainTextContent)
         setCompanionToast({ texto: "desfeito" })
@@ -569,7 +594,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
 
     /* ── Bump editor versions on external paste/load ── */
     const bumpAllVersions = useCallback(() => {
-        const ids = ["dados_base", "lista_problemas", "subjetivo", "objetivo", "avaliacao", "plano"]
+        const ids = ["dados_base", "medicamentos", "lista_problemas", "subjetivo", "objetivo", "avaliacao", "plano"]
         ids.forEach(id => {
             contentVersionRef.current[id] = (contentVersionRef.current[id] || 0) + 1
         })
@@ -604,59 +629,87 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
         ))
     }, [])
 
-    /* ── Companion output append ── */
-    const handleAppendOutput = useCallback((companionId: string, groupId: string, targetSection: string) => {
-        const ref = companionRefs.current[companionId]
+    /* ── Companion output append (single batch button per companion) ── */
+    const handleAppendCompanion = useCallback((c: CompanionConfig, e?: React.MouseEvent) => {
+        if (e) e.stopPropagation()
+        const ref = companionRefs.current[c.id]
         if (!ref) return
-        const text = ref.getOutput(groupId)
-        if (!text) return
-        /* Inserir o mesmo texto de novo duplicava em silêncio: se já está na
-           seção de destino (ou no texto corrido), avisa e não insere. */
-        const destinoAtual = plaintext
-            ? plainTextContent
-            : (sections.find(sec => sec.id === targetSection)?.content || "")
-        if (text.trim() && destinoAtual.includes(text.trim())) {
-            setCompanionToast({ texto: "esse texto já está no bloco — não inseri de novo", erro: true })
+
+        const pendentes: Array<{ label: string; targetSection: string; text: string }> = []
+        let preenchidos = 0
+
+        for (const og of c.outputGroups) {
+            const raw = ref.getOutput(og.id)
+            if (!raw || !raw.trim()) continue
+            preenchidos++
+            const trimmed = raw.trim()
+            const destinoAtual = plaintext
+                ? plainTextContent
+                : (sections.find(sec => sec.id === og.targetSection)?.content || "")
+            const jaNoObjetivo = !plaintext && og.targetSection === "objetivo" && c.id !== "puericultura"
+                ? destinoAtual.includes(trimmed.split("\n").map(l => l ? `- ${l.replace(/^\s*-\s*/, "")}` : "").join("\n"))
+                : false
+            if (destinoAtual.includes(trimmed) || jaNoObjetivo) continue
+            pendentes.push({ label: og.label, targetSection: og.targetSection, text: raw })
+        }
+
+        if (preenchidos === 0) {
+            setCompanionToast({ texto: "nada preenchido para anexar", erro: true })
             return
         }
+        if (pendentes.length === 0) {
+            setCompanionToast({ texto: "tudo que está preenchido já está no bloco", erro: true })
+            return
+        }
+
         registrarHistorico()
         externalUpdateRef.current = true
+
+        const secoesAlteradas: string[] = []
         if (plaintext) {
             plainTextVersionRef.current++
+            const blocoNovo = pendentes.map(p => p.text).join("\n")
             setPlainTextContent(prev => {
                 const sep = prev && !prev.endsWith("\n") ? "\n" : ""
-                return prev + sep + text
+                return prev + sep + blocoNovo
             })
-        } else if (targetSection === "objetivo") {
-            contentVersionRef.current[targetSection] = (contentVersionRef.current[targetSection] || 0) + 1
-            setSections(prev => prev.map(s => {
-                if (s.id !== targetSection) return s
-                const objetivo = parseObjetivo(s.content)
-                if (companionId === "puericultura") {
-                    const merged = [objetivo.crescimentoDesenvolvimento.trim(), text.trim()].filter(Boolean).join("\n\n")
-                    return { ...s, content: compositarObjetivo({ ...objetivo, crescimentoDesenvolvimento: merged }) }
-                }
-                const outros = [objetivo.exameFisico.outros.trim(), text.trim()].filter(Boolean).join("\n")
-                return { ...s, content: compositarObjetivo({ ...objetivo, exameFisico: { ...objetivo.exameFisico, outros } }) }
-            }))
         } else {
-            contentVersionRef.current[targetSection] = (contentVersionRef.current[targetSection] || 0) + 1
+            for (const p of pendentes) {
+                if (!secoesAlteradas.includes(p.targetSection)) {
+                    secoesAlteradas.push(p.targetSection)
+                    contentVersionRef.current[p.targetSection] = (contentVersionRef.current[p.targetSection] || 0) + 1
+                }
+            }
             setSections(prev => prev.map(s => {
-                if (s.id !== targetSection) return s
+                const itens = pendentes.filter(p => p.targetSection === s.id)
+                if (itens.length === 0) return s
+                if (s.id === "objetivo") {
+                    const objetivo = parseObjetivo(s.content)
+                    if (c.id === "puericultura") {
+                        const merged = [objetivo.crescimentoDesenvolvimento.trim(), ...itens.map(p => p.text.trim())].filter(Boolean).join("\n\n")
+                        return { ...s, content: compositarObjetivo({ ...objetivo, crescimentoDesenvolvimento: merged }) }
+                    }
+                    const outros = [objetivo.exameFisico.outros.trim(), ...itens.map(p => p.text.trim())].filter(Boolean).join("\n")
+                    return { ...s, content: compositarObjetivo({ ...objetivo, exameFisico: { ...objetivo.exameFisico, outros } }) }
+                }
+                const adicionado = itens.map(p => p.text).join("\n")
                 const sep = s.content && !s.content.endsWith("\n") ? "\n" : ""
-                return { ...s, content: s.content + sep + text }
+                return { ...s, content: s.content + sep + adicionado }
             }))
         }
+
         if (edicaoIniciadaRef.current === null) {
             edicaoIniciadaRef.current = Date.now()
             setEdicaoIniciada(true)
         }
-        const sectionLabel = plaintext ? "texto" : (SECTION_META.find(m => m.id === targetSection)?.title || targetSection)
-        setCompanionToast({ texto: `adicionado a ${sectionLabel}`, desfazer: historicoRef.current.length > 0 })
-        /* Rola até onde inseriu — o toast sozinho, no canto, não mostrava. */
-        if (!plaintext) {
+
+        const nomes = pendentes.map(p => p.label).join(", ")
+        setCompanionToast({ texto: `anexado: ${nomes}`, desfazer: historicoRef.current.length > 0 })
+
+        if (!plaintext && secoesAlteradas.length > 0) {
+            const primeiraSecao = secoesAlteradas[0]
             window.setTimeout(() => {
-                document.querySelector(`[data-bloco-secao="${targetSection}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })
+                document.querySelector(`[data-bloco-secao="${primeiraSecao}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })
             }, 60)
         }
     }, [plaintext, plainTextContent, sections, registrarHistorico])
@@ -1164,7 +1217,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     }, [])
 
     /* Atalhos dos comandos diários. Ctrl/Cmd+Shift+letra não conflita com a
-       digitação nos campos; Alt+1..6 pula pra seção; Ctrl/Cmd+Z desfaz a
+       digitação nos campos; Alt+1..7 pula pra seção; Ctrl/Cmd+Z desfaz a
        última ação destrutiva só fora de campo editável (dentro, o desfazer
        nativo do campo manda). */
     React.useEffect(() => {
@@ -1185,7 +1238,7 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 return
             }
             if (mod && !e.shiftKey && e.key.toLowerCase() === "z" && !emCampo) { e.preventDefault(); desfazerUltimaAcao(); return }
-            if (e.altKey && /^[1-6]$/.test(e.key)) {
+            if (e.altKey && /^[1-7]$/.test(e.key)) {
                 e.preventDefault()
                 const meta = SECTION_META[Number(e.key) - 1]
                 if (!meta) return
@@ -1491,9 +1544,13 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
     }, [contentHash, plaintext, renderPlainTextHtml, plainTextContent])
 
     /* ── Identificação form (structured fields, stored as one comma-separated line) ── */
-    /* ── Structured form sections (Dados base, Lista de problemas) ── */
+    /* ── Structured form sections (Dados base, Medicamentos, Lista de Condições) ── */
     const handleDadosBaseChange = useCallback((linha: string) => {
         setSections(prev => prev.map(s => (s.id === "dados_base" ? { ...s, content: linha } : s)))
+    }, [])
+
+    const handleMedicamentosChange = useCallback((linha: string) => {
+        setSections(prev => prev.map(s => (s.id === "medicamentos" ? { ...s, content: linha } : s)))
     }, [])
 
     const handleListaProblemasChange = useCallback((linha: string) => {
@@ -1730,15 +1787,17 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 {/* ── Section Body (white card inside color-coded card) ── */}
                 {s.enabled && !s.collapsed && (
                     <div className={classeSecao} style={{ margin: "0 12px 10px 12px", background: preenchimentoSecao > 0 ? "transparent" : "var(--editor-bg)", borderRadius: "var(--radius-md)", border: "1px solid var(--editor-border)", padding: meta.formulario ? "4px 14px 0 14px" : "12px 14px", position: "relative", overflow: "hidden", transition: "background 0.3s, border-color 0.3s" }}>
-                        {preenchimentoSecao > 0 && cronometroAtivo && !arquivadoManualmente && meta.formulario !== "dados_base" && meta.formulario !== "lista_problemas" && (
+                        {preenchimentoSecao > 0 && cronometroAtivo && !arquivadoManualmente && meta.formulario !== "dados_base" && meta.formulario !== "medicamentos" && meta.formulario !== "lista_problemas" && (
                             renderProgressFill(meta.color, preenchimentoSecao, progressoUrgente, secaoConcluida)
                         )}
                         {meta.formulario ? (
                             <div style={{ position: "relative", zIndex: 1 }}>
                                 {meta.formulario === "dados_base" ? (
                                     <DadosBaseForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleDadosBaseChange} idade={contextoPaciente.idade} onSexoChange={handleSexoChange} expandirNaoVazios={(contentVersionRef.current[s.id] || 0) + expandirGruposTrigger} recolherCampos={recolherGruposTrigger || undefined} />
+                                ) : meta.formulario === "medicamentos" ? (
+                                    <MedicamentosForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleMedicamentosChange} />
                                 ) : meta.formulario === "lista_problemas" ? (
-                                    <ListaProblemasForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleListaProblemasChange} onSendToAssessment={enviarListaProblemasParaAvaliacao} />
+                                    <ListaProblemasForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleListaProblemasChange} onSendToAssessment={enviarListaProblemasParaAvaliacao} sexo={contextoPaciente.sexo} idade={contextoPaciente.idade} expandirNaoVazios={(contentVersionRef.current[s.id] || 0) + expandirGruposTrigger} recolherCampos={recolherGruposTrigger || undefined} />
                                 ) : meta.formulario === "subjetivo" ? (
                                     <SubjetivoForm key={`${s.id}-${contentVersionRef.current[s.id] || 0}`} value={s.content} onChange={handleSubjetivoChange} onMotivoBlur={sugerirTimerAoSairDoMotivo} />
                                 ) : (
@@ -1870,11 +1929,11 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                 .bloco-coluna { min-width: 0; }
                 .bloco-coluna-esq { position: sticky; top: 0; align-self: start; padding-right: 4px; overflow-x: clip; }
                 @media (max-width: 900px) {
-                    /* No celular o SOAP vem primeiro: a queixa não fica atrás
-                       de dados base + lista de problemas inteiros. */
+                    /* No celular segue a ordem da nota: Dados base, Medicamentos
+                       e Lista de Condições primeiro, SOAP depois. */
                     .bloco-colunas { display: flex; flex-direction: column; gap: 0; }
-                    .bloco-coluna-dir { order: 1; width: 100%; }
-                    .bloco-coluna-esq { order: 2; width: 100%; position: static; padding-right: 0; }
+                    .bloco-coluna-esq { order: 1; width: 100%; position: static; padding-right: 0; }
+                    .bloco-coluna-dir { order: 2; width: 100%; }
                 }
                 .bloco-prateleira { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
 
@@ -2039,11 +2098,16 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
             {/* ── TIMER SUGGESTION POPUP ── */}
             {mostrarPopupSugestao && (
                 <>
+                    <div
+                        className="gas-popup-scrim"
+                        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 19, background: "var(--surface-scrim)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
+                        onClick={dispensarPopupSugestao}
+                    />
                     <div className="framer-timer-entrance gas-ui-blockout" style={{ position: "absolute", bottom: "64px", left: "16px", background: "var(--editor-bg)", backdropFilter: "blur(12px)", border: "1px solid var(--danger-line)", borderRadius: "var(--radius-lg)", padding: "14px 12px", zIndex: 20, fontFamily: 'var(--font-sans)', display: "flex", flexDirection: "column", boxShadow: "var(--shadow-lg)", boxSizing: "border-box" }}>
                         <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger)", lineHeight: "1.4", marginBottom: "12px", textAlign: "center" }}>deseja iniciar o cronômetro para este atendimento?</div>
                         <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
                             <button className="gas-scale-hover" onClick={() => { setMostrarPopupSugestao(false); timer.ativarCronometro() }} style={{ background: "var(--danger)", color: "var(--text-on-accent)", border: "none", borderRadius: "var(--radius-sm)", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Sim</button>
-                            <button className="gas-scale-hover" onClick={() => { setMostrarPopupSugestao(false); setPopupDispensado(true) }} style={{ background: "var(--fill-muted)", color: "var(--danger)", border: "none", borderRadius: "var(--radius-sm)", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Não</button>
+                            <button className="gas-scale-hover" onClick={dispensarPopupSugestao} style={{ background: "var(--fill-muted)", color: "var(--danger)", border: "none", borderRadius: "var(--radius-sm)", padding: "6px 16px", fontSize: "11px", fontWeight: 700, cursor: "pointer", fontFamily: 'var(--font-sans)' }}>Não</button>
                         </div>
                     </div>
                 </>
@@ -2093,11 +2157,17 @@ const Bloco = forwardRef<BlocoActions>(function Bloco(_props, ref) {
                         <div style={{ fontFamily: 'var(--font-display)', fontSize: "24px", fontWeight: 800, color: "var(--editor-text)", padding: 0, minWidth: "160px", flex: 1 }}>bloco de notas</div>
                     ) : (
                         <div aria-label="Tipo de consulta" style={{ display: "flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "var(--radius-pill)", border: "1px solid var(--editor-border)", background: "var(--meta-bg)", flexShrink: 0 }}>
-                            <button type="button" onClick={selecionarConsultaAgendada} title="Consulta Agendada" aria-label="Consulta Agendada" style={{ width: "40px", height: "40px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Consulta Agendada" ? "var(--accent-soft)" : "transparent", color: title === "Consulta Agendada" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
+                            <button type="button" onClick={selecionarDemandaEspontanea} title="Demanda Espontânea" aria-label="Demanda Espontânea" style={tipoConsultaBtnStyle(title === "Demanda Espontânea")}>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                            </button>
+                            <button type="button" onClick={selecionarConsultaAgendada} title="Consulta Agendada" aria-label="Consulta Agendada" style={tipoConsultaBtnStyle(title === "Consulta Agendada")}>
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
                             </button>
-                            <button type="button" onClick={selecionarDemandaEspontanea} title="Demanda Espontânea" aria-label="Demanda Espontânea" style={{ width: "40px", height: "40px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "50%", background: title === "Demanda Espontânea" ? "var(--accent-soft)" : "transparent", color: title === "Demanda Espontânea" ? "var(--accent)" : "var(--meta-text)", cursor: "pointer", padding: 0 }}>
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                            <button type="button" onClick={selecionarConsultaPrenatal} title="Consulta Pré-natal" aria-label="Consulta Pré-natal" style={tipoConsultaBtnStyle(title === "Consulta Pré-natal")}>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.57Z"/><path d="M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17"/></svg>
+                            </button>
+                            <button type="button" onClick={selecionarConsultaPuericultura} title="Consulta de Puericultura" aria-label="Consulta de Puericultura" style={tipoConsultaBtnStyle(title === "Consulta de Puericultura")}>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3c-1.5 0-2.2 1-2.2 2s.8 1.5 1.7 1.5c.7 0 1.2-.5 1.2-1.1"/><path d="M9 12h.01M15 12h.01M9.5 15.5a3.5 3.5 0 0 0 5 0"/></svg>
                             </button>
                         </div>
                     )}

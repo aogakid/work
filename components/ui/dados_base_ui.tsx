@@ -5,10 +5,13 @@ import {
     HABITOS_CAMPOS,
     LISTA_PROBLEMAS_VAZIO,
     MEDICAMENTOS_CAMPOS,
+    MEDICAMENTOS_VAZIO,
     compositarDadosBase,
     compositarListaProblemas,
+    compositarMedicamentos,
     parseDadosBase,
     parseListaProblemas,
+    parseMedicamentos,
     type Antecedentes,
     type DadosBase,
     type Habitos,
@@ -26,6 +29,7 @@ import {
 } from "../../lib/contexto-paciente"
 import { broadcastFieldSync, getFieldSyncSnapshot, listenFieldSync } from "../companions/field-sync"
 import { CaixaParagrafos, dadosCampo } from "./caixa_paragrafos"
+import { CaixaTextoAuto } from "./caixa_texto_auto"
 import { INSERCOES_NEGA_DADOS_BASE, NEGA } from "../../lib/negas"
 import { DADO } from "../../lib/paletas"
 
@@ -71,6 +75,12 @@ const estiloCampo = {
 const COR_IDENTIFICACAO = DADO.rosa.cor
 const COR_ANTECEDENTES = DADO.roxo.cor
 const COR_HABITOS = DADO.azul.cor
+
+const estiloHabitoAuto = { ...estiloCampo, overflowY: "hidden", resize: "none", minHeight: "34px", lineHeight: "20px" } as React.CSSProperties
+
+function handleHabitoKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter") e.preventDefault()
+}
 
 function idadeEmAnos(campos: IdentificacaoCampos): string {
     const idade = Number.parseInt(campos.idade.trim(), 10)
@@ -351,40 +361,17 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [idCampos, commitId, onSexoChange])
 
-    const alterarAntecedente = React.useCallback((chave: keyof Antecedentes, novo: string) => {
-        aplicar({ ...campos, antecedentes: { ...campos.antecedentes, [chave]: novo } })
-        if (chave === "dum") broadcastFieldSync("dados_base", { dum: novo }, true)
-    }, [aplicar, campos])
-
-    React.useEffect(() => listenFieldSync(({ source, values }) => {
-        if (source !== "prenatal" || values.dum === undefined) return
-        if (campos.antecedentes.dum === values.dum) return
-        aplicar({ ...campos, antecedentes: { ...campos.antecedentes, dum: values.dum } })
-    }), [aplicar, campos])
-
-    const initialDum = React.useRef(parseDadosBase(value).antecedentes.dum)
-    React.useEffect(() => {
-        const dum = initialDum.current
-        if (dum) broadcastFieldSync("dados_base", { dum }, true)
-    }, [])
-
-    const alterarMedicamento = React.useCallback((chave: keyof Medicamentos, novo: string) => {
-        aplicar({ ...campos, medicamentos: { ...campos.medicamentos, [chave]: novo } })
-    }, [aplicar, campos])
-
     const alterarHabito = React.useCallback((chave: keyof Habitos, novo: string) => {
-        aplicar({ ...campos, habitos: { ...campos.habitos, [chave]: novo } })
+        const limpo = novo.replace(/[\r\n]+/g, " ")
+        aplicar({ ...campos, habitos: { ...campos.habitos, [chave]: limpo } })
     }, [aplicar, campos])
 
-    const antecedentesCampos = campos.antecedentes
-    const medicamentosCampos = campos.medicamentos
     const habitosCampos = campos.habitos
 
     /* Open state for the collapse-on-paste trigger, derived from the serialised
        value so it is fresh on the same render the trigger arrives. */
     const dadosValue = React.useMemo(() => parseDadosBase(value), [value])
     const temIdentificacao = dadosValue.id.trim() !== ""
-    const temAntecedentesValue = Object.values(dadosValue.antecedentes).some(v => String(v).trim() !== "")
     const temHabitos = Object.values(dadosValue.habitos).some(v => String(v).trim() !== "")
 
     return (
@@ -500,13 +487,183 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
             </Bloco>
 
             <Bloco
+                rotulo="Hábitos"
+                cor={COR_HABITOS}
+                colapsavel
+                abertoInicial={temHabitos}
+                forcarAbertura={expandirNaoVazios}
+                forcarFechamento={recolherCampos}
+                sempreVisivelChildren={
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                        {HABITOS_CAMPOS.filter(c => c.sempreVisivel && (idade === null || idade >= 15 || !["etilismo", "tabagismo"].includes(c.chave))).map(campo => (
+                            <CampoRotulado key={campo.chave} rotulo={campo.rotulo} onNega={() => alterarHabito(campo.chave, NEGA)}>
+                                <CaixaTextoAuto
+                                    rows={1}
+                                    data-campo={campo.chave}
+                                    value={habitosCampos[campo.chave]}
+                                    onChange={e => alterarHabito(campo.chave, e.target.value)}
+                                    onKeyDown={handleHabitoKeyDown}
+                                    style={estiloHabitoAuto}
+                                />
+                            </CampoRotulado>
+                        ))}
+                    </div>
+                }
+            >
+                <SubGrupo rotulo="Outros hábitos">
+                    {HABITOS_CAMPOS.filter(c => !c.sempreVisivel).map(campo => (
+                        <CampoRotulado
+                            key={campo.chave}
+                            rotulo={campo.rotulo}
+                            onNega={campo.chave in INSERCOES_NEGA_DADOS_BASE ? () => alterarHabito(campo.chave, INSERCOES_NEGA_DADOS_BASE[campo.chave as keyof typeof INSERCOES_NEGA_DADOS_BASE]) : undefined}
+                        >
+                            <CaixaTextoAuto
+                                rows={1}
+                                data-campo={campo.chave}
+                                value={habitosCampos[campo.chave]}
+                                onChange={e => alterarHabito(campo.chave, e.target.value)}
+                                onKeyDown={handleHabitoKeyDown}
+                                style={estiloHabitoAuto}
+                            />
+                        </CampoRotulado>
+                    ))}
+                </SubGrupo>
+            </Bloco>
+        </div>
+    )
+}
+
+/* ── Medicamentos (seção própria) ────────────────────────────────────── */
+
+export function MedicamentosForm({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+    const [campos, setCampos] = React.useState<Medicamentos>(MEDICAMENTOS_VAZIO)
+    const emitidoRef = React.useRef<string | null>(null)
+
+    React.useEffect(() => {
+        if (emitidoRef.current === value) return
+        emitidoRef.current = value
+        setCampos(parseMedicamentos(value))
+    }, [value])
+
+    const alterarMedicamento = React.useCallback((chave: keyof Medicamentos, novo: string) => {
+        const proximo = { ...campos, [chave]: novo }
+        setCampos(proximo)
+        const texto = compositarMedicamentos(proximo)
+        emitidoRef.current = texto
+        onChange(texto)
+    }, [onChange, campos])
+
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "8px 0 12px 0" }}>
+            {MEDICAMENTOS_CAMPOS.map(campo => {
+                if (!campo.multilinha) {
+                    return (
+                        <CampoRotulado key={campo.chave} rotulo={campo.rotulo} onNega={() => alterarMedicamento(campo.chave, NEGA)}>
+                            <input
+                                data-campo={campo.chave}
+                                value={campos[campo.chave]}
+                                onChange={e => alterarMedicamento(campo.chave, e.target.value)}
+                                style={estiloCampo}
+                            />
+                        </CampoRotulado>
+                    )
+                }
+                return (
+                    <CampoRotulado key={campo.chave} rotulo={campo.rotulo} onNega={() => alterarMedicamento(campo.chave, NEGA)}>
+                        <CaixaParagrafos
+                            dados={dadosCampo(campo.chave)}
+                            value={campos[campo.chave]}
+                            onChange={valor => alterarMedicamento(campo.chave, valor)}
+                        />
+                    </CampoRotulado>
+                )
+            })}
+        </div>
+    )
+}
+
+/* ── Lista de Condições (Ativas + Antecedentes) ───────────────────────── */
+
+export interface ListaProblemasFormProps {
+    value: string
+    onChange: (v: string) => void
+    onSendToAssessment: (texto: string) => void
+    sexo?: string
+    idade?: number | null
+    expandirNaoVazios?: number
+    recolherCampos?: number
+}
+
+export function ListaProblemasForm({ value, onChange, onSendToAssessment, sexo, idade = null, expandirNaoVazios, recolherCampos }: ListaProblemasFormProps) {
+    const [campos, setCampos] = React.useState<ListaProblemas>(LISTA_PROBLEMAS_VAZIO)
+    const emitidoRef = React.useRef<string | null>(null)
+
+    React.useEffect(() => {
+        if (emitidoRef.current === value) return
+        emitidoRef.current = value
+        setCampos(parseListaProblemas(value))
+    }, [value])
+
+    const aplicar = React.useCallback((proximo: ListaProblemas) => {
+        setCampos(proximo)
+        const linha = compositarListaProblemas(proximo)
+        emitidoRef.current = linha
+        onChange(linha)
+    }, [onChange])
+
+    const alterar = React.useCallback((novo: string) => {
+        aplicar({ ...campos, texto: novo })
+    }, [aplicar, campos])
+
+    const alterarAntecedente = React.useCallback((chave: keyof Antecedentes, novo: string) => {
+        aplicar({ ...campos, antecedentes: { ...campos.antecedentes, [chave]: novo } })
+        if (chave === "dum") broadcastFieldSync("dados_base", { dum: novo }, true)
+    }, [aplicar, campos])
+
+    React.useEffect(() => listenFieldSync(({ source, values }) => {
+        if (source !== "prenatal" || values.dum === undefined) return
+        if (campos.antecedentes.dum === values.dum) return
+        aplicar({ ...campos, antecedentes: { ...campos.antecedentes, dum: values.dum } })
+    }), [aplicar, campos])
+
+    const initialDum = React.useRef(parseListaProblemas(value).antecedentes.dum)
+    React.useEffect(() => {
+        const dum = initialDum.current
+        if (dum) broadcastFieldSync("dados_base", { dum }, true)
+    }, [])
+
+    const antecedentesCampos = campos.antecedentes
+    const temAntecedentesValor = Object.values(antecedentesCampos).some(v => String(v).trim() !== "")
+
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "8px 0 12px 0" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: "20px" }}>
+                <span style={estiloRotuloCampo}>Ativas</span>
+                <BotaoNega onClick={() => alterar(NEGA)} />
+            </div>
+            <CaixaParagrafos
+                dados={{ "data-categoria": "texto" }}
+                value={campos.texto}
+                onChange={alterar}
+            />
+            <button
+                type="button"
+                onClick={() => onSendToAssessment(campos.texto)}
+                disabled={!campos.texto.trim()}
+                style={{ alignSelf: "flex-end", display: "inline-flex", alignItems: "center", gap: "6px", minHeight: "40px", border: "1px solid var(--warn-line)", borderRadius: "var(--radius-sm)", padding: "6px 12px", background: "var(--warn-soft)", color: "var(--warn)", fontSize: "var(--text-sm)", fontWeight: 600, fontFamily: 'var(--font-sans)', cursor: campos.texto.trim() ? "pointer" : "default", opacity: campos.texto.trim() ? 1 : 0.45 }}
+            >
+                Avaliação
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
+            </button>
+
+            <Bloco
                 rotulo="Antecedentes"
                 cor={COR_ANTECEDENTES}
                 colapsavel
-                abertoInicial={temAntecedentesValue}
+                abertoInicial={temAntecedentesValor}
                 forcarAbertura={expandirNaoVazios}
                 forcarFechamento={recolherCampos}
-                sempreVisivelChildren={idCampos.sexo === "F" && (idade === null || idade >= 15) ? (
+                sempreVisivelChildren={sexo === "F" && (idade === null || idade >= 15) ? (
                     <CampoRotulado rotulo="DUM">
                         <input
                             data-campo="dum"
@@ -546,7 +703,7 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                             </CampoRotulado>
                         )
                     })}
-                    {idCampos.sexo === "F" && (
+                    {sexo === "F" && (
                         <>
                             <CampoRotulado rotulo="Obstétrico">
                                 <CaixaParagrafos
@@ -566,122 +723,6 @@ export function DadosBaseForm({ value, onChange, idade = null, onSexoChange, exp
                     />
                 </CampoRotulado>
             </Bloco>
-
-            <Bloco rotulo="Medicamentos" cor={DADO.ambar.cor} colapsavel abertoInicial={true} forcarAbertura={expandirNaoVazios}>
-                {MEDICAMENTOS_CAMPOS.map(campo => {
-                    if (!campo.multilinha) {
-                        return (
-                            <CampoRotulado key={campo.chave} rotulo={campo.rotulo} onNega={() => alterarMedicamento(campo.chave, NEGA)}>
-                                <input
-                                    data-campo={campo.chave}
-                                    value={medicamentosCampos[campo.chave]}
-                                    onChange={e => alterarMedicamento(campo.chave, e.target.value)}
-                                    style={estiloCampo}
-                                />
-                            </CampoRotulado>
-                        )
-                    }
-                    return (
-                        <CampoRotulado key={campo.chave} rotulo={campo.rotulo} onNega={() => alterarMedicamento(campo.chave, NEGA)}>
-                            <CaixaParagrafos
-                                dados={dadosCampo(campo.chave)}
-                                value={medicamentosCampos[campo.chave]}
-                                onChange={valor => alterarMedicamento(campo.chave, valor)}
-                            />
-                        </CampoRotulado>
-                    )
-                })}
-            </Bloco>
-
-            <Bloco
-                rotulo="Hábitos"
-                cor={COR_HABITOS}
-                colapsavel
-                abertoInicial={temHabitos}
-                forcarAbertura={expandirNaoVazios}
-                forcarFechamento={recolherCampos}
-                sempreVisivelChildren={
-                    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        {HABITOS_CAMPOS.filter(c => c.sempreVisivel && (idade === null || idade >= 15 || !["etilismo", "tabagismo"].includes(c.chave))).map(campo => (
-                            <CampoRotulado key={campo.chave} rotulo={campo.rotulo} onNega={() => alterarHabito(campo.chave, NEGA)}>
-                                <input
-                                    data-campo={campo.chave}
-                                    value={habitosCampos[campo.chave]}
-                                    onChange={e => alterarHabito(campo.chave, e.target.value)}
-                                    style={estiloCampo}
-                                />
-                            </CampoRotulado>
-                        ))}
-                    </div>
-                }
-            >
-                <SubGrupo rotulo="Outros hábitos">
-                    {HABITOS_CAMPOS.filter(c => !c.sempreVisivel).map(campo => (
-                        <CampoRotulado
-                            key={campo.chave}
-                            rotulo={campo.rotulo}
-                            onNega={campo.chave in INSERCOES_NEGA_DADOS_BASE ? () => alterarHabito(campo.chave, INSERCOES_NEGA_DADOS_BASE[campo.chave as keyof typeof INSERCOES_NEGA_DADOS_BASE]) : undefined}
-                        >
-                            <input
-                                data-campo={campo.chave}
-                                value={habitosCampos[campo.chave]}
-                                onChange={e => alterarHabito(campo.chave, e.target.value)}
-                                style={estiloCampo}
-                            />
-                        </CampoRotulado>
-                    ))}
-                </SubGrupo>
-            </Bloco>
-        </div>
-    )
-}
-
-/* ── Lista de problemas ────────────────────────────────────────────── */
-
-export interface ListaProblemasFormProps {
-    value: string
-    onChange: (v: string) => void
-    onSendToAssessment: (texto: string) => void
-}
-
-export function ListaProblemasForm({ value, onChange, onSendToAssessment }: ListaProblemasFormProps) {
-    const [campos, setCampos] = React.useState<ListaProblemas>(LISTA_PROBLEMAS_VAZIO)
-    const emitidoRef = React.useRef<string | null>(null)
-
-    React.useEffect(() => {
-        if (emitidoRef.current === value) return
-        emitidoRef.current = value
-        setCampos(parseListaProblemas(value))
-    }, [value])
-
-    const alterar = React.useCallback((novo: string) => {
-        const proximo = { texto: novo }
-        setCampos(proximo)
-        const linha = compositarListaProblemas(proximo)
-        emitidoRef.current = linha
-        onChange(linha)
-    }, [onChange])
-
-    return (
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "8px 0 12px 0" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: "20px" }}>
-                <span style={estiloRotuloCampo}>Problemas/Condições</span>
-                <BotaoNega onClick={() => alterar(NEGA)} />
-            </div>
-            <CaixaParagrafos
-                dados={{ "data-categoria": "texto" }}
-                value={campos.texto}
-                onChange={alterar}
-            />
-            <button
-                type="button"
-                onClick={() => onSendToAssessment(campos.texto)}
-                disabled={!campos.texto.trim()}
-                style={{ alignSelf: "flex-end", display: "inline-flex", alignItems: "center", gap: "6px", minHeight: "40px", border: "1px solid var(--warn-line)", borderRadius: "var(--radius-sm)", padding: "6px 12px", background: "var(--warn-soft)", color: "var(--warn)", fontSize: "var(--text-sm)", fontWeight: 600, fontFamily: 'var(--font-sans)', cursor: campos.texto.trim() ? "pointer" : "default", opacity: campos.texto.trim() ? 1 : 0.45 }}
-            >
-                Avaliação
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>
-            </button>
         </div>
     )
 }

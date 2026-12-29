@@ -56,5 +56,5 @@ export function CaixaTextoAuto(props: CaixaTextoAutoProps) {
         manualRef.current = Math.abs(medida.atual - medida.necessaria) > 2
     }, [medir])
 
-    return <textarea {...rest} ref={ref} value={value} onPointerUp={aoSoltar} style={{ ...style, overflowY: "auto" }} />
+    return <textarea {...rest} ref={ref} value={value} onPointerUp={aoSoltar} style={{ ...style, overflowY: style?.overflowY ?? "auto" }} />
 }

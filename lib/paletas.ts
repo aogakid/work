@@ -87,9 +87,10 @@ function secao(nome: string): CorCategoria {
   return { cor, suave: alfa(cor, 6), linha: alfa(cor, 18) }
 }
 
-/** Cores das seções da nota (D/L/S/O/A/P), espelhando tokens.css. */
+/** Cores das seções da nota (D/M/L/S/O/A/P), espelhando tokens.css (--dado-ambar em Medicamentos). */
 export const SECAO = {
   dadosBase: secao("dados-base"),
+  medicamentos: { cor: DADO.ambar.cor, suave: alfa(DADO.ambar.cor, 6), linha: alfa(DADO.ambar.cor, 18) },
   listaProblemas: secao("lista-problemas"),
   subjetivo: secao("subjetivo"),
   objetivo: secao("objetivo"),

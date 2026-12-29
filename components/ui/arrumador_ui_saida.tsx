@@ -18,7 +18,10 @@ Regras obrigatórias:
 - Terceiro nível: usar dois espaços antes de "- "; níveis seguintes acrescentam dois espaços por nível
 - Em campos multilinha, cada quebra de linha vira um item com hífen no mesmo nível do primeiro item
 - Inserir uma linha em branco antes de um grupo de primeiro nível com subitens quando ele não for o primeiro item após o cabeçalho "##"
-- Inserir "---" em uma linha própria imediatamente antes de "## Subjetivo", separando Dados base/Lista de Problemas das seções SOAP
+- Inserir "---" em uma linha própria imediatamente antes de "## Subjetivo", separando Dados base/Medicamentos/Lista de Condições das seções SOAP
+- "## Dados base" contém somente "- Id:" e o grupo "Hábitos" (valores de hábitos em uma única linha, sem quebras de linha)
+- Medicamentos ficam na seção própria "## Medicamentos" (nunca dentro de Dados base ou Antecedentes), com "- Em uso", "- Uso prévio" e "- Alergias:"
+- Condições/problemas ativos ficam direto em "## Lista de Condições" como itens "- ", e o grupo "Antecedentes" vem depois deles, dentro de "## Lista de Condições"
 - Não resumir ou omitir informações: aquelas que não encaixar em nenhum tópico devem ser colocadas no final do subjetivo
 - Não sintetizar sintomas, inferir diagnósticos ou definir condutas
 - Não inventar conteúdo
@@ -54,18 +57,6 @@ Modelo de output:
 ## Dados base
 - Id: 
 
-Antecedentes
-- Pessoais
-  - Condições
-    - 
-  - Hospitalar
-    - 
-  - Medicamentos
-    - 
-  - Alergias: 
-  - Vacinação: 
-- Familiares: 
-
 Hábitos
 - Etilismo: 
 - Tabagismo: 
@@ -79,15 +70,25 @@ Hábitos
 - Humor: 
 - Lazer: 
 
-## Lista de Problemas
-Ativos:
-- 
+## Medicamentos
+- Em uso
+  - $
+- Uso prévio
+  - $
+- Alergias: $
 
-Latentes:
-- 
+## Lista de Condições
+- $
 
-Resolvidos:
-- 
+Antecedentes
+- Pessoais
+  - Hospitalar
+    - $
+  - Vacinação: $
+  - Obstétrico
+    - $
+  - DUM: $
+- Familiares: $
 
 ---
 
