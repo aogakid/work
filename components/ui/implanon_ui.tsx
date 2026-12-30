@@ -778,29 +778,18 @@ async function preencherPdf(c: CamposImplanon): Promise<Uint8Array> {
     return await pdf.save()
 }
 
-function imprimirBytes(bytes: Uint8Array) {
-    const blob = new Blob([bytes as unknown as BlobPart], { type: "application/pdf" })
-    const url = URL.createObjectURL(blob)
-    const iframe = document.createElement("iframe")
-    iframe.style.position = "fixed"
-    iframe.style.right = "0"
-    iframe.style.bottom = "0"
-    iframe.style.width = "0"
-    iframe.style.height = "0"
-    iframe.style.border = "0"
-    iframe.src = url
-    iframe.onload = function () {
-        const janela = iframe.contentWindow
-        if (janela) {
-            janela.focus()
-            janela.print()
-        }
-        window.setTimeout(function () {
-            document.body.removeChild(iframe)
-            URL.revokeObjectURL(url)
-        }, 1000)
+function abrirImpressaoPdf(bytes: Uint8Array, printWindow: Window) {
+    const pdfBuffer = new ArrayBuffer(bytes.byteLength)
+    new Uint8Array(pdfBuffer).set(bytes)
+    const pdfUrl = URL.createObjectURL(new Blob([pdfBuffer], { type: "application/pdf" }))
+    printWindow.onload = function () {
+        printWindow.focus()
+        printWindow.print()
     }
-    document.body.appendChild(iframe)
+    printWindow.location.href = pdfUrl
+    window.setTimeout(function () {
+        URL.revokeObjectURL(pdfUrl)
+    }, 60000)
 }
 
 export default function ImplanonUI() {
@@ -913,16 +902,26 @@ export default function ImplanonUI() {
         window.setTimeout(function () { setCopiado("idle") }, ok ? 3000 : 4000)
     }
 
-    function imprimirTermo() {
+    async function imprimirTermo() {
+        if (imprimindo) return
+        const printWindow = window.open("about:blank", "_blank")
+        if (!printWindow) {
+            setErroPdf("Permita pop-ups para abrir o termo para impressão.")
+            return
+        }
+        printWindow.document.title = "Preparando termo"
+        printWindow.document.body.textContent = "Preparando o termo para impressão…"
         setErroPdf("")
         setImprimindo(true)
-        preencherPdf(campos).then(function (bytes) {
-            imprimirBytes(bytes)
-            setImprimindo(false)
-        }).catch(function (err) {
+        try {
+            const bytes = await preencherPdf(campos)
+            abrirImpressaoPdf(bytes, printWindow)
+        } catch (err) {
+            printWindow.close()
             setErroPdf(err instanceof Error ? err.message : "Erro ao gerar PDF.")
+        } finally {
             setImprimindo(false)
-        })
+        }
     }
 
     function limpar() {
@@ -1179,7 +1178,7 @@ export default function ImplanonUI() {
                         <button type="button" className="implanon-icon-btn" style={estilos.iconBtn} onClick={limpar} title="Limpar dados da paciente e da avaliação (mantém profissional e conselho)" aria-label="Limpar dados da paciente e da avaliação, mantendo profissional e conselho">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" /><path d="M10 11v5M14 11v5" /></svg>
                         </button>
-                        <button type="button" className="implanon-icon-btn" style={estilos.iconBtn} onClick={imprimirTermo} title={imprimindo ? "Gerando..." : "Imprimir termo"} aria-label="Imprimir termo">
+                        <button type="button" className="implanon-icon-btn" disabled={imprimindo} style={imprimindo ? { ...estilos.iconBtn, opacity: 0.65, cursor: "wait" } : estilos.iconBtn} onClick={imprimirTermo} title={imprimindo ? "Gerando..." : "Imprimir termo"} aria-label={imprimindo ? "Gerando termo" : "Imprimir termo"}>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
                         </button>
                         <button type="button" className="implanon-icon-btn" style={copiado === "erro" ? { ...estilos.iconBtn, width: "auto", padding: "0 10px", color: "var(--danger)", borderColor: "var(--danger)", fontFamily: "inherit", fontSize: "12px", fontWeight: 600 } : estilos.iconBtn} onClick={copiarTexto} title={copiado === "erro" ? "Erro ao copiar — copie manualmente do texto abaixo" : copiado === "ok" ? "Copiado" : "Copiar texto"} aria-label={copiado === "erro" ? "Erro ao copiar" : copiado === "ok" ? "Copiado" : "Copiar texto"}>
@@ -1196,7 +1195,7 @@ export default function ImplanonUI() {
                             })}
                         </div>
                     ) : null}
-                    {erroPdf ? <div style={{ fontSize: "12px", color: "var(--implanon-alert-text)", marginBottom: "8px" }}>{erroPdf}</div> : null}
+                    {erroPdf ? <div role="alert" style={{ fontSize: "12px", color: "var(--implanon-alert-text)", marginBottom: "8px" }}>{erroPdf}</div> : null}
                     <textarea ref={outputRef} style={estilos.output} value={texto} readOnly rows={1} />
                 </div>
             </div>
